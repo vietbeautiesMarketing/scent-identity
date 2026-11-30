@@ -1,0 +1,386 @@
+import * as THREE from 'three';
+
+const textureCache = new Map<string, THREE.CanvasTexture>();
+
+function makeCanvasTexture(
+  key: string,
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  repeatX = 1,
+  repeatY = 1
+): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  draw(ctx, width, height);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/** Warm honey-oak plank & herringbone-inspired wood floor texture */
+export function getOakFloorTexture(): THREE.CanvasTexture | null {
+  return makeCanvasTexture(
+    'oak_floor',
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#F5EBDC';
+      ctx.fillRect(0, 0, w, h);
+
+      const plankH = 64;
+      const shades = ['#F4E9D8', '#EFE2CE', '#F7EEE0', '#EBDDCA'];
+
+      for (let row = 0; row < h / plankH; row++) {
+        const y = row * plankH;
+        const offset = (row % 2) * 128;
+        for (let col = -1; col < 4; col++) {
+          const x = col * 256 + offset;
+          ctx.fillStyle = shades[(row * 3 + col + 4) % shades.length];
+          ctx.fillRect(x, y, 256, plankH);
+
+          // Subtle wood grain strokes
+          ctx.strokeStyle = 'rgba(186, 152, 114, 0.16)';
+          ctx.lineWidth = 1.5;
+          for (let g = 10; g < plankH; g += 14) {
+            ctx.beginPath();
+            ctx.moveTo(x + 4, y + g);
+            ctx.bezierCurveTo(
+              x + 80,
+              y + g + (g % 2 === 0 ? 3 : -3),
+              x + 170,
+              y + g - (g % 2 === 0 ? 2 : -2),
+              x + 252,
+              y + g
+            );
+            ctx.stroke();
+          }
+
+          // Plank seam
+          ctx.strokeStyle = 'rgba(165, 130, 92, 0.25)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x, y, 256, plankH);
+        }
+      }
+    },
+    4,
+    3
+  );
+}
+
+/** Creamy ivory terrazzo speckled with pastel blush, sage, peach & butter chips */
+export function getTerrazzoTexture(): THREE.CanvasTexture | null {
+  return makeCanvasTexture(
+    'terrazzo',
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#FCF8F2';
+      ctx.fillRect(0, 0, w, h);
+
+      const chipColors = [
+        '#F9A8D4',
+        '#86EFAC',
+        '#FDE68A',
+        '#DDD6FE',
+        '#FDBA74',
+        '#CBD5E1',
+        '#E2D4C0',
+      ];
+
+      // Deterministic pseudo-random speckled stone chips
+      let seed = 42;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      for (let i = 0; i < 240; i++) {
+        const cx = rand() * w;
+        const cy = rand() * h;
+        const r = 3 + rand() * 8;
+        ctx.fillStyle = chipColors[Math.floor(rand() * chipColors.length)];
+        ctx.beginPath();
+        const sides = 4 + Math.floor(rand() * 3);
+        for (let s = 0; s < sides; s++) {
+          const ang = (s / sides) * Math.PI * 2 + rand() * 0.5;
+          const rad = r * (0.65 + rand() * 0.5);
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+    },
+    2,
+    2
+  );
+}
+
+/** Warm cream plaster top + fluted pastel wainscoting wall panels */
+export function getWainscotWallTexture(): THREE.CanvasTexture | null {
+  return makeCanvasTexture(
+    'wainscot_wall',
+    512,
+    512,
+    (ctx, w, h) => {
+      // Upper plaster wall
+      ctx.fillStyle = '#FFFDF9';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle warm plaster dot texture
+      ctx.fillStyle = 'rgba(220, 200, 175, 0.14)';
+      for (let y = 16; y < h * 0.62; y += 28) {
+        for (let x = 16; x < w; x += 32) {
+          ctx.beginPath();
+          ctx.arc(x + ((y / 28) % 2) * 14, y, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Lower fluted wainscoting band
+      const dadoY = Math.floor(h * 0.62);
+      ctx.fillStyle = '#F7EFE4';
+      ctx.fillRect(0, dadoY, w, h - dadoY);
+
+      // Vertical beadboard grooves
+      for (let x = 0; x < w; x += 24) {
+        ctx.fillStyle = 'rgba(212, 185, 152, 0.28)';
+        ctx.fillRect(x, dadoY + 12, 3, h - dadoY - 12);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.fillRect(x + 3, dadoY + 12, 2, h - dadoY - 12);
+      }
+
+      // Chair rail molding trim
+      ctx.fillStyle = '#E6CCA9';
+      ctx.fillRect(0, dadoY - 6, w, 14);
+      ctx.fillStyle = '#D5B58E';
+      ctx.fillRect(0, dadoY + 8, w, 4);
+    },
+    4,
+    1
+  );
+}
+
+/** Gen Z tufted wavy/patterned rug texture */
+export function getTuftedRugTexture(
+  variant: 'center' | 'shelf' | 'showcase'
+): THREE.CanvasTexture | null {
+  return makeCanvasTexture(`rug_${variant}`, 512, 512, (ctx, w, h) => {
+    if (variant === 'center') {
+      ctx.fillStyle = '#FCE7F3';
+      ctx.fillRect(0, 0, w, h);
+
+      // Concentric pastel cream & lavender rings
+      ctx.strokeStyle = '#FFFDF9';
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 185, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#DDD6FE';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 130, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#FEF3C7';
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 65, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (variant === 'shelf') {
+      ctx.fillStyle = '#F5EFE6';
+      ctx.fillRect(0, 0, w, h);
+
+      // Scalloped sage & cream checker waves
+      ctx.fillStyle = '#DCFCE7';
+      for (let x = 0; x < w; x += 64) {
+        for (let y = 0; y < h; y += 64) {
+          if (((x + y) / 64) % 2 === 0) {
+            ctx.fillRect(x + 4, y + 4, 56, 56);
+          }
+        }
+      }
+      ctx.strokeStyle = '#A7F3D0';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+    } else {
+      ctx.fillStyle = '#FEF3C7';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = '#FDBA74';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(24, 24, w - 48, h - 48);
+
+      ctx.fillStyle = '#FFFDF9';
+      for (let y = 80; y < h - 60; y += 70) {
+        ctx.beginPath();
+        ctx.arc(w / 2, y, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Soft tufted fabric weave
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let y = 0; y < h; y += 8) {
+      ctx.fillRect(0, y, w, 2);
+    }
+  });
+}
+
+/** Framed Gen Z art poster textures for studio walls */
+export function getPosterTexture(
+  variant: 'wheel' | 'botanical' | 'ritual'
+): THREE.CanvasTexture | null {
+  return makeCanvasTexture(`poster_${variant}`, 256, 340, (ctx, w, h) => {
+    ctx.fillStyle = '#FFFDF9';
+    ctx.fillRect(0, 0, w, h);
+
+    if (variant === 'wheel') {
+      ctx.fillStyle = '#FAF6F0';
+      ctx.fillRect(14, 14, w - 28, h - 28);
+
+      const colors = [
+        '#FBBF24',
+        '#4ADE80',
+        '#38BDF8',
+        '#F9A8D4',
+        '#E879F9',
+        '#FB7185',
+        '#F97316',
+        '#F59E0B',
+        '#D97706',
+        '#A78BFA',
+        '#8B5CF6',
+        '#2DD4BF',
+      ];
+      for (let i = 0; i < 12; i++) {
+        const a0 = ((i * 30 - 90) * Math.PI) / 180;
+        const a1 = (((i + 1) * 30 - 90) * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 150);
+        ctx.arc(w / 2, 150, 74, a0, a1);
+        ctx.closePath();
+        ctx.fillStyle = colors[i];
+        ctx.fill();
+        ctx.strokeStyle = '#FFFDF9';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(w / 2, 150, 30, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFDF9';
+      ctx.fill();
+
+      ctx.fillStyle = '#1E1B2E';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('FRAGRANCE WHEEL', w / 2, 268);
+      ctx.fillStyle = '#6E6782';
+      ctx.font = '600 12px sans-serif';
+      ctx.fillText('12 NOTES • HARMONY', w / 2, 290);
+    } else if (variant === 'botanical') {
+      ctx.fillStyle = '#ECFDF5';
+      ctx.fillRect(14, 14, w - 28, h - 28);
+
+      // Pastel arch background
+      ctx.fillStyle = '#FCE7F3';
+      ctx.beginPath();
+      ctx.arc(w / 2, 130, 62, Math.PI, 0);
+      ctx.lineTo(w / 2 + 62, 235);
+      ctx.lineTo(w / 2 - 62, 235);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stylized diffuser bottle silhouette
+      ctx.strokeStyle = '#1E1B2E';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 145);
+      ctx.lineTo(w / 2 - 22, 92);
+      ctx.moveTo(w / 2, 145);
+      ctx.lineTo(w / 2 + 24, 96);
+      ctx.moveTo(w / 2, 145);
+      ctx.lineTo(w / 2 + 4, 84);
+      ctx.stroke();
+
+      ctx.fillStyle = '#86EFAC';
+      ctx.fillRect(w / 2 - 30, 150, 60, 72);
+      ctx.strokeRect(w / 2 - 30, 150, 60, 72);
+
+      ctx.fillStyle = '#1E1B2E';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText('BOTANICAL STUDIO', w / 2, 275);
+    } else {
+      ctx.fillStyle = '#FEF3C7';
+      ctx.fillRect(14, 14, w - 28, h - 28);
+
+      // Sun & wavy horizon
+      ctx.fillStyle = '#FB923C';
+      ctx.beginPath();
+      ctx.arc(w / 2, 128, 46, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#F9A8D4';
+      ctx.fillRect(14, 165, w - 28, 80);
+
+      ctx.fillStyle = '#1E1B2E';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText('SLOW SCENT RITUAL', w / 2, 282);
+    }
+  });
+}
+
+/** Minimalist pastel architectural window grid texture for low-poly city backdrop */
+export function getBuildingFacadeTexture(): THREE.CanvasTexture | null {
+  return makeCanvasTexture(
+    'city_facade',
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+
+      const cols = 4;
+      const rows = 4;
+      const padX = 14;
+      const padY = 14;
+      const winW = (w - padX * (cols + 1)) / cols;
+      const winH = (h - padY * (rows + 1)) / rows;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = padX + c * (winW + padX);
+          const y = padY + r * (winH + padY);
+          const isWarmLit = (r * 3 + c) % 4 === 0;
+          ctx.fillStyle = isWarmLit ? '#FEF3C7' : '#E2E8F0';
+          ctx.fillRect(x, y, winW, winH);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x, y, winW, winH);
+        }
+      }
+    },
+    1,
+    2
+  );
+}

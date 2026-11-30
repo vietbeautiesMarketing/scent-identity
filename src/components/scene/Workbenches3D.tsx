@@ -1,8 +1,55 @@
 import { Html, RoundedBox } from '@react-three/drei';
+import { ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import { SCENT_NOTE_MAP } from '../../data/scentNotes';
 import { blendColorsHex } from '../../engine/fragranceEngine';
+import { motionBridge } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { getTerrazzoTexture } from '../../utils/studioTextures';
 import { ReedDiffuser3D } from './ReedDiffuser3D';
+
+function TabletopProps({ liquidColorHex }: { liquidColorHex: string }) {
+  return (
+    <group>
+      {/* Glass Mixing Beaker */}
+      <group position={[-0.78, 0.84, 0.28]}>
+        <mesh position={[0, 0.09, 0]} castShadow>
+          <cylinderGeometry args={[0.07, 0.07, 0.18, 16]} />
+          <meshPhysicalMaterial color="#FFFFFF" transmission={0.72} roughness={0.12} transparent opacity={0.5} />
+        </mesh>
+        <mesh position={[0, 0.05, 0]}>
+          <cylinderGeometry args={[0.06, 0.06, 0.08, 14]} />
+          <meshPhysicalMaterial color={liquidColorHex} roughness={0.15} transparent opacity={0.85} />
+        </mesh>
+      </group>
+
+      {/* Ceramic Cup with Spare Reed Sticks */}
+      <group position={[0.76, 0.84, -0.24]}>
+        <mesh position={[0, 0.075, 0]} castShadow>
+          <cylinderGeometry args={[0.065, 0.055, 0.15, 14]} />
+          <meshStandardMaterial color="#F3D5DE" roughness={0.75} />
+        </mesh>
+        {[-0.12, 0, 0.12].map((ang, i) => (
+          <mesh key={i} position={[ang * 0.2, 0.2, 0]} rotation={[0.06 * (i - 1), 0, ang]} castShadow>
+            <cylinderGeometry args={[0.007, 0.007, 0.34, 6]} />
+            <meshStandardMaterial color={i === 1 ? '#262335' : '#D7B384'} roughness={0.7} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Open Pastel Recipe Notebook + Blotter Strips */}
+      <group position={[-0.45, 0.848, 0.35]} rotation={[0, 0.24, 0]}>
+        <RoundedBox args={[0.26, 0.018, 0.18]} radius={0.006} castShadow>
+          <meshStandardMaterial color="#DDD6FE" roughness={0.8} />
+        </RoundedBox>
+        <mesh position={[0, 0.012, 0]}>
+          <boxGeometry args={[0.23, 0.006, 0.15]} />
+          <meshStandardMaterial color="#FFFDF9" roughness={0.9} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
 
 export function Workbenches3D() {
   const drops = useWorkshopStore((s) => s.drops);
@@ -12,21 +59,54 @@ export function Workbenches3D() {
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
 
+  const terrazzoTex = useMemo(() => getTerrazzoTexture(), []);
   const playerBenchPos: [number, number, number] = [-0.7, 0, -0.05];
+  const dragRef = useRef<{ active: boolean; lastX: number }>({ active: false, lastX: 0 });
+
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragRef.current.active) return;
+      const dx = e.clientX - dragRef.current.lastX;
+      dragRef.current.lastX = e.clientX;
+      motionBridge.benchSpinY += dx * 0.015;
+    };
+    const onPointerUp = () => {
+      if (dragRef.current.active) {
+        dragRef.current.active = false;
+        document.body.style.cursor = 'auto';
+      }
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, []);
+
+  const handleBenchPointerDown = (e: ThreeEvent<PointerEvent>) => {
+    if (activeZone !== 'bench') return;
+    e.stopPropagation();
+    dragRef.current = { active: true, lastX: e.clientX };
+    document.body.style.cursor = 'grabbing';
+  };
 
   return (
     <group>
       {/* Main Local Player Reed Diffuser Workbench */}
       <group
         position={playerBenchPos}
+        onPointerDown={handleBenchPointerDown}
         onClick={(e) => {
-          e.stopPropagation();
-          goToZone('bench');
+          if (activeZone !== 'bench') {
+            e.stopPropagation();
+            goToZone('bench');
+          }
         }}
       >
-        {/* Warm Terrazzo Tabletop */}
+        {/* Speckled Pastel Terrazzo Tabletop */}
         <RoundedBox args={[2.1, 0.12, 1.15]} radius={0.05} position={[0, 0.78, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#FAF3E9" roughness={0.55} />
+          <meshStandardMaterial map={terrazzoTex ?? undefined} color="#FAF3E9" roughness={0.5} />
         </RoundedBox>
         {/* Soft Oak Legs */}
         {[
@@ -46,6 +126,9 @@ export function Workbenches3D() {
           <meshStandardMaterial color="#E6CCA9" roughness={0.75} />
         </RoundedBox>
 
+        {/* Tabletop Workshop Props */}
+        <TabletopProps liquidColorHex={liveEvaluation.blendedColorHex} />
+
         {/* Live Customizable 3D Reed Diffuser on Player's Bench */}
         <ReedDiffuser3D
           design={design}
@@ -54,6 +137,13 @@ export function Workbenches3D() {
           position={[0, 0.87, 0.02]}
           scale={1.35}
           showParticles={drops.length > 0}
+          useBenchSpin={activeZone === 'bench'}
+          onPointerOver={() => {
+            if (activeZone === 'bench') document.body.style.cursor = 'grab';
+          }}
+          onPointerOut={() => {
+            if (!dragRef.current.active) document.body.style.cursor = 'auto';
+          }}
         />
 
         {/* Selected Dropper Oil Bottles next to Diffuser */}
@@ -76,7 +166,7 @@ export function Workbenches3D() {
           );
         })}
 
-        {activeZone !== 'bench' && (
+        {activeZone === 'roam' && (
           <Html position={[0, 1.58, 0]} center distanceFactor={11} zIndexRange={[5, 0]}>
             <button
               type="button"
@@ -89,10 +179,10 @@ export function Workbenches3D() {
         )}
       </group>
 
-      {/* Secondary Bot Crafting Island (gives the room authentic workshop bustle) */}
-      <group position={[-2.9, 0, 1.15]}>
+      {/* Bot Crafting Island 1 (aligned with padded OBSTACLES bot_bench_1 at [-3.35, 1.55]) */}
+      <group position={[-3.35, 0, 1.55]}>
         <RoundedBox args={[1.45, 0.1, 0.92]} radius={0.04} position={[0, 0.74, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#F5EDE0" roughness={0.62} />
+          <meshStandardMaterial map={terrazzoTex ?? undefined} color="#FAF3E9" roughness={0.55} />
         </RoundedBox>
         {[
           [-0.58, 0.37, -0.34],
@@ -105,6 +195,11 @@ export function Workbenches3D() {
             <meshStandardMaterial color="#D7B384" roughness={0.75} />
           </mesh>
         ))}
+        {/* Small ceramic reed holder */}
+        <mesh position={[-0.48, 0.85, -0.22]} castShadow>
+          <cylinderGeometry args={[0.05, 0.045, 0.12, 12]} />
+          <meshStandardMaterial color="#DCFCE7" roughness={0.75} />
+        </mesh>
         {bots[0] && (
           <ReedDiffuser3D
             design={bots[0].activeDesign}
@@ -118,9 +213,10 @@ export function Workbenches3D() {
         )}
       </group>
 
-      <group position={[1.55, 0, 1.45]}>
+      {/* Bot Crafting Island 2 (aligned with padded OBSTACLES bot_bench_2 at [1.75, 1.55]) */}
+      <group position={[1.75, 0, 1.55]}>
         <RoundedBox args={[1.45, 0.1, 0.92]} radius={0.04} position={[0, 0.74, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#F5EDE0" roughness={0.62} />
+          <meshStandardMaterial map={terrazzoTex ?? undefined} color="#FAF3E9" roughness={0.55} />
         </RoundedBox>
         {[
           [-0.58, 0.37, -0.34],
@@ -133,6 +229,10 @@ export function Workbenches3D() {
             <meshStandardMaterial color="#D7B384" roughness={0.75} />
           </mesh>
         ))}
+        <mesh position={[0.46, 0.85, 0.2]} castShadow>
+          <cylinderGeometry args={[0.05, 0.045, 0.12, 12]} />
+          <meshStandardMaterial color="#EDE9FE" roughness={0.75} />
+        </mesh>
         {bots[1] && (
           <ReedDiffuser3D
             design={bots[1].activeDesign}

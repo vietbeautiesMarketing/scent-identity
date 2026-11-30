@@ -63,7 +63,7 @@ export function CraftingBenchPanel() {
   if (activeZone !== 'bench') return null;
 
   return (
-    <aside className="pointer-events-auto fixed top-20 bottom-4 right-3 sm:right-4 z-20 w-[340px] sm:w-[400px] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
+    <aside className="pointer-events-auto fixed top-[72px] bottom-4 right-[68px] sm:right-[74px] z-20 w-[340px] sm:w-[400px] max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -251,6 +251,9 @@ export function CraftingBenchPanel() {
 
         {tab === 'vessel' && (
           <div className="space-y-3">
+            <div className="rounded-xl bg-violet-50/80 border border-violet-200/70 px-3 py-1.5 text-[10.5px] font-semibold text-violet-900">
+              💡 Mẹo: Kéo chuột trực tiếp lên bình tán hương 3D bên trái để xoay ngắm mọi góc!
+            </div>
             {/* Vessel Shape */}
             <div>
               <p className="text-xs font-extrabold text-studio-ink mb-1.5">Dáng bình tán hương</p>

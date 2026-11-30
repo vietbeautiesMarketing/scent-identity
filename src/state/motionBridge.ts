@@ -1,0 +1,391 @@
+export interface BotMotionState {
+  position: [number, number, number];
+  targetPosition: [number, number, number];
+  rotationY: number;
+}
+
+export type NearbyStationZone = 'shelf' | 'bench' | 'showcase' | null;
+
+export interface StudioStoolSpec {
+  id: string;
+  label: string;
+  position: [number, number, number];
+  facingRotY: number;
+  cushionColor: string;
+}
+
+export const STUDIO_STOOLS: StudioStoolSpec[] = [
+  {
+    id: 'stool_player',
+    label: 'Ghế Bàn Pha Chế',
+    position: [-1.4, 0, 0.96],
+    facingRotY: Math.PI,
+    cushionColor: '#F9A8D4',
+  },
+  {
+    id: 'stool_bot_1',
+    label: 'Ghế Góc Sáng Tạo 1',
+    position: [-3.85, 0, 2.5],
+    facingRotY: Math.PI,
+    cushionColor: '#86EFAC',
+  },
+  {
+    id: 'stool_bot_2',
+    label: 'Ghế Góc Sáng Tạo 2',
+    position: [2.28, 0, 2.5],
+    facingRotY: Math.PI,
+    cushionColor: '#DDD6FE',
+  },
+];
+
+export interface ObstacleBox {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export const OBSTACLES: ObstacleBox[] = [
+  // Player Workbench at [-0.7, -0.05] (padded for avatar radius)
+  { id: 'player_bench', minX: -2.06, maxX: 0.66, minZ: -0.94, maxZ: 0.84 },
+  // Bot Bench 1 at [-3.35, 1.55]
+  { id: 'bot_bench_1', minX: -4.38, maxX: -2.32, minZ: 0.78, maxZ: 2.32 },
+  // Bot Bench 2 at [1.75, 1.55]
+  { id: 'bot_bench_2', minX: 0.72, maxX: 2.78, minZ: 0.78, maxZ: 2.32 },
+  // Community Showcase Table at [4.85, 1.25]
+  { id: 'showcase_table', minX: 3.68, maxX: 6.02, minZ: -0.44, maxZ: 2.94 },
+  // Left Corner Cozy Bar Cart at [-6.1, 2.55]
+  { id: 'bar_cart', minX: -6.95, maxX: -5.25, minZ: 1.85, maxZ: 3.25 },
+];
+
+export const ROOM_BOUNDS = {
+  minX: -6.5,
+  maxX: 6.3,
+  minZ: -2.55,
+  maxZ: 3.65,
+};
+
+export const motionBridge = {
+  playerPos: [-0.7, 0, 2.2] as [number, number, number],
+  playerTarget: [-0.7, 0, 2.2] as [number, number, number],
+  playerPath: [] as [number, number][],
+  playerRotY: 0,
+  playerMoving: false,
+  playerSeatedStoolId: null as string | null,
+  pendingSeatStoolId: null as string | null,
+  benchSpinY: 0,
+  bots: {} as Record<string, BotMotionState>,
+};
+
+export function clampToRoom(x: number, z: number): [number, number] {
+  return [
+    Math.max(ROOM_BOUNDS.minX, Math.min(ROOM_BOUNDS.maxX, x)),
+    Math.max(ROOM_BOUNDS.minZ, Math.min(ROOM_BOUNDS.maxZ, z)),
+  ];
+}
+
+export function isInsideObstacle(x: number, z: number, margin = 0): boolean {
+  for (const box of OBSTACLES) {
+    if (
+      x > box.minX - margin &&
+      x < box.maxX + margin &&
+      z > box.minZ - margin &&
+      z < box.maxZ + margin
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolves AABB furniture collisions by pushing coordinates out along the shortest valid room-bounded axis.
+ */
+export function resolveObstacleCollision(x: number, z: number): [number, number] {
+  let [rx, rz] = clampToRoom(x, z);
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const box of OBSTACLES) {
+      if (rx > box.minX && rx < box.maxX && rz > box.minZ && rz < box.maxZ) {
+        const candidates: { axis: 'x' | 'z'; val: number; dist: number }[] = [];
+        if (box.minX >= ROOM_BOUNDS.minX) {
+          candidates.push({ axis: 'x', val: box.minX, dist: rx - box.minX });
+        }
+        if (box.maxX <= ROOM_BOUNDS.maxX) {
+          candidates.push({ axis: 'x', val: box.maxX, dist: box.maxX - rx });
+        }
+        if (box.minZ >= ROOM_BOUNDS.minZ) {
+          candidates.push({ axis: 'z', val: box.minZ, dist: rz - box.minZ });
+        }
+        if (box.maxZ <= ROOM_BOUNDS.maxZ) {
+          candidates.push({ axis: 'z', val: box.maxZ, dist: box.maxZ - rz });
+        }
+        candidates.sort((a, b) => a.dist - b.dist);
+        const best = candidates[0];
+        if (best) {
+          if (best.axis === 'x') rx = best.val;
+          else rz = best.val;
+        }
+      }
+    }
+  }
+
+  return clampToRoom(rx, rz);
+}
+
+function hasLineOfSight(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number
+): boolean {
+  const dist = Math.hypot(bx - ax, bz - az);
+  const steps = Math.max(2, Math.ceil(dist / 0.15));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const sx = ax + (bx - ax) * t;
+    const sz = az + (bz - az) * t;
+    if (isInsideObstacle(sx, sz, -0.02)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const GRID_STEP = 0.35;
+const GRID_COLS = Math.floor((ROOM_BOUNDS.maxX - ROOM_BOUNDS.minX) / GRID_STEP) + 1;
+const GRID_ROWS = Math.floor((ROOM_BOUNDS.maxZ - ROOM_BOUNDS.minZ) / GRID_STEP) + 1;
+
+function cellToWorld(col: number, row: number): [number, number] {
+  return [
+    Math.min(ROOM_BOUNDS.maxX, ROOM_BOUNDS.minX + col * GRID_STEP),
+    Math.min(ROOM_BOUNDS.maxZ, ROOM_BOUNDS.minZ + row * GRID_STEP),
+  ];
+}
+
+function worldToCell(x: number, z: number): [number, number] {
+  const [cx, cz] = clampToRoom(x, z);
+  const col = Math.max(
+    0,
+    Math.min(GRID_COLS - 1, Math.round((cx - ROOM_BOUNDS.minX) / GRID_STEP))
+  );
+  const row = Math.max(
+    0,
+    Math.min(GRID_ROWS - 1, Math.round((cz - ROOM_BOUNDS.minZ) / GRID_STEP))
+  );
+  return [col, row];
+}
+
+function findNearestWalkableCell(startCol: number, startRow: number): [number, number] {
+  const [wx, wz] = cellToWorld(startCol, startRow);
+  if (!isInsideObstacle(wx, wz, -0.02)) return [startCol, startRow];
+
+  for (let r = 1; r <= 6; r++) {
+    for (let dc = -r; dc <= r; dc++) {
+      for (let dr = -r; dr <= r; dr++) {
+        const nc = startCol + dc;
+        const nr = startRow + dr;
+        if (nc < 0 || nc >= GRID_COLS || nr < 0 || nr >= GRID_ROWS) continue;
+        const [tx, tz] = cellToWorld(nc, nr);
+        if (!isInsideObstacle(tx, tz, -0.02)) return [nc, nr];
+      }
+    }
+  }
+  return [startCol, startRow];
+}
+
+/**
+ * Lightweight 8-directional A* pathfinder with line-of-sight smoothing around workshop furniture.
+ */
+export function findWalkPath(
+  startX: number,
+  startZ: number,
+  goalX: number,
+  goalZ: number
+): [number, number][] {
+  const [safeStartX, safeStartZ] = resolveObstacleCollision(startX, startZ);
+  const [safeGoalX, safeGoalZ] = resolveObstacleCollision(goalX, goalZ);
+
+  if (hasLineOfSight(safeStartX, safeStartZ, safeGoalX, safeGoalZ)) {
+    return [[safeGoalX, safeGoalZ]];
+  }
+
+  const rawStart = worldToCell(safeStartX, safeStartZ);
+  const rawGoal = worldToCell(safeGoalX, safeGoalZ);
+  const [sCol, sRow] = findNearestWalkableCell(rawStart[0], rawStart[1]);
+  const [gCol, gRow] = findNearestWalkableCell(rawGoal[0], rawGoal[1]);
+
+  const key = (c: number, r: number) => r * GRID_COLS + c;
+  const startKey = key(sCol, sRow);
+  const goalKey = key(gCol, gRow);
+
+  const blocked = new Uint8Array(GRID_COLS * GRID_ROWS);
+  for (let r = 0; r < GRID_ROWS; r++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      const [wx, wz] = cellToWorld(c, r);
+      if (isInsideObstacle(wx, wz, -0.02)) {
+        blocked[key(c, r)] = 1;
+      }
+    }
+  }
+  blocked[startKey] = 0;
+  blocked[goalKey] = 0;
+
+  const gScore = new Float32Array(GRID_COLS * GRID_ROWS).fill(Infinity);
+  const cameFrom = new Int32Array(GRID_COLS * GRID_ROWS).fill(-1);
+  const closed = new Uint8Array(GRID_COLS * GRID_ROWS);
+
+  gScore[startKey] = 0;
+  const open: { k: number; c: number; r: number; f: number }[] = [
+    {
+      k: startKey,
+      c: sCol,
+      r: sRow,
+      f: Math.hypot(gCol - sCol, gRow - sRow),
+    },
+  ];
+
+  const dirs = [
+    [1, 0, 1],
+    [-1, 0, 1],
+    [0, 1, 1],
+    [0, -1, 1],
+    [1, 1, 1.414],
+    [1, -1, 1.414],
+    [-1, 1, 1.414],
+    [-1, -1, 1.414],
+  ];
+
+  let found = false;
+  while (open.length > 0) {
+    let bestIdx = 0;
+    for (let i = 1; i < open.length; i++) {
+      if (open[i].f < open[bestIdx].f) bestIdx = i;
+    }
+    const curr = open.splice(bestIdx, 1)[0];
+    if (curr.k === goalKey) {
+      found = true;
+      break;
+    }
+    if (closed[curr.k]) continue;
+    closed[curr.k] = 1;
+
+    for (const [dc, dr, cost] of dirs) {
+      const nc = curr.c + dc;
+      const nr = curr.r + dr;
+      if (nc < 0 || nc >= GRID_COLS || nr < 0 || nr >= GRID_ROWS) continue;
+      const nk = key(nc, nr);
+      if (blocked[nk] || closed[nk]) continue;
+
+      if (dc !== 0 && dr !== 0) {
+        if (blocked[key(curr.c + dc, curr.r)] || blocked[key(curr.c, curr.r + dr)]) {
+          continue;
+        }
+      }
+
+      const tentativeG = gScore[curr.k] + cost;
+      if (tentativeG < gScore[nk]) {
+        cameFrom[nk] = curr.k;
+        gScore[nk] = tentativeG;
+        const f = tentativeG + Math.hypot(gCol - nc, gRow - nr);
+        open.push({ k: nk, c: nc, r: nr, f });
+      }
+    }
+  }
+
+  if (!found) {
+    return [[safeGoalX, safeGoalZ]];
+  }
+
+  const rawPoints: [number, number][] = [];
+  let trace = goalKey;
+  while (trace !== -1 && trace !== startKey) {
+    const c = trace % GRID_COLS;
+    const r = Math.floor(trace / GRID_COLS);
+    rawPoints.push(cellToWorld(c, r));
+    trace = cameFrom[trace];
+  }
+  rawPoints.reverse();
+  if (rawPoints.length > 0) {
+    rawPoints[rawPoints.length - 1] = [safeGoalX, safeGoalZ];
+  } else {
+    rawPoints.push([safeGoalX, safeGoalZ]);
+  }
+
+  const smoothed: [number, number][] = [];
+  let anchorX = safeStartX;
+  let anchorZ = safeStartZ;
+  let idx = 0;
+
+  while (idx < rawPoints.length) {
+    let furthest = idx;
+    for (let look = rawPoints.length - 1; look > idx; look--) {
+      if (hasLineOfSight(anchorX, anchorZ, rawPoints[look][0], rawPoints[look][1])) {
+        furthest = look;
+        break;
+      }
+    }
+    const chosen = rawPoints[furthest];
+    smoothed.push(chosen);
+    anchorX = chosen[0];
+    anchorZ = chosen[1];
+    idx = furthest + 1;
+  }
+
+  return smoothed;
+}
+
+export function setPlayerWalkTarget(x: number, z: number): void {
+  motionBridge.playerSeatedStoolId = null;
+  motionBridge.pendingSeatStoolId = null;
+  const [safeX, safeZ] = resolveObstacleCollision(x, z);
+  const path = findWalkPath(
+    motionBridge.playerPos[0],
+    motionBridge.playerPos[2],
+    safeX,
+    safeZ
+  );
+  motionBridge.playerPath = path;
+  motionBridge.playerTarget[0] = safeX;
+  motionBridge.playerTarget[1] = 0;
+  motionBridge.playerTarget[2] = safeZ;
+  const dist = Math.hypot(
+    safeX - motionBridge.playerPos[0],
+    safeZ - motionBridge.playerPos[2]
+  );
+  motionBridge.playerMoving = dist > 0.1;
+}
+
+export function detectNearbyZone(x: number, z: number): NearbyStationZone {
+  if (z <= -1.45) return 'shelf';
+  if (Math.hypot(x - -0.7, z - -0.05) <= 1.5) return 'bench';
+  if (Math.hypot(x - 4.85, z - 1.25) <= 2.2) return 'showcase';
+  return null;
+}
+
+export function detectNearbyStool(x: number, z: number): StudioStoolSpec | null {
+  let best: StudioStoolSpec | null = null;
+  let bestDist = 1.2;
+  for (const stool of STUDIO_STOOLS) {
+    const d = Math.hypot(x - stool.position[0], z - stool.position[2]);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = stool;
+    }
+  }
+  return best;
+}
+
+export function detectNearbyBot(x: number, z: number): string | null {
+  let bestId: string | null = null;
+  let bestDist = 1.95;
+  for (const [id, botState] of Object.entries(motionBridge.bots)) {
+    const d = Math.hypot(x - botState.position[0], z - botState.position[2]);
+    if (d <= bestDist) {
+      bestDist = d;
+      bestId = id;
+    }
+  }
+  return bestId;
+}

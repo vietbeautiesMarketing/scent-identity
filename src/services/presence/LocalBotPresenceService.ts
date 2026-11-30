@@ -1,31 +1,58 @@
 import { WORKSHOP_CHALLENGES } from '../../data/challenges';
 import { SCENT_NOTES } from '../../data/scentNotes';
 import { MAIN_FAMILY_MAP } from '../../data/wheelConfig';
-import { createDefaultDiffuserDesign, evaluateBlend, scoreChallengeSubmission } from '../../engine/fragranceEngine';
-import { CraftedDiffuser, DiffuserDesign, FormulaDrop, MainFamily } from '../../types/fragrance';
-import { ParticipantActivity, WorkshopParticipant } from '../../types/participant';
+import {
+  createDefaultDiffuserDesign,
+  evaluateBlend,
+  scoreChallengeSubmission,
+} from '../../engine/fragranceEngine';
+import {
+  findWalkPath,
+  motionBridge,
+  resolveObstacleCollision,
+} from '../../state/motionBridge';
+import {
+  CraftedDiffuser,
+  DiffuserDesign,
+  FormulaDrop,
+  MainFamily,
+} from '../../types/fragrance';
+import {
+  ParticipantActivity,
+  WorkshopChatMessage,
+  WorkshopParticipant,
+} from '../../types/participant';
 import { IPresenceService, PresenceSnapshot } from './PresenceService';
 
 interface BotProfile {
   participant: WorkshopParticipant;
   benchPosition: [number, number, number];
+  benchFacingRotY: number;
+  waypoints: [number, number][];
   preferredFamilies: MainFamily[];
   preferredDesign: Omit<DiffuserDesign, 'customName' | 'tagline'>;
   sampleTitles: { name: string; tagline: string }[];
   chatLines: Record<ParticipantActivity, string[]>;
-  fsmState: 'walking_to_shelf' | 'picking_oils' | 'walking_to_bench' | 'crafting' | 'walking_to_showcase' | 'admiring';
+  fsmState:
+    | 'walking_to_shelf'
+    | 'picking_oils'
+    | 'walking_to_bench'
+    | 'crafting'
+    | 'walking_to_showcase'
+    | 'admiring';
   stateTimer: number;
   targetFamily: MainFamily;
 }
 
+// All spots strictly outside padded OBSTACLES
 const SHOWCASE_SPOTS: [number, number, number][] = [
-  [3.6, 0, 1.3],
-  [4.3, 0, 2.5],
-  [3.4, 0, 3.0],
-  [5.4, 0, 2.2],
+  [3.42, 0, 0.6],
+  [3.42, 0, 1.45],
+  [3.42, 0, 2.25],
+  [4.85, 0, 3.22],
 ];
 
-const INITIAL_BOT_PROFILES: BotProfile[] = [
+const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
   {
     participant: {
       id: 'bot_linh_dan',
@@ -40,7 +67,7 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
       },
       position: [-3.4, 0, -2.0],
       targetPosition: [-3.4, 0, -2.0],
-      rotationY: 0,
+      rotationY: Math.PI,
       activity: 'browsing_shelf',
       heldNoteIds: ['peony', 'pear_blossom', 'white_musk'],
       activeDesign: {
@@ -52,9 +79,10 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
         customName: 'Sáng Chủ Nhật Ban Công',
         tagline: 'Soft petals & morning sun',
       },
-      bubble: { text: 'Hoa lê + Xạ hương trắng thơm xỉu 🌸', emoji: '✨', expiresAt: 0 },
+      bubble: null,
     },
-    benchPosition: [-2.8, 0, 1.6],
+    benchPosition: [-3.35, 0, 2.58],
+    benchFacingRotY: Math.PI,
     preferredFamilies: ['floral', 'fresh'],
     preferredDesign: {
       vesselShape: 'ribbed',
@@ -69,9 +97,18 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
       { name: 'Trà Hoa Lê Nhẹ', tagline: 'Bright floral morning' },
     ],
     chatLines: {
-      browsing_shelf: ['Lấy thử Hoa Lê Trắng nha 🌸', 'Nhánh Hoa Tươi hôm nay xinh ghê!'],
-      crafting_diffuser: ['Nhỏ thêm 2 giọt Xạ hương giữ mùi lâu ✨', 'Cắm que uốn lượn nhìn nghệ xỉu!'],
-      admiring_showcase: ['Mùi trên bàn trưng bày cuốn ghê 😍', 'Bình này đặt phòng ngủ hết bài!'],
+      browsing_shelf: [
+        'Lấy thử Hoa Lê Trắng nha 🌸',
+        'Nhánh Hoa Tươi hôm nay xinh ghê!',
+      ],
+      crafting_diffuser: [
+        'Nhỏ thêm 2 giọt Xạ hương giữ mùi lâu ✨',
+        'Cắm que uốn lượn nhìn nghệ xỉu!',
+      ],
+      admiring_showcase: [
+        'Mùi trên bàn trưng bày cuốn ghê 😍',
+        'Bình này đặt phòng ngủ hết bài!',
+      ],
       roaming: ['Studio hôm nay nắng ấm quá ☀️'],
     },
     fsmState: 'picking_oils',
@@ -90,8 +127,8 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
         accessory: 'headphones',
         badgeEmoji: '🪵',
       },
-      position: [1.6, 0, 2.2],
-      targetPosition: [1.6, 0, 2.2],
+      position: [1.75, 0, 2.58],
+      targetPosition: [1.75, 0, 2.58],
       rotationY: Math.PI,
       activity: 'crafting_diffuser',
       heldNoteIds: ['old_books', 'cedarwood', 'petrichor'],
@@ -104,9 +141,10 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
         customName: 'Thư Viện Ngày Mưa',
         tagline: 'Deep work lo-fi desk',
       },
-      bubble: { text: 'Gỗ tuyết tùng + Mưa đầu mùa chill phết 🎧', emoji: '🪵', expiresAt: 0 },
+      bubble: null,
     },
-    benchPosition: [1.8, 0, 2.1],
+    benchPosition: [1.75, 0, 2.58],
+    benchFacingRotY: Math.PI,
     preferredFamilies: ['woody', 'fresh'],
     preferredDesign: {
       vesselShape: 'cube',
@@ -121,9 +159,18 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
       { name: 'Gỗ Sách 5 Giờ Chiều', tagline: 'Quiet studio corner' },
     ],
     chatLines: {
-      browsing_shelf: ['Tìm Gỗ Khô & Sách Cũ để deep work 📖', 'Mưa đầu mùa hợp phối với Tuyết tùng lắm!'],
-      crafting_diffuser: ['Bàn học dùng 3 que đen là chuẩn tinh tế 🎧', 'Độ hòa quyện Tam giác cân bằng luôn nè!'],
-      admiring_showcase: ['Ai vừa pha mùi Matcha thơm vậy ta?', 'Thử ngửi tầng Base của bình này xem!'],
+      browsing_shelf: [
+        'Tìm Gỗ Khô & Sách Cũ để deep work 📖',
+        'Mưa đầu mùa hợp phối với Tuyết tùng lắm!',
+      ],
+      crafting_diffuser: [
+        'Bàn học dùng 3 que đen là chuẩn tinh tế 🎧',
+        'Độ hòa quyện Tam giác cân bằng luôn nè!',
+      ],
+      admiring_showcase: [
+        'Ai vừa pha mùi Matcha thơm vậy ta?',
+        'Thử ngửi tầng Base của bình này xem!',
+      ],
       roaming: ['Đang nghĩ công thức cho đêm mưa 🌧️'],
     },
     fsmState: 'crafting',
@@ -142,10 +189,10 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
         accessory: 'sprout',
         badgeEmoji: '🧋',
       },
-      position: [-4.6, 0, 1.2],
+      position: [-4.8, 0, -1.6],
       targetPosition: [-5.2, 0, -2.0],
-      rotationY: 0,
-      activity: 'browsing_shelf',
+      rotationY: Math.PI,
+      activity: 'roaming',
       heldNoteIds: ['yuzu', 'white_tea', 'matcha_cream'],
       activeDesign: {
         vesselShape: 'apothecary',
@@ -156,9 +203,10 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
         customName: 'Ly Matcha Nắng Sớm',
         tagline: 'Dopamine green energy',
       },
-      bubble: { text: 'Team Trà Trắng + Matcha điểm danh 🧋', emoji: '🌿', expiresAt: 0 },
+      bubble: null,
     },
-    benchPosition: [-2.4, 0, -0.2],
+    benchPosition: [-3.35, 0, 0.52],
+    benchFacingRotY: 0,
     preferredFamilies: ['fresh', 'amber'],
     preferredDesign: {
       vesselShape: 'apothecary',
@@ -173,9 +221,18 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
       { name: 'Yuzu Dopamine', tagline: 'Bright Sunday boost' },
     ],
     chatLines: {
-      browsing_shelf: ['Kệ Fresh xanh mướt mắt quá đi 🌿', 'Lấy thêm Yuzu Nhật cho tươi tỉnh!'],
-      crafting_diffuser: ['Cắm nhánh khuynh diệp vào cổ bình siêu hợp 🪴', 'Matcha + Trà Trắng mùi êm ru luôn!'],
-      admiring_showcase: ['Thả tim cho cả bàn trưng bày luôn ❤️', 'Mùi nào cũng muốn mang về phòng!'],
+      browsing_shelf: [
+        'Kệ Fresh xanh mướt mắt quá đi 🌿',
+        'Lấy thêm Yuzu Nhật cho tươi tỉnh!',
+      ],
+      crafting_diffuser: [
+        'Cắm nhánh khuynh diệp vào cổ bình siêu hợp 🪴',
+        'Matcha + Trà Trắng mùi êm ru luôn!',
+      ],
+      admiring_showcase: [
+        'Thả tim cho cả bàn trưng bày luôn ❤️',
+        'Mùi nào cũng muốn mang về phòng!',
+      ],
       roaming: ['Đi lấy thêm tinh dầu Cam Chanh đây 🍊'],
     },
     fsmState: 'walking_to_shelf',
@@ -194,9 +251,9 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
         accessory: 'star_clips',
         badgeEmoji: '🧡',
       },
-      position: [4.2, 0, 1.1],
-      targetPosition: [4.2, 0, 1.1],
-      rotationY: -0.6,
+      position: [3.42, 0, 1.45],
+      targetPosition: [3.42, 0, 1.45],
+      rotationY: Math.PI / 2,
       activity: 'admiring_showcase',
       heldNoteIds: ['cardamom', 'vanilla_bean', 'sandalwood'],
       activeDesign: {
@@ -208,9 +265,10 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
         customName: 'Đêm Đèn Vàng 22:00',
         tagline: 'Warm amber & vanilla hug',
       },
-      bubble: { text: 'Đang ngửi thử bình tán hương mới trên kệ nè ✨', emoji: '☁️', expiresAt: 0 },
+      bubble: null,
     },
-    benchPosition: [0.2, 0, 2.7],
+    benchPosition: [1.75, 0, 0.52],
+    benchFacingRotY: 0,
     preferredFamilies: ['amber', 'woody'],
     preferredDesign: {
       vesselShape: 'ceramic',
@@ -225,9 +283,18 @@ const INITIAL_BOT_PROFILES: BotProfile[] = [
       { name: 'Bình Gốm Hổ Phách', tagline: 'Slow night ritual' },
     ],
     chatLines: {
-      browsing_shelf: ['Kệ Amber thơm ngọt ấm như tiệm bánh 🍯', 'Hổ phách + Đàn hương là chân ái!'],
-      crafting_diffuser: ['7 que khuếch tán cho phòng khách ấm sực 🧡', 'Kẹp lát cam khô nhìn cưng xỉu!'],
-      admiring_showcase: ['Mỗi bình một cá tính riêng luôn á ✨', 'Workshop hôm nay đông vui ghê!'],
+      browsing_shelf: [
+        'Kệ Amber thơm ngọt ấm như tiệm bánh 🍯',
+        'Hổ phách + Đàn hương là chân ái!',
+      ],
+      crafting_diffuser: [
+        '7 que khuếch tán cho phòng khách ấm sực 🧡',
+        'Kẹp lát cam khô nhìn cưng xỉu!',
+      ],
+      admiring_showcase: [
+        'Mỗi bình một cá tính riêng luôn á ✨',
+        'Workshop hôm nay đông vui ghê!',
+      ],
       roaming: ['Chạy qua Bàn Trưng Bày xem thành phẩm mới ☁️'],
     },
     fsmState: 'admiring',
@@ -251,32 +318,90 @@ function pickRandom<T>(arr: T[]): T {
 export class LocalBotPresenceService implements IPresenceService {
   private bots: BotProfile[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
+  private replyTimeout: ReturnType<typeof setTimeout> | null = null;
   private onSnapshot: ((snapshot: PresenceSnapshot) => void) | null = null;
   private lastTickMs = Date.now();
   private creationSeq = 1;
+  private chatSeq = 1;
+  private pendingChatMessages: WorkshopChatMessage[] = [];
 
   constructor() {
     this.resetBots();
   }
 
   private resetBots() {
-    const now = Date.now();
-    this.bots = INITIAL_BOT_PROFILES.map((bp, idx) => ({
-      ...bp,
-      participant: {
-        ...bp.participant,
-        position: [...bp.participant.position] as [number, number, number],
-        targetPosition: [...bp.participant.targetPosition] as [number, number, number],
-        heldNoteIds: [...bp.participant.heldNoteIds],
-        activeDesign: { ...bp.participant.activeDesign },
-        bubble: bp.participant.bubble
-          ? { ...bp.participant.bubble, expiresAt: now + 5500 + idx * 1400 }
-          : null,
-      },
-      preferredFamilies: [...bp.preferredFamilies],
-      preferredDesign: { ...bp.preferredDesign },
-      sampleTitles: [...bp.sampleTitles],
-    }));
+    this.bots = INITIAL_BOT_PROFILES.map((bp) => {
+      const [sx, sz] = resolveObstacleCollision(
+        bp.participant.position[0],
+        bp.participant.position[2]
+      );
+      const [tx, tz] = resolveObstacleCollision(
+        bp.participant.targetPosition[0],
+        bp.participant.targetPosition[2]
+      );
+      const pos: [number, number, number] = [sx, 0, sz];
+      const target: [number, number, number] = [tx, 0, tz];
+
+      motionBridge.bots[bp.participant.id] = {
+        position: [...pos],
+        targetPosition: [...target],
+        rotationY: bp.participant.rotationY,
+      };
+      return {
+        ...bp,
+        waypoints:
+          Math.hypot(tx - sx, tz - sz) > 0.1
+            ? findWalkPath(sx, sz, tx, tz)
+            : [],
+        participant: {
+          ...bp.participant,
+          position: pos,
+          targetPosition: target,
+          heldNoteIds: [...bp.participant.heldNoteIds],
+          activeDesign: { ...bp.participant.activeDesign },
+          bubble: null,
+        },
+        preferredFamilies: [...bp.preferredFamilies],
+        preferredDesign: { ...bp.preferredDesign },
+        sampleTitles: [...bp.sampleTitles],
+      };
+    });
+  }
+
+  private assignBotDestination(bot: BotProfile, goalX: number, goalZ: number) {
+    const [safeX, safeZ] = resolveObstacleCollision(goalX, goalZ);
+    bot.participant.targetPosition = [safeX, 0, safeZ];
+    bot.waypoints = findWalkPath(
+      bot.participant.position[0],
+      bot.participant.position[2],
+      safeX,
+      safeZ
+    );
+  }
+
+  private createChatMessage(
+    sender: {
+      id: string;
+      name: string;
+      kind: 'local' | 'bot' | 'system';
+      colorHex?: string;
+      emoji?: string;
+    },
+    text: string,
+    linkedDiffuser?: CraftedDiffuser
+  ): WorkshopChatMessage {
+    return {
+      id: `chat_${Date.now()}_${this.chatSeq++}`,
+      senderId: sender.id,
+      senderName: sender.name,
+      senderKind: sender.kind,
+      avatarColorHex: sender.colorHex,
+      badgeEmoji: sender.emoji,
+      text,
+      timestamp: Date.now(),
+      linkedDiffuserId: linkedDiffuser?.id,
+      linkedDiffuserName: linkedDiffuser?.design.customName,
+    };
   }
 
   getParticipants(): WorkshopParticipant[] {
@@ -286,8 +411,47 @@ export class LocalBotPresenceService implements IPresenceService {
       targetPosition: [...b.participant.targetPosition] as [number, number, number],
       heldNoteIds: [...b.participant.heldNoteIds],
       activeDesign: { ...b.participant.activeDesign },
-      bubble: b.participant.bubble ? { ...b.participant.bubble } : null,
+      bubble: null,
     }));
+  }
+
+  getInitialChatMessages(): WorkshopChatMessage[] {
+    const now = Date.now();
+    return [
+      {
+        id: 'seed_chat_sys',
+        senderId: 'system',
+        senderName: 'Studio Host',
+        senderKind: 'system',
+        badgeEmoji: '🫧',
+        text: 'Chào mừng bạn đến Workshop Tinh Dầu Tán Hương! Dạo quanh kệ hoặc bấm phím E khi đứng gần bàn nhé.',
+        timestamp: now - 180_000,
+      },
+      {
+        id: 'seed_chat_linh',
+        senderId: 'bot_linh_dan',
+        senderName: 'Linh Đan ✨',
+        senderKind: 'bot',
+        avatarColorHex: '#F9A8D4',
+        badgeEmoji: '🌸',
+        text: 'Mình vừa pha bình "Sáng Chủ Nhật Ban Công" với Hoa Lê + Xạ Hương Trắng nè 🌸',
+        timestamp: now - 110_000,
+        linkedDiffuserId: 'seed_diffuser_bot_linh_dan',
+        linkedDiffuserName: 'Sáng Chủ Nhật Ban Công',
+      },
+      {
+        id: 'seed_chat_khoi',
+        senderId: 'bot_minh_khoi',
+        senderName: 'Minh Khôi 🎧',
+        senderKind: 'bot',
+        avatarColorHex: '#A78BFA',
+        badgeEmoji: '🪵',
+        text: 'Ai thích vibe đọc sách ngày mưa thì thử Gỗ Tuyết Tùng + Mưa Đầu Mùa đi, cuốn xỉu 🎧',
+        timestamp: now - 45_000,
+        linkedDiffuserId: 'seed_diffuser_bot_minh_khoi',
+        linkedDiffuserName: 'Thư Viện Ngày Mưa',
+      },
+    ];
   }
 
   getInitialShowcaseItems(): CraftedDiffuser[] {
@@ -365,20 +529,35 @@ export class LocalBotPresenceService implements IPresenceService {
       const now = Date.now();
       const dt = Math.min(0.25, (now - this.lastTickMs) / 1000);
       this.lastTickMs = now;
+
+      const prevActivities = this.bots.map((b) => b.participant.activity);
       const newCreations = this.stepSimulation(dt, now);
-      if (this.onSnapshot) {
+      const newChatMessages = this.pendingChatMessages.splice(0);
+      const activityChanged = this.bots.some(
+        (b, idx) => b.participant.activity !== prevActivities[idx]
+      );
+
+      if (
+        this.onSnapshot &&
+        (newCreations.length > 0 || newChatMessages.length > 0 || activityChanged)
+      ) {
         this.onSnapshot({
           participants: this.getParticipants(),
           newCreations,
+          newChatMessages,
         });
       }
-    }, 100);
+    }, 50);
   }
 
   stop() {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
+    }
+    if (this.replyTimeout) {
+      clearTimeout(this.replyTimeout);
+      this.replyTimeout = null;
     }
     this.onSnapshot = null;
   }
@@ -400,29 +579,84 @@ export class LocalBotPresenceService implements IPresenceService {
   }
 
   sendPlayerCelebrationReaction(diffuser: CraftedDiffuser) {
-    const now = Date.now();
     const reactions = [
-      `Bình "${diffuser.design.customName}" của bạn thơm xỉu! ✨`,
-      `Đỉnh quá! ${diffuser.evaluation.harmonyLabelVi.split('(')[0].trim()} luôn 😍`,
+      `Bình "${diffuser.design.customName}" của bạn thơm xỉu luôn á! ✨`,
+      `Đỉnh quá! ${diffuser.evaluation.harmonyLabelVi.split('(')[0].trim()} chuẩn gu 😍`,
       `Mùi này cực hợp vibe ${diffuser.evaluation.archetype.titleVi}!`,
-      `Xin công thức bình tán hương này với nha ❤️`,
     ];
 
-    // Have 2 bots react naturally staggered
-    this.bots.slice(0, 2).forEach((bot, idx) => {
-      bot.participant.bubble = {
-        text: reactions[(idx + this.creationSeq) % reactions.length],
-        emoji: idx === 0 ? '👏' : '❤️',
-        expiresAt: now + 5200 + idx * 900,
-      };
-    });
+    const reactingBot = this.bots[this.creationSeq % this.bots.length];
+    const msg = this.createChatMessage(
+      {
+        id: reactingBot.participant.id,
+        name: reactingBot.participant.displayName,
+        kind: 'bot',
+        colorHex: reactingBot.participant.avatar.outfitHex,
+        emoji: reactingBot.participant.avatar.badgeEmoji,
+      },
+      reactions[this.creationSeq % reactions.length],
+      diffuser
+    );
 
     if (this.onSnapshot) {
       this.onSnapshot({
         participants: this.getParticipants(),
         newCreations: [],
+        newChatMessages: [msg],
       });
+    } else {
+      this.pendingChatMessages.push(msg);
     }
+  }
+
+  handlePlayerChatMessage(_playerName: string, text: string): WorkshopChatMessage | null {
+    const trimmed = text.trim();
+    if (!trimmed) return null;
+
+    const lower = trimmed.toLowerCase();
+    const bot = pickRandom(this.bots);
+    let reply = '';
+
+    if (lower.includes('mưa') || lower.includes('rain')) {
+      reply = 'Mùi ngày mưa cứ phối Petrichor + Tuyết Tùng + Xạ Hương Trắng là chill hết nấc 🌧️';
+    } else if (lower.includes('ngủ') || lower.includes('relax') || lower.includes('chill')) {
+      reply = 'Phòng ngủ thì Oải Hương Pháp + Hoa Bông Sạch + 5 que mây dịu cực kỳ 💜';
+    } else if (lower.includes('matcha') || lower.includes('trà') || lower.includes('tươi')) {
+      reply = 'Team Trà Trắng & Matcha Sương Sớm đây rồi! Nhớ thêm 1–2 giọt Yuzu cho sáng mùi nha 🧋';
+    } else if (lower.includes('hi') || lower.includes('hello') || lower.includes('chào')) {
+      reply = 'Chào bạn nha! Hôm nay tụi mình đang thử nhiều công thức Reed Diffuser xinh lắm ✨';
+    } else {
+      const generic = [
+        'Chuẩn gu Gen Z luôn! Bạn nhớ check Vòng Tròn Mùi Hương để cân 3 tầng Top–Heart–Base nha ✨',
+        'Thích bình nào trên Bàn Trưng Bày cứ bấm "Ngửi Thử" hoặc Remix công thức nè 🫧',
+        'Mình vừa ngắm bình tán hương trên bàn pha chế của bạn, phối màu cưng xỉu 😍',
+      ];
+      reply = pickRandom(generic);
+    }
+
+    const replyMsg = this.createChatMessage(
+      {
+        id: bot.participant.id,
+        name: bot.participant.displayName,
+        kind: 'bot',
+        colorHex: bot.participant.avatar.outfitHex,
+        emoji: bot.participant.avatar.badgeEmoji,
+      },
+      reply
+    );
+
+    if (this.onSnapshot) {
+      if (this.replyTimeout) clearTimeout(this.replyTimeout);
+      this.replyTimeout = setTimeout(() => {
+        this.onSnapshot?.({
+          participants: this.getParticipants(),
+          newCreations: [],
+          newChatMessages: [replyMsg],
+        });
+      }, 900);
+    }
+
+    return replyMsg;
   }
 
   craftBotDiffuser(
@@ -434,8 +668,7 @@ export class LocalBotPresenceService implements IPresenceService {
     if (!bot) return null;
 
     const drops =
-      customDrops ??
-      this.generateBalancedDropsForBot(bot.preferredFamilies);
+      customDrops ?? this.generateBalancedDropsForBot(bot.preferredFamilies);
 
     const title = pickRandom(bot.sampleTitles);
     const design: DiffuserDesign = {
@@ -480,7 +713,9 @@ export class LocalBotPresenceService implements IPresenceService {
     const heartPool = pool.filter((n) => n.layer === 'heart');
     const basePool = SCENT_NOTES.filter((n) => n.layer === 'base');
 
-    const top = pickRandom(topPool.length ? topPool : SCENT_NOTES.filter((n) => n.layer === 'top'));
+    const top = pickRandom(
+      topPool.length ? topPool : SCENT_NOTES.filter((n) => n.layer === 'top')
+    );
     const heart = pickRandom(
       heartPool.length ? heartPool : SCENT_NOTES.filter((n) => n.layer === 'heart')
     );
@@ -490,90 +725,167 @@ export class LocalBotPresenceService implements IPresenceService {
     return buildDropsFromIds(uniqueIds);
   }
 
-  stepSimulation(dtSeconds: number, nowMs = Date.now()): CraftedDiffuser[] {
+  stepSimulation(dtSeconds: number, _nowMs = Date.now()): CraftedDiffuser[] {
     const newCreations: CraftedDiffuser[] = [];
     const speed = 1.65;
 
     for (const bot of this.bots) {
       const p = bot.participant;
 
-      if (p.bubble && nowMs > p.bubble.expiresAt) {
-        p.bubble = null;
-      }
+      // Follow collision-free A* waypoints
+      if (bot.waypoints.length > 0) {
+        const nextWp = bot.waypoints[0];
+        let dx = nextWp[0] - p.position[0];
+        let dz = nextWp[1] - p.position[2];
+        const dist = Math.hypot(dx, dz);
 
-      // Move smoothly toward targetPosition
-      const dx = p.targetPosition[0] - p.position[0];
-      const dz = p.targetPosition[2] - p.position[2];
-      const dist = Math.hypot(dx, dz);
+        if (dist <= 0.14) {
+          bot.waypoints.shift();
+        } else {
+          const step = Math.min(dist, speed * dtSeconds);
+          let nx = p.position[0] + (dx / dist) * step;
+          let nz = p.position[2] + (dz / dist) * step;
 
-      if (dist > 0.08) {
-        const step = Math.min(dist, speed * dtSeconds);
-        p.position[0] += (dx / dist) * step;
-        p.position[2] += (dz / dist) * step;
-        p.rotationY = Math.atan2(dx, dz);
-        continue;
+          // Gentle bot-to-bot separation so bots don't stack on top of each other
+          for (const other of this.bots) {
+            if (other.participant.id === p.id) continue;
+            const sx = nx - other.participant.position[0];
+            const sz = nz - other.participant.position[2];
+            const sep = Math.hypot(sx, sz);
+            if (sep > 0.001 && sep < 0.58) {
+              const push = ((0.58 - sep) / sep) * 0.45 * dtSeconds * 4;
+              nx += sx * push;
+              nz += sz * push;
+            }
+          }
+
+          const [safeX, safeZ] = resolveObstacleCollision(nx, nz);
+          p.position[0] = safeX;
+          p.position[2] = safeZ;
+          p.rotationY = Math.atan2(dx, dz);
+
+          motionBridge.bots[p.id] = {
+            position: [...p.position],
+            targetPosition: [...p.targetPosition],
+            rotationY: p.rotationY,
+          };
+          continue;
+        }
       }
 
       bot.stateTimer -= dtSeconds;
-      if (bot.stateTimer > 0) continue;
+      if (bot.stateTimer > 0) {
+        motionBridge.bots[p.id] = {
+          position: [...p.position],
+          targetPosition: [...p.position],
+          rotationY: p.rotationY,
+        };
+        continue;
+      }
 
       // Advance FSM
       if (bot.fsmState === 'walking_to_shelf') {
         bot.fsmState = 'picking_oils';
         p.activity = 'browsing_shelf';
-        p.rotationY = Math.PI; // face back wall shelf
-        bot.stateTimer = 4 + Math.random() * 3;
-        if (Math.random() < 0.75) {
-          p.bubble = {
-            text: pickRandom(bot.chatLines.browsing_shelf),
-            emoji: p.avatar.badgeEmoji,
-            expiresAt: nowMs + 4200,
-          };
+        p.rotationY = Math.PI;
+        bot.stateTimer = 4.5 + Math.random() * 3;
+        if (Math.random() < 0.45) {
+          this.pendingChatMessages.push(
+            this.createChatMessage(
+              {
+                id: p.id,
+                name: p.displayName,
+                kind: 'bot',
+                colorHex: p.avatar.outfitHex,
+                emoji: p.avatar.badgeEmoji,
+              },
+              pickRandom(bot.chatLines.browsing_shelf)
+            )
+          );
         }
       } else if (bot.fsmState === 'picking_oils') {
         const drops = this.generateBalancedDropsForBot(bot.preferredFamilies);
         p.heldNoteIds = drops.map((d) => d.noteId);
         bot.fsmState = 'walking_to_bench';
         p.activity = 'roaming';
-        p.targetPosition = [...bot.benchPosition] as [number, number, number];
-        bot.stateTimer = 1.5;
+        this.assignBotDestination(bot, bot.benchPosition[0], bot.benchPosition[2]);
+        bot.stateTimer = 1.2;
       } else if (bot.fsmState === 'walking_to_bench') {
         bot.fsmState = 'crafting';
         p.activity = 'crafting_diffuser';
-        p.rotationY = 0;
-        bot.stateTimer = 5.5 + Math.random() * 3.5;
-        p.bubble = {
-          text: pickRandom(bot.chatLines.crafting_diffuser),
-          emoji: '🧪',
-          expiresAt: nowMs + 4500,
-        };
+        p.rotationY = bot.benchFacingRotY;
+        bot.stateTimer = 6 + Math.random() * 3.5;
+        if (Math.random() < 0.55) {
+          this.pendingChatMessages.push(
+            this.createChatMessage(
+              {
+                id: p.id,
+                name: p.displayName,
+                kind: 'bot',
+                colorHex: p.avatar.outfitHex,
+                emoji: p.avatar.badgeEmoji,
+              },
+              pickRandom(bot.chatLines.crafting_diffuser)
+            )
+          );
+        }
       } else if (bot.fsmState === 'crafting') {
         const created = this.craftBotDiffuser(bot.participant.id);
-        if (created) newCreations.push(created);
+        if (created) {
+          newCreations.push(created);
+          this.pendingChatMessages.push(
+            this.createChatMessage(
+              {
+                id: p.id,
+                name: p.displayName,
+                kind: 'bot',
+                colorHex: p.avatar.outfitHex,
+                emoji: p.avatar.badgeEmoji,
+              },
+              `Mình vừa đặt bình "${created.design.customName}" lên Bàn Trưng Bày nè ✨`,
+              created
+            )
+          );
+        }
 
         bot.fsmState = 'walking_to_showcase';
         p.activity = 'roaming';
-        p.targetPosition = [...pickRandom(SHOWCASE_SPOTS)] as [number, number, number];
+        const spot = pickRandom(SHOWCASE_SPOTS);
+        this.assignBotDestination(bot, spot[0], spot[2]);
         bot.stateTimer = 1.2;
       } else if (bot.fsmState === 'walking_to_showcase') {
         bot.fsmState = 'admiring';
         p.activity = 'admiring_showcase';
-        p.rotationY = Math.PI / 2;
-        bot.stateTimer = 4.5 + Math.random() * 3;
-        p.bubble = {
-          text: pickRandom(bot.chatLines.admiring_showcase),
-          emoji: '✨',
-          expiresAt: nowMs + 4200,
-        };
+        p.rotationY = p.position[2] > 3.0 ? Math.PI : Math.PI / 2;
+        bot.stateTimer = 5 + Math.random() * 3;
+        if (Math.random() < 0.45) {
+          this.pendingChatMessages.push(
+            this.createChatMessage(
+              {
+                id: p.id,
+                name: p.displayName,
+                kind: 'bot',
+                colorHex: p.avatar.outfitHex,
+                emoji: p.avatar.badgeEmoji,
+              },
+              pickRandom(bot.chatLines.admiring_showcase)
+            )
+          );
+        }
       } else {
-        // admiring -> go pick new oils from a preferred shelf bay
         bot.targetFamily = pickRandom(bot.preferredFamilies);
         const shelfX = MAIN_FAMILY_MAP[bot.targetFamily].shelfX + (Math.random() - 0.5) * 1.0;
         bot.fsmState = 'walking_to_shelf';
         p.activity = 'roaming';
-        p.targetPosition = [shelfX, 0, -2.0];
+        this.assignBotDestination(bot, shelfX, -2.0);
         bot.stateTimer = 1.0;
       }
+
+      motionBridge.bots[p.id] = {
+        position: [...p.position],
+        targetPosition: [...p.targetPosition],
+        rotationY: p.rotationY,
+      };
     }
 
     return newCreations;

@@ -2,6 +2,7 @@ import { Html, RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { motionBridge } from '../../state/motionBridge';
 import {
   BotanicalAccent,
   CollarStyle,
@@ -18,7 +19,10 @@ interface ReedDiffuser3DProps {
   scale?: number;
   showParticles?: boolean;
   showLabelOverlay?: boolean;
+  useBenchSpin?: boolean;
   onClick?: () => void;
+  onPointerOver?: () => void;
+  onPointerOut?: () => void;
 }
 
 const COLLAR_COLORS: Record<CollarStyle, { color: string; roughness: number; metalness: number }> = {
@@ -238,18 +242,46 @@ export function ReedDiffuser3D({
   scale = 1,
   showParticles = true,
   showLabelOverlay = false,
+  useBenchSpin = false,
   onClick,
+  onPointerOver,
+  onPointerOut,
 }: ReedDiffuser3DProps) {
+  const rootRef = useRef<THREE.Group>(null);
   const collarMat = COLLAR_COLORS[design.collarStyle];
   const reedColor = REED_COLORS[design.reedStyle];
   const reedSpecs = useMemo(() => getReedTransforms(design.reedCount), [design.reedCount]);
 
   const isCeramic = design.vesselShape === 'ceramic';
 
+  useFrame((_, delta) => {
+    if (!rootRef.current) return;
+    if (useBenchSpin) {
+      rootRef.current.rotation.y = THREE.MathUtils.lerp(
+        rootRef.current.rotation.y,
+        motionBridge.benchSpinY,
+        Math.min(1, delta * 12)
+      );
+    }
+  });
+
   return (
     <group
+      ref={rootRef}
       position={position}
       scale={scale}
+      onPointerOver={(e) => {
+        if (onPointerOver) {
+          e.stopPropagation();
+          onPointerOver();
+        }
+      }}
+      onPointerOut={(e) => {
+        if (onPointerOut) {
+          e.stopPropagation();
+          onPointerOut();
+        }
+      }}
       onClick={(e) => {
         if (onClick) {
           e.stopPropagation();

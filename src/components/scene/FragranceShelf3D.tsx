@@ -77,8 +77,8 @@ function ShelfBottle3D({
         </mesh>
       )}
 
-      {/* Hover / Selected Tooltip */}
-      {(isHovered || isSelected) && (
+      {/* Hover-only Tooltip (keeps shelf clean & uncluttered) */}
+      {isHovered && (
         <Html position={[0, 0.56, 0]} center distanceFactor={9} zIndexRange={[20, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded-xl bg-white/95 px-2.5 py-1 text-[11px] font-bold text-studio-ink shadow-md border border-stone-200 flex items-center gap-1">
             <span>{note.emoji}</span>
@@ -99,6 +99,7 @@ export function FragranceShelf3D() {
   const hoveredNoteId = useWorkshopStore((s) => s.hoveredNoteId);
   const setHoveredNoteId = useWorkshopStore((s) => s.setHoveredNoteId);
   const toggleNoteOnTray = useWorkshopStore((s) => s.toggleNoteOnTray);
+  const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
 
   const selectedIds = new Set(drops.map((d) => d.noteId));
@@ -116,33 +117,53 @@ export function FragranceShelf3D() {
               goToZone('shelf');
             }}
           >
-            {/* Pastel Arch Cabinet Backing */}
-            <RoundedBox args={[3.15, 3.0, 0.48]} radius={0.12} position={[0, 1.5, -0.25]} receiveShadow>
+            {/* Pastel Arch Cabinet Backing + Semicircular Arch Dome + Warm Under-Shelf LEDs */}
+            <RoundedBox args={[3.15, 2.7, 0.48]} radius={0.08} position={[0, 1.35, -0.25]} receiveShadow>
               <meshStandardMaterial color={family.pastelBgHex} roughness={0.85} />
             </RoundedBox>
+            <mesh position={[0, 2.7, -0.25]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+              <cylinderGeometry args={[1.575, 1.575, 0.48, 28, 1, false, Math.PI / 2, Math.PI]} />
+              <meshStandardMaterial color={family.pastelBgHex} roughness={0.85} />
+            </mesh>
             {/* Outer Warm Oak Frame */}
             <RoundedBox args={[3.3, 0.14, 0.68]} radius={0.04} position={[0, 0.07, -0.1]} castShadow receiveShadow>
               <meshStandardMaterial color="#DFC3A2" roughness={0.75} />
             </RoundedBox>
 
-            {/* Two Oak Shelves inside each Arch */}
+            {/* Two Oak Shelves + Warm LED Strip Accent inside each Arch */}
             <RoundedBox args={[2.9, 0.1, 0.56]} radius={0.03} position={[0, 0.92, -0.02]} castShadow receiveShadow>
               <meshStandardMaterial color="#E6CCA9" roughness={0.72} />
             </RoundedBox>
+            <mesh position={[0, 0.86, 0.14]}>
+              <boxGeometry args={[2.7, 0.02, 0.04]} />
+              <meshBasicMaterial color="#FEF9C3" />
+            </mesh>
             <RoundedBox args={[2.9, 0.1, 0.56]} radius={0.03} position={[0, 1.88, -0.02]} castShadow receiveShadow>
               <meshStandardMaterial color="#E6CCA9" roughness={0.72} />
             </RoundedBox>
+            <mesh position={[0, 1.82, 0.14]}>
+              <boxGeometry args={[2.7, 0.02, 0.04]} />
+              <meshBasicMaterial color="#FEF9C3" />
+            </mesh>
 
-            {/* Family Header Badge */}
-            <Html position={[0, 3.16, 0.05]} center distanceFactor={12} zIndexRange={[5, 0]}>
-              <button
-                type="button"
-                onClick={() => goToZone('shelf')}
-                className="whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-sm border border-stone-200/80 hover:scale-105 transition"
-              >
-                {family.emoji} {family.labelVi} ({family.labelEn})
-              </button>
-            </Html>
+            {/* Mini Ceramic Bud Vase Accent at Shelf Side */}
+            <mesh position={[1.22, 2.02, -0.08]} castShadow>
+              <cylinderGeometry args={[0.045, 0.06, 0.16, 12]} />
+              <meshStandardMaterial color="#FFFDF9" roughness={0.75} />
+            </mesh>
+
+            {/* Family Header Badge (hidden while crafting at bench) */}
+            {activeZone !== 'bench' && (
+              <Html position={[0, 3.16, 0.05]} center distanceFactor={12} zIndexRange={[5, 0]}>
+                <button
+                  type="button"
+                  onClick={() => goToZone('shelf')}
+                  className="whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-sm border border-stone-200/80 hover:scale-105 transition"
+                >
+                  {family.emoji} {family.labelVi} ({family.labelEn})
+                </button>
+              </Html>
+            )}
 
             {/* 6 Essential Oil Bottles per Bay (3 top shelf, 3 lower shelf) */}
             {bayNotes.map((note, idx) => {

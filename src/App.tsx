@@ -1,12 +1,16 @@
 import { Sparkles, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { soundEngine } from './audio/soundEngine';
 import { WorkshopCanvas } from './components/scene/WorkshopCanvas';
 import { BottomTrayBar } from './components/ui/BottomTrayBar';
+import { BotLiveInspectModal } from './components/ui/BotLiveInspectModal';
 import { CraftingBenchPanel } from './components/ui/CraftingBenchPanel';
+import { RightStationRail } from './components/ui/RightStationRail';
 import { ScentIdentityModal } from './components/ui/ScentIdentityModal';
 import { ShelfBrowserDrawer } from './components/ui/ShelfBrowserDrawer';
 import { ShowcaseInspectModal } from './components/ui/ShowcaseInspectModal';
 import { TopHUD } from './components/ui/TopHUD';
+import { WorkshopChatPanel } from './components/ui/WorkshopChatPanel';
 import { useWorkshopStore } from './store/useWorkshopStore';
 
 function ShowcaseSidebar() {
@@ -18,7 +22,7 @@ function ShowcaseSidebar() {
   if (activeZone !== 'showcase') return null;
 
   return (
-    <aside className="pointer-events-auto fixed top-20 bottom-24 left-3 sm:left-4 z-20 w-[320px] sm:w-[350px] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
+    <aside className="pointer-events-auto fixed top-[72px] bottom-4 right-[68px] sm:right-[74px] z-20 w-[325px] sm:w-[360px] max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-sm font-extrabold text-studio-ink">
@@ -31,6 +35,7 @@ function ShowcaseSidebar() {
         <button
           type="button"
           onClick={() => goToZone('roam')}
+          aria-label="Đóng Bàn Trưng Bày"
           className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center text-studio-muted hover:text-studio-ink"
         >
           <X className="w-4 h-4" />
@@ -77,14 +82,14 @@ function ToastBanner() {
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = setTimeout(clearToast, 3200);
+    const t = setTimeout(clearToast, 3000);
     return () => clearTimeout(t);
   }, [toastMessage, clearToast]);
 
   if (!toastMessage) return null;
 
   return (
-    <div className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-40">
+    <div className="pointer-events-none fixed top-[68px] left-1/2 -translate-x-1/2 z-40">
       <div className="flex items-center gap-1.5 rounded-full bg-studio-ink/90 text-white px-4 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md">
         <Sparkles className="w-3.5 h-3.5 text-pink-300" />
         <span>{toastMessage}</span>
@@ -101,17 +106,34 @@ export function App() {
     return cleanup;
   }, [initPresence]);
 
+  useEffect(() => {
+    const unlock = () => {
+      soundEngine.unlockAndStart();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-studio-cream select-none">
       <WorkshopCanvas />
       <TopHUD />
       <ToastBanner />
+      <RightStationRail />
+      <WorkshopChatPanel />
       <ShelfBrowserDrawer />
       <CraftingBenchPanel />
       <ShowcaseSidebar />
       <BottomTrayBar />
       <ScentIdentityModal />
       <ShowcaseInspectModal />
+      <BotLiveInspectModal />
     </main>
   );
 }

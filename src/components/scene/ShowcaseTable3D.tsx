@@ -1,17 +1,23 @@
 import { Html, RoundedBox } from '@react-three/drei';
+import { useMemo, useState } from 'react';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { getTerrazzoTexture } from '../../utils/studioTextures';
 import { ReedDiffuser3D } from './ReedDiffuser3D';
 
 export function ShowcaseTable3D() {
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
+  const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
+
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
+  const terrazzoTex = useMemo(() => getTerrazzoTexture(), []);
 
   const visibleItems = showcaseItems.slice(0, 6);
 
   return (
-    <group position={[4.55, 0, 1.35]}>
-      {/* Community Showcase Oak Table */}
+    <group position={[4.85, 0, 1.25]}>
+      {/* Community Showcase Terrazzo-Topped Oak Table */}
       <RoundedBox
         args={[1.7, 0.14, 2.75]}
         radius={0.06}
@@ -23,7 +29,7 @@ export function ShowcaseTable3D() {
           goToZone('showcase');
         }}
       >
-        <meshStandardMaterial color="#F3E6D3" roughness={0.6} />
+        <meshStandardMaterial map={terrazzoTex ?? undefined} color="#FAF3E9" roughness={0.52} />
       </RoundedBox>
 
       {/* Table Legs */}
@@ -39,22 +45,34 @@ export function ShowcaseTable3D() {
         </mesh>
       ))}
 
-      {/* Center Display Riser */}
+      {/* Center Display Riser + Botanical Ceramic Accent Vase */}
       <RoundedBox args={[0.75, 0.1, 1.9]} radius={0.03} position={[0.12, 0.9, 0]} castShadow receiveShadow>
         <meshStandardMaterial color="#E5C8A3" roughness={0.7} />
       </RoundedBox>
+      <group position={[-0.48, 0.85, -1.12]}>
+        <mesh position={[0, 0.11, 0]} castShadow>
+          <cylinderGeometry args={[0.07, 0.1, 0.22, 14]} />
+          <meshStandardMaterial color="#FCE7F3" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, 0.25, 0]}>
+          <sphereGeometry args={[0.09, 10, 8]} />
+          <meshStandardMaterial color="#86EFAC" roughness={0.7} />
+        </mesh>
+      </group>
 
-      <Html position={[0, 1.95, -1.2]} center distanceFactor={11} zIndexRange={[5, 0]}>
-        <button
-          type="button"
-          onClick={() => goToZone('showcase')}
-          className="whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-md border border-pink-200 hover:scale-105 transition"
-        >
-          ✨ Bàn Trưng Bày Chung ({showcaseItems.length})
-        </button>
-      </Html>
+      {activeZone !== 'bench' && (
+        <Html position={[0, 1.95, -1.2]} center distanceFactor={11} zIndexRange={[5, 0]}>
+          <button
+            type="button"
+            onClick={() => goToZone('showcase')}
+            className="whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-md border border-pink-200 hover:scale-105 transition"
+          >
+            ✨ Bàn Trưng Bày Chung ({showcaseItems.length})
+          </button>
+        </Html>
+      )}
 
-      {/* Placed Reed Diffusers (clickable to sniff & inspect) */}
+      {/* Placed Reed Diffusers (hover shows clean name pill; click opens Sniff/Inspect modal) */}
       {visibleItems.map((item, idx) => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
@@ -71,7 +89,15 @@ export function ShowcaseTable3D() {
             position={[x, y, z]}
             scale={0.88}
             showParticles={idx < 3}
-            showLabelOverlay={true}
+            showLabelOverlay={hoveredItemId === item.id}
+            onPointerOver={() => {
+              setHoveredItemId(item.id);
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={() => {
+              setHoveredItemId((curr) => (curr === item.id ? null : curr));
+              document.body.style.cursor = 'auto';
+            }}
             onClick={() => {
               goToZone('showcase');
               openShowcaseInspect(item.id);

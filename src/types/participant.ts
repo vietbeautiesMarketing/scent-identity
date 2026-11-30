@@ -24,6 +24,19 @@ export interface ChatBubbleState {
   expiresAt: number;
 }
 
+export interface WorkshopChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderKind: 'local' | 'bot' | 'system';
+  avatarColorHex?: string;
+  badgeEmoji?: string;
+  text: string;
+  timestamp: number;
+  linkedDiffuserId?: string;
+  linkedDiffuserName?: string;
+}
+
 export interface WorkshopParticipant {
   id: string;
   kind: ParticipantKind;

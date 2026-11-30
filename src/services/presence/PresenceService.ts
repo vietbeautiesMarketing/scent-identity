@@ -1,9 +1,14 @@
 import { CraftedDiffuser, DiffuserDesign, FormulaDrop } from '../../types/fragrance';
-import { ParticipantActivity, WorkshopParticipant } from '../../types/participant';
+import {
+  ParticipantActivity,
+  WorkshopChatMessage,
+  WorkshopParticipant,
+} from '../../types/participant';
 
 export interface PresenceSnapshot {
   participants: WorkshopParticipant[];
   newCreations: CraftedDiffuser[];
+  newChatMessages: WorkshopChatMessage[];
 }
 
 /**
@@ -16,6 +21,7 @@ export interface IPresenceService {
   stop(): void;
   getParticipants(): WorkshopParticipant[];
   getInitialShowcaseItems(): CraftedDiffuser[];
+  getInitialChatMessages?(): WorkshopChatMessage[];
   updateLocalTransform(position: [number, number, number], rotationY: number): void;
   updateLocalActivity(
     activity: ParticipantActivity,
@@ -24,6 +30,10 @@ export interface IPresenceService {
   ): void;
   publishCreation(diffuser: CraftedDiffuser): void;
   sendPlayerCelebrationReaction(diffuser: CraftedDiffuser): void;
+  handlePlayerChatMessage?(
+    playerName: string,
+    text: string
+  ): WorkshopChatMessage | null;
   stepSimulation?(dtSeconds: number, nowMs?: number): CraftedDiffuser[];
   craftBotDiffuser?(
     botId: string,

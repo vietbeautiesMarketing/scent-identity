@@ -1,4 +1,4 @@
-import { Check, Plus, X } from 'lucide-react';
+import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import { SCENT_NOTES } from '../../data/scentNotes';
 import { MAIN_FAMILIES, WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
@@ -39,19 +39,20 @@ export function ShelfBrowserDrawer() {
     : null;
 
   return (
-    <aside className="pointer-events-auto fixed top-20 bottom-24 left-3 sm:left-4 z-20 w-[330px] sm:w-[370px] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
+    <aside className="pointer-events-auto fixed top-[72px] bottom-4 right-[68px] sm:right-[74px] z-20 w-[335px] sm:w-[380px] max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-sm font-extrabold text-studio-ink">
             Kệ Tinh Dầu Theo Vòng Tròn
           </h2>
           <p className="text-[11px] text-studio-muted">
-            Chạm lọ trên kệ 3D hoặc chọn trực tiếp bên dưới ({drops.length}/4 lọ)
+            Chạm lọ trên kệ 3D hoặc chọn nhanh bên dưới ({drops.length}/4 lọ)
           </p>
         </div>
         <button
           type="button"
           onClick={() => goToZone('roam')}
+          aria-label="Đóng Kệ Tinh Dầu"
           className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center text-studio-muted hover:text-studio-ink"
         >
           <X className="w-4 h-4" />
@@ -64,7 +65,7 @@ export function ShelfBrowserDrawer() {
           drops={drops}
           selectedSubfamily={selectedSubfamilyFilter}
           onSelectSubfamily={setSubfamilyFilter}
-          size={146}
+          size={140}
         />
         <div className="flex-1 text-[11px] leading-relaxed">
           {activeSubMeta ? (
@@ -88,7 +89,7 @@ export function ShelfBrowserDrawer() {
             <>
               <p className="font-extrabold text-studio-ink mb-1">Mẹo Vòng Tròn Hương</p>
               <p className="text-studio-muted">
-                Chạm từng cánh màu để lọc nhánh hương. Chọn các nốt <b>liền kề</b> để êm dịu, hoặc <b>tam giác 120°</b> để đa tầng sang trọng!
+                Chạm cánh màu để lọc nhánh. Chọn các nốt <b>liền kề</b> để êm dịu, hoặc <b>tam giác 120°</b> để đa tầng!
               </p>
             </>
           )}
@@ -203,6 +204,18 @@ export function ShelfBrowserDrawer() {
             </button>
           );
         })}
+      </div>
+
+      {/* Direct Action Footer */}
+      <div className="pt-2 border-t border-stone-200/70">
+        <button
+          type="button"
+          onClick={() => goToZone('bench')}
+          className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 to-violet-500 text-white py-2.5 text-xs font-extrabold shadow-md hover:brightness-105 transition"
+        >
+          Tiếp: Về Bàn Pha Chế ({drops.length}/4 lọ)
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
     </aside>
   );
