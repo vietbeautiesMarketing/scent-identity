@@ -70,6 +70,8 @@ interface WorkshopState {
   loadingTipIndex: number;
   isNearStudioDoor: boolean;
   isNearExitDoor: boolean;
+  isNearGuide: boolean;
+  isGuideDialogueOpen: boolean;
   hasEnteredStudio: boolean;
 
   // Player & room navigation
@@ -131,6 +133,8 @@ interface WorkshopState {
   startGame: () => void;
   setNearStudioDoor: (near: boolean) => void;
   setNearExitDoor: (near: boolean) => void;
+  setNearGuide: (near: boolean) => void;
+  setGuideDialogueOpen: (open: boolean) => void;
   enterStudioInterior: () => void;
   exitStudioToCourtyard: () => void;
   markEnteredStudio: () => void;
@@ -204,6 +208,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   loadingTipIndex: 0,
   isNearStudioDoor: false,
   isNearExitDoor: false,
+  isNearGuide: false,
+  isGuideDialogueOpen: false,
   hasEnteredStudio: false,
 
   playerName: 'Bạn',
@@ -296,6 +302,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   setNearStudioDoor: (isNearStudioDoor) => set({ isNearStudioDoor }),
   setNearExitDoor: (isNearExitDoor) => set({ isNearExitDoor }),
+  setNearGuide: (isNearGuide) => set({ isNearGuide }),
+  setGuideDialogueOpen: (isGuideDialogueOpen) => set({ isGuideDialogueOpen }),
 
   enterStudioInterior: () => {
     if (get().sceneArea === 'interior' || get().isTransitioningArea) return;
@@ -347,6 +355,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       loadingTipIndex: state.loadingTipIndex + 1,
       isNearStudioDoor: false,
       isNearExitDoor: false,
+      isNearGuide: false,
+      isGuideDialogueOpen: false,
       seatedStoolId: null,
       seatedGardenSeatId: null,
       nearbyGardenSeatId: null,
@@ -593,6 +603,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     set((state) => ({
       activeZone: zone,
       seatedStoolId: null,
+      isGuideDialogueOpen: false,
       hasEnteredStudio: state.hasEnteredStudio || zone !== 'roam',
     }));
   },

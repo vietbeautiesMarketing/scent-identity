@@ -8,6 +8,7 @@ import {
   detectNearbyStool,
   detectNearbyZone,
   isNearInteriorExit,
+  isNearStudioGuide,
   motionBridge,
   NearbyStationZone,
   resolveObstacleCollision,
@@ -44,6 +45,8 @@ export function WorkshopRoom() {
   const setNearbyStoolId = useWorkshopStore((s) => s.setNearbyStoolId);
   const setNearbyBotId = useWorkshopStore((s) => s.setNearbyBotId);
   const setNearExitDoor = useWorkshopStore((s) => s.setNearExitDoor);
+  const setNearGuide = useWorkshopStore((s) => s.setNearGuide);
+  const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
   const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
   const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
   const closeIdentityModal = useWorkshopStore((s) => s.closeIdentityModal);
@@ -61,10 +64,12 @@ export function WorkshopRoom() {
   const lastStoolRef = useRef<string | null>(null);
   const lastBotRef = useRef<string | null>(null);
   const lastExitDoorRef = useRef(false);
+  const lastNearGuideRef = useRef(false);
 
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
   const inspectedBotId = useWorkshopStore((s) => s.inspectedBotId);
+  const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
 
   const clearMovementKeys = () => {
     keysPressed.current = {};
@@ -76,11 +81,19 @@ export function WorkshopRoom() {
       activeZone === 'bench' ||
       isIdentityModalOpen ||
       inspectedDiffuserId ||
-      inspectedBotId
+      inspectedBotId ||
+      isGuideDialogueOpen
     ) {
       clearMovementKeys();
     }
-  }, [gamePhase, activeZone, isIdentityModalOpen, inspectedDiffuserId, inspectedBotId]);
+  }, [
+    gamePhase,
+    activeZone,
+    isIdentityModalOpen,
+    inspectedDiffuserId,
+    inspectedBotId,
+    isGuideDialogueOpen,
+  ]);
 
   useEffect(() => {
     const MOVE_CODES = new Set([
@@ -116,6 +129,7 @@ export function WorkshopRoom() {
         closeIdentityModal();
         openShowcaseInspect(null);
         openBotInspect(null);
+        setGuideDialogueOpen(false);
         standUpFromStool();
         if (useWorkshopStore.getState().activeZone !== 'roam') {
           goToZone('roam');
@@ -128,15 +142,21 @@ export function WorkshopRoom() {
         st.gamePhase !== 'playing' ||
         st.isIdentityModalOpen ||
         st.inspectedDiffuserId ||
-        st.inspectedBotId
+        st.inspectedBotId ||
+        st.isGuideDialogueOpen
       ) {
         clearMovementKeys();
         return;
       }
 
       if (code === 'KeyF') {
-        if (st.nearbyBotId && st.activeZone === 'roam') {
-          openBotInspect(st.nearbyBotId);
+        if (st.activeZone === 'roam') {
+          if (st.isNearGuide) {
+            setGuideDialogueOpen(true);
+            soundEngine.playChatPop();
+          } else if (st.nearbyBotId) {
+            openBotInspect(st.nearbyBotId);
+          }
         }
         return;
       }
@@ -365,6 +385,12 @@ export function WorkshopRoom() {
         lastExitDoorRef.current = detectedExit;
         setNearExitDoor(detectedExit);
       }
+
+      const detectedGuide = isNearStudioGuide(px, pz);
+      if (detectedGuide !== lastNearGuideRef.current) {
+        lastNearGuideRef.current = detectedGuide;
+        setNearGuide(detectedGuide);
+      }
     } else {
       if (lastNearbyRef.current !== null) {
         lastNearbyRef.current = null;
@@ -381,6 +407,10 @@ export function WorkshopRoom() {
       if (lastExitDoorRef.current) {
         lastExitDoorRef.current = false;
         setNearExitDoor(false);
+      }
+      if (lastNearGuideRef.current) {
+        lastNearGuideRef.current = false;
+        setNearGuide(false);
       }
     }
   });

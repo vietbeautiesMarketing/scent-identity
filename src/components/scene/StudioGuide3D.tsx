@@ -156,6 +156,8 @@ export function StudioGuide3D() {
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
+  const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
+  const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
 
   const groupRef = useRef<THREE.Group>(null);
   const posRef = useRef<[number, number, number]>([1.8, 0, 3.6]);
@@ -200,6 +202,23 @@ export function StudioGuide3D() {
   useFrame((_, delta) => {
     if (!groupRef.current) return;
     const dt = Math.min(0.05, delta);
+
+    if (isGuideDialogueOpen) {
+      const px = motionBridge.playerPos[0];
+      const pz = motionBridge.playerPos[2];
+      const [gx, , gz] = posRef.current;
+      rotRef.current = Math.atan2(px - gx, pz - gz);
+      setFsmState('explain');
+      timerRef.current = 2.0;
+
+      motionBridge.guidePos = [...posRef.current];
+      groupRef.current.position.set(posRef.current[0], 0, posRef.current[2]);
+      let diff = rotRef.current - groupRef.current.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      groupRef.current.rotation.y += diff * Math.min(1, dt * 10);
+      return;
+    }
 
     if (playerGreetCooldownRef.current > 0) {
       playerGreetCooldownRef.current -= dt;
@@ -274,6 +293,7 @@ export function StudioGuide3D() {
       }
     }
 
+    motionBridge.guidePos = [...posRef.current];
     groupRef.current.position.set(posRef.current[0], 0, posRef.current[2]);
     let diff = rotRef.current - groupRef.current.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -285,11 +305,13 @@ export function StudioGuide3D() {
     if (gamePhase !== 'playing' || activeZone !== 'roam') return;
     e.stopPropagation();
     greetPlayer(true);
+    setGuideDialogueOpen(true);
   };
 
   const showBubble =
     gamePhase === 'playing' &&
     activeZone === 'roam' &&
+    !isGuideDialogueOpen &&
     (guideState === 'wave' || guideState === 'explain');
 
   return (

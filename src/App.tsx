@@ -5,6 +5,7 @@ import { WorkshopCanvas } from './components/scene/WorkshopCanvas';
 import { BottomTrayBar } from './components/ui/BottomTrayBar';
 import { BotLiveInspectModal } from './components/ui/BotLiveInspectModal';
 import { CraftingBenchPanel } from './components/ui/CraftingBenchPanel';
+import { GuideDialogueModal } from './components/ui/GuideDialogueModal';
 import { LoadingScreenOverlay } from './components/ui/LoadingScreenOverlay';
 import { RightStationRail } from './components/ui/RightStationRail';
 import { ScentIdentityModal } from './components/ui/ScentIdentityModal';
@@ -154,6 +155,7 @@ export function App() {
           <ScentIdentityModal />
           <ShowcaseInspectModal />
           <BotLiveInspectModal />
+          <GuideDialogueModal />
         </>
       )}
 

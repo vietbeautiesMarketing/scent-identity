@@ -107,11 +107,16 @@ function LocalPlayerKeyPrompts({
   const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
   const nearbyStoolId = useWorkshopStore((s) => s.nearbyStoolId);
   const nearbyBotId = useWorkshopStore((s) => s.nearbyBotId);
+  const isNearGuide = useWorkshopStore((s) => s.isNearGuide);
+  const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
   const goToZone = useWorkshopStore((s) => s.goToZone);
   const sitOnStool = useWorkshopStore((s) => s.sitOnStool);
   const standUpFromStool = useWorkshopStore((s) => s.standUpFromStool);
   const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
+  const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
+
+  if (sceneArea === 'interior' && isGuideDialogueOpen) return null;
 
   let handleKeyE: (() => void) | null = null;
   if (sceneArea === 'courtyard') {
@@ -125,8 +130,11 @@ function LocalPlayerKeyPrompts({
     else if (isNearExitDoor) handleKeyE = exitStudioToCourtyard;
   }
 
-  const handleKeyF =
-    sceneArea === 'interior' && nearbyBotId ? () => openBotInspect(nearbyBotId) : null;
+  let handleKeyF: (() => void) | null = null;
+  if (sceneArea === 'interior') {
+    if (isNearGuide) handleKeyF = () => setGuideDialogueOpen(true);
+    else if (nearbyBotId) handleKeyF = () => openBotInspect(nearbyBotId);
+  }
 
   if (!handleKeyE && !handleKeyF) return null;
 

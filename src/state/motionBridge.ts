@@ -129,6 +129,7 @@ export const motionBridge = {
   playerSeatedStoolId: null as string | null,
   pendingSeatStoolId: null as string | null,
   benchSpinY: 0,
+  guidePos: [1.8, 0, 3.6] as [number, number, number],
   bots: {} as Record<string, BotMotionState>,
   gardenBots: {} as Record<string, BotMotionState>,
 };
@@ -536,6 +537,10 @@ export function detectNearbyBot(x: number, z: number): string | null {
     }
   }
   return bestId;
+}
+
+export function isNearStudioGuide(x: number, z: number): boolean {
+  return Math.hypot(x - motionBridge.guidePos[0], z - motionBridge.guidePos[2]) <= 2.35;
 }
 
 export function isGardenSeatOccupiedByBot(seatId: string): boolean {
