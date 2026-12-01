@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { motionBridge } from '../../state/motionBridge';
+import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { GRAPHICS_PRESETS } from '../../utils/graphicsQuality';
 import {
   BotanicalAccent,
   CollarStyle,
@@ -248,6 +250,8 @@ export function ReedDiffuser3D({
   onPointerOut,
 }: ReedDiffuser3DProps) {
   const rootRef = useRef<THREE.Group>(null);
+  const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
+  const usePhysicalGlass = GRAPHICS_PRESETS[resolvedTier].usePhysicalGlass;
   const collarMat = COLLAR_COLORS[design.collarStyle];
   const reedColor = REED_COLORS[design.reedStyle];
   const reedSpecs = useMemo(() => getReedTransforms(design.reedCount), [design.reedCount]);
@@ -295,37 +299,70 @@ export function ReedDiffuser3D({
           {/* Inner Essential Oil Liquid */}
           <mesh position={[0, 0.125, 0]}>
             <cylinderGeometry args={[0.135, 0.142, 0.19, 24]} />
-            <meshPhysicalMaterial
+            <meshStandardMaterial
               color={liquidColorHex}
-              roughness={0.12}
-              transmission={0.35}
+              roughness={0.14}
+              metalness={0.05}
               transparent
               opacity={0.9}
             />
           </mesh>
-          {/* Glass Outer Flask */}
+          {/* Minimalist Shatterproof Crystal Vessel */}
           <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.145, 0.155, 0.28, 28]} />
-            <meshPhysicalMaterial
-              color="#FFFFFF"
-              roughness={0.12}
-              transmission={0.72}
-              thickness={0.18}
-              ior={1.45}
-              transparent
-              opacity={0.52}
-            />
+            {usePhysicalGlass ? (
+              <meshPhysicalMaterial
+                color="#FFFFFF"
+                roughness={0.05}
+                clearcoat={1}
+                clearcoatRoughness={0.04}
+                transmission={0.84}
+                thickness={0.18}
+                ior={1.5}
+                envMapIntensity={1.65}
+                transparent
+                opacity={0.54}
+              />
+            ) : (
+              <meshStandardMaterial
+                color="#FFFFFF"
+                roughness={0.1}
+                metalness={0.14}
+                envMapIntensity={1.35}
+                transparent
+                opacity={0.44}
+              />
+            )}
           </mesh>
-          {/* Glass Shoulder */}
+          {/* Crystal Base Foot Rim */}
+          <mesh position={[0, 0.014, 0]}>
+            <cylinderGeometry args={[0.157, 0.157, 0.024, 28]} />
+            <meshStandardMaterial color="#F8FAFC" roughness={0.12} metalness={0.15} transparent opacity={0.72} />
+          </mesh>
+          {/* Crystal Shoulder */}
           <mesh position={[0, 0.32, 0]} castShadow>
             <cylinderGeometry args={[0.055, 0.145, 0.06, 24]} />
-            <meshPhysicalMaterial
-              color="#FFFFFF"
-              roughness={0.15}
-              transmission={0.65}
-              transparent
-              opacity={0.56}
-            />
+            {usePhysicalGlass ? (
+              <meshPhysicalMaterial
+                color="#FFFFFF"
+                roughness={0.05}
+                clearcoat={1}
+                clearcoatRoughness={0.04}
+                transmission={0.8}
+                ior={1.5}
+                envMapIntensity={1.6}
+                transparent
+                opacity={0.56}
+              />
+            ) : (
+              <meshStandardMaterial
+                color="#FFFFFF"
+                roughness={0.1}
+                metalness={0.14}
+                transparent
+                opacity={0.46}
+              />
+            )}
           </mesh>
         </group>
       )}
@@ -334,18 +371,33 @@ export function ReedDiffuser3D({
         <group>
           <mesh position={[0, 0.125, 0]}>
             <cylinderGeometry args={[0.128, 0.132, 0.19, 20]} />
-            <meshPhysicalMaterial color={liquidColorHex} roughness={0.15} transparent opacity={0.88} />
+            <meshStandardMaterial color={liquidColorHex} roughness={0.15} transparent opacity={0.88} />
           </mesh>
           <mesh position={[0, 0.17, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.148, 0.148, 0.31, 14]} />
-            <meshPhysicalMaterial
-              color="#F8FAFC"
-              roughness={0.22}
-              transmission={0.68}
-              transparent
-              opacity={0.56}
-              flatShading
-            />
+            {usePhysicalGlass ? (
+              <meshPhysicalMaterial
+                color="#F8FAFC"
+                roughness={0.08}
+                clearcoat={1}
+                clearcoatRoughness={0.05}
+                transmission={0.82}
+                ior={1.5}
+                envMapIntensity={1.65}
+                transparent
+                opacity={0.55}
+                flatShading
+              />
+            ) : (
+              <meshStandardMaterial
+                color="#F8FAFC"
+                roughness={0.14}
+                metalness={0.15}
+                transparent
+                opacity={0.46}
+                flatShading
+              />
+            )}
           </mesh>
         </group>
       )}
@@ -353,7 +405,7 @@ export function ReedDiffuser3D({
       {design.vesselShape === 'cube' && (
         <group>
           <RoundedBox args={[0.23, 0.17, 0.23]} radius={0.03} smoothness={4} position={[0, 0.115, 0]}>
-            <meshPhysicalMaterial color={liquidColorHex} roughness={0.14} transparent opacity={0.9} />
+            <meshStandardMaterial color={liquidColorHex} roughness={0.14} transparent opacity={0.9} />
           </RoundedBox>
           <RoundedBox
             args={[0.27, 0.28, 0.27]}
@@ -363,13 +415,27 @@ export function ReedDiffuser3D({
             castShadow
             receiveShadow
           >
-            <meshPhysicalMaterial
-              color="#FFFFFF"
-              roughness={0.12}
-              transmission={0.72}
-              transparent
-              opacity={0.48}
-            />
+            {usePhysicalGlass ? (
+              <meshPhysicalMaterial
+                color="#FFFFFF"
+                roughness={0.05}
+                clearcoat={1}
+                clearcoatRoughness={0.04}
+                transmission={0.84}
+                ior={1.5}
+                envMapIntensity={1.65}
+                transparent
+                opacity={0.48}
+              />
+            ) : (
+              <meshStandardMaterial
+                color="#FFFFFF"
+                roughness={0.1}
+                metalness={0.14}
+                transparent
+                opacity={0.42}
+              />
+            )}
           </RoundedBox>
         </group>
       )}

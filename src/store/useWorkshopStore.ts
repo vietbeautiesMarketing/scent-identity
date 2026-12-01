@@ -9,9 +9,16 @@ import {
   scoreChallengeSubmission,
 } from '../engine/fragranceEngine';
 import { LocalBotPresenceService } from '../services/presence/LocalBotPresenceService';
+import { GardenBotService } from '../services/presence/GardenBotService';
 import {
+  COURTYARD_EXIT_SPAWN,
+  COURTYARD_SPAWN,
+  GARDEN_SEATS,
+  INTERIOR_SPAWN,
+  isGardenSeatOccupiedByBot,
   motionBridge,
   NearbyStationZone,
+  setCourtyardWalkTarget,
   setPlayerWalkTarget,
   STUDIO_STOOLS,
 } from '../state/motionBridge';
@@ -29,13 +36,42 @@ import {
   WorkshopChatMessage,
   WorkshopParticipant,
 } from '../types/participant';
+import {
+  detectDeviceGraphicsPreset,
+  GRAPHICS_PRESETS,
+  GraphicsMode,
+  GraphicsTier,
+  loadSavedGraphicsMode,
+  saveGraphicsMode,
+} from '../utils/graphicsQuality';
 
 export type StationZone = 'roam' | 'shelf' | 'bench' | 'showcase';
 export type GameMode = 'free' | 'challenge';
+export type GamePhase = 'title' | 'playing';
+export type SceneArea = 'courtyard' | 'interior';
 
 const presenceService = new LocalBotPresenceService();
+const gardenBotService = new GardenBotService();
+const initialGraphicsDetection = detectDeviceGraphicsPreset();
+const initialSavedGraphicsMode = loadSavedGraphicsMode();
+const initialResolvedTier: GraphicsTier =
+  initialSavedGraphicsMode === 'auto'
+    ? initialGraphicsDetection.tier
+    : initialSavedGraphicsMode;
 
 interface WorkshopState {
+  // Game phase & two-space entrance flow
+  gamePhase: GamePhase;
+  sceneArea: SceneArea;
+  isTransitioningArea: boolean;
+  loadingDestination: SceneArea | null;
+  transitionLabel: string;
+  loadingSubtitle: string;
+  loadingTipIndex: number;
+  isNearStudioDoor: boolean;
+  isNearExitDoor: boolean;
+  hasEnteredStudio: boolean;
+
   // Player & room navigation
   playerName: string;
   playerOutfitHex: string;
@@ -62,7 +98,7 @@ interface WorkshopState {
   design: DiffuserDesign;
   liveEvaluation: BlendEvaluation;
 
-  // Social bots, Chat & Community showcase
+  // Social bots, Chat & Community showcase (Indoor Studio)
   bots: WorkshopParticipant[];
   chatMessages: WorkshopChatMessage[];
   isChatOpen: boolean;
@@ -72,13 +108,32 @@ interface WorkshopState {
   isIdentityModalOpen: boolean;
   inspectedDiffuserId: string | null;
 
-  // Audio & UI flags
+  // Exterior Garden Bots, Benches & Isolated Garden Chat
+  gardenBots: WorkshopParticipant[];
+  gardenChatMessages: WorkshopChatMessage[];
+  isGardenChatOpen: boolean;
+  unreadGardenChatCount: number;
+  seatedGardenSeatId: string | null;
+  nearbyGardenSeatId: string | null;
+
+  // Audio, Graphics & UI flags
   isMusicEnabled: boolean;
   isSfxEnabled: boolean;
   musicVolume: number;
+  graphicsMode: GraphicsMode;
+  resolvedGraphicsTier: GraphicsTier;
+  autoDetectedTier: GraphicsTier;
+  graphicsReasonVi: string;
+  liveFps: number;
   toastMessage: string | null;
 
   // Actions
+  startGame: () => void;
+  setNearStudioDoor: (near: boolean) => void;
+  setNearExitDoor: (near: boolean) => void;
+  enterStudioInterior: () => void;
+  exitStudioToCourtyard: () => void;
+  markEnteredStudio: () => void;
   initPresence: () => () => void;
   setPlayerProfile: (name: string, outfitHex: string, accessory: AvatarAccessory) => void;
   setNearbyZone: (zone: NearbyStationZone) => void;
@@ -86,6 +141,9 @@ interface WorkshopState {
   setNearbyBotId: (botId: string | null) => void;
   sitOnStool: (stoolId: string) => void;
   standUpFromStool: () => void;
+  setNearbyGardenSeatId: (seatId: string | null) => void;
+  sitOnGardenSeat: (seatId: string) => void;
+  standUpFromGardenSeat: () => void;
   openBotInspect: (botId: string | null) => void;
   cloneBotCurrentMix: (bot: WorkshopParticipant) => void;
   goToZone: (zone: StationZone) => void;
@@ -112,9 +170,15 @@ interface WorkshopState {
   sendPlayerChat: (text: string) => void;
   sendQuickReaction: (emoji: string, label: string) => void;
 
+  toggleGardenChatOpen: () => void;
+  sendGardenChat: (text: string) => void;
+
   toggleMusic: () => void;
   toggleSfx: () => void;
   setMusicVolume: (volume: number) => void;
+  setGraphicsMode: (mode: GraphicsMode) => void;
+  autoDowngradeGraphicsTier: () => void;
+  setLiveFps: (fps: number) => void;
   clearToast: () => void;
 }
 
@@ -131,8 +195,19 @@ function recalculate(drops: FormulaDrop[], design: DiffuserDesign): BlendEvaluat
 }
 
 export const useWorkshopStore = create<WorkshopState>((set, get) => ({
+  gamePhase: 'title',
+  sceneArea: 'courtyard',
+  isTransitioningArea: false,
+  loadingDestination: null,
+  transitionLabel: 'MIYAKO HOME GARDEN',
+  loadingSubtitle: 'ĐỘC BẢN - CHUYÊN SÂU',
+  loadingTipIndex: 0,
+  isNearStudioDoor: false,
+  isNearExitDoor: false,
+  hasEnteredStudio: false,
+
   playerName: 'Bạn ✨',
-  playerOutfitHex: '#F9A8D4',
+  playerOutfitHex: '#F97316',
   playerAccessory: 'headphones',
   activeZone: 'roam',
   nearbyZone: null,
@@ -162,14 +237,153 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   isIdentityModalOpen: false,
   inspectedDiffuserId: null,
 
+  gardenBots: gardenBotService.getParticipants(),
+  gardenChatMessages: gardenBotService.getInitialGardenChat(),
+  isGardenChatOpen: true,
+  unreadGardenChatCount: 0,
+  seatedGardenSeatId: null,
+  nearbyGardenSeatId: null,
+
   isMusicEnabled: true,
   isSfxEnabled: true,
   musicVolume: 0.45,
+  graphicsMode: initialSavedGraphicsMode,
+  resolvedGraphicsTier: initialResolvedTier,
+  autoDetectedTier: initialGraphicsDetection.tier,
+  graphicsReasonVi: initialGraphicsDetection.reasonVi,
+  liveFps: 60,
   toastMessage: null,
+
+  startGame: () => {
+    if (get().isTransitioningArea) return;
+    soundEngine.unlockAndStart();
+    soundEngine.playBottlePick();
+    set((state) => ({
+      isTransitioningArea: true,
+      loadingDestination: 'courtyard',
+      transitionLabel: 'MIYAKO HOME GARDEN',
+      loadingSubtitle: 'KHÔNG GIAN TRẢI NGHIỆM • ĐANG MỞ SÂN VƯỜN',
+      loadingTipIndex: state.loadingTipIndex + 1,
+    }));
+
+    window.setTimeout(() => {
+      motionBridge.playerPos = [...COURTYARD_SPAWN];
+      motionBridge.playerTarget = [...COURTYARD_SPAWN];
+      motionBridge.playerPath = [];
+      motionBridge.playerRotY = Math.PI;
+      motionBridge.playerMoving = false;
+      motionBridge.playerSeatedStoolId = null;
+      motionBridge.pendingSeatStoolId = null;
+      set({
+        gamePhase: 'playing',
+        sceneArea: 'courtyard',
+        isNearStudioDoor: false,
+        isNearExitDoor: false,
+        hasEnteredStudio: false,
+        activeZone: 'roam',
+        seatedStoolId: null,
+        seatedGardenSeatId: null,
+        nearbyGardenSeatId: null,
+        toastMessage:
+          'Bạn đang ở sân vườn Miyako Home • Ngồi ghế chill hoặc tới cửa bấm E để vào Studio 🌿',
+      });
+    }, 550);
+
+    window.setTimeout(() => {
+      set({ isTransitioningArea: false, loadingDestination: null });
+    }, 1250);
+  },
+
+  setNearStudioDoor: (isNearStudioDoor) => set({ isNearStudioDoor }),
+  setNearExitDoor: (isNearExitDoor) => set({ isNearExitDoor }),
+
+  enterStudioInterior: () => {
+    if (get().sceneArea === 'interior' || get().isTransitioningArea) return;
+    soundEngine.playSniffChime();
+    set((state) => ({
+      isTransitioningArea: true,
+      loadingDestination: 'interior',
+      transitionLabel: 'MIYAKO HOME STUDIO',
+      loadingSubtitle: 'QUY TRÌNH TEST HƯƠNG • ĐỘC BẢN - CHUYÊN SÂU',
+      loadingTipIndex: state.loadingTipIndex + 1,
+      isNearStudioDoor: false,
+      isNearExitDoor: false,
+      seatedGardenSeatId: null,
+      nearbyGardenSeatId: null,
+    }));
+
+    window.setTimeout(() => {
+      motionBridge.playerPos = [...INTERIOR_SPAWN];
+      motionBridge.playerTarget = [...INTERIOR_SPAWN];
+      motionBridge.playerPath = [];
+      motionBridge.playerRotY = Math.PI;
+      motionBridge.playerMoving = false;
+      motionBridge.playerSeatedStoolId = null;
+      motionBridge.pendingSeatStoolId = null;
+      set({
+        sceneArea: 'interior',
+        hasEnteredStudio: true,
+        activeZone: 'roam',
+        seatedStoolId: null,
+        seatedGardenSeatId: null,
+        nearbyGardenSeatId: null,
+        toastMessage: 'Chào mừng vào Miyako Home Studio! Khám phá kệ hương & bàn pha chế nhé ✨',
+      });
+    }, 550);
+
+    window.setTimeout(() => {
+      set({ isTransitioningArea: false, loadingDestination: null });
+    }, 1250);
+  },
+
+  exitStudioToCourtyard: () => {
+    if (get().sceneArea === 'courtyard' || get().isTransitioningArea) return;
+    soundEngine.playSniffChime();
+    set((state) => ({
+      isTransitioningArea: true,
+      loadingDestination: 'courtyard',
+      transitionLabel: 'MIYAKO HOME GARDEN',
+      loadingSubtitle: 'KHÔNG GIAN SÂN VƯỜN • THƯ THÁI & GIAO LƯU',
+      loadingTipIndex: state.loadingTipIndex + 1,
+      isNearStudioDoor: false,
+      isNearExitDoor: false,
+      seatedStoolId: null,
+      seatedGardenSeatId: null,
+      nearbyGardenSeatId: null,
+      inspectedBotId: null,
+      inspectedDiffuserId: null,
+    }));
+
+    window.setTimeout(() => {
+      motionBridge.playerPos = [...COURTYARD_EXIT_SPAWN];
+      motionBridge.playerTarget = [...COURTYARD_EXIT_SPAWN];
+      motionBridge.playerPath = [];
+      motionBridge.playerRotY = 0;
+      motionBridge.playerMoving = false;
+      motionBridge.playerSeatedStoolId = null;
+      motionBridge.pendingSeatStoolId = null;
+      set({
+        sceneArea: 'courtyard',
+        activeZone: 'roam',
+        seatedGardenSeatId: null,
+        nearbyGardenSeatId: null,
+        toastMessage: 'Bạn đã mở cửa ra sân vườn trước Miyako Home Studio 🌿',
+      });
+    }, 550);
+
+    window.setTimeout(() => {
+      set({ isTransitioningArea: false, loadingDestination: null });
+    }, 1250);
+  },
+
+  markEnteredStudio: () => {
+    get().enterStudioInterior();
+  },
 
   initPresence: () => {
     presenceService.start(({ participants, newCreations, newChatMessages }) => {
-      if (newChatMessages.length > 0) {
+      const cur = get();
+      if (newChatMessages.length > 0 && cur.gamePhase === 'playing' && cur.sceneArea === 'interior') {
         soundEngine.playChatPop();
       }
       set((state) => {
@@ -196,7 +410,35 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         };
       });
     });
-    return () => presenceService.stop();
+
+    gardenBotService.start(({ participants, newChatMessages }) => {
+      const cur = get();
+      if (newChatMessages.length > 0 && cur.gamePhase === 'playing' && cur.sceneArea === 'courtyard') {
+        soundEngine.playChatPop();
+      }
+      set((state) => {
+        const mergedGardenChat =
+          newChatMessages.length > 0
+            ? [...state.gardenChatMessages, ...newChatMessages].slice(-40)
+            : state.gardenChatMessages;
+
+        const addedGardenUnread =
+          !state.isGardenChatOpen && newChatMessages.length > 0
+            ? newChatMessages.length
+            : 0;
+
+        return {
+          gardenBots: participants,
+          gardenChatMessages: mergedGardenChat,
+          unreadGardenChatCount: state.unreadGardenChatCount + addedGardenUnread,
+        };
+      });
+    });
+
+    return () => {
+      presenceService.stop();
+      gardenBotService.stop();
+    };
   },
 
   setPlayerProfile: (playerName, playerOutfitHex, playerAccessory) =>
@@ -249,6 +491,62 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     }
   },
 
+  setNearbyGardenSeatId: (nearbyGardenSeatId) => set({ nearbyGardenSeatId }),
+
+  sitOnGardenSeat: (seatId) => {
+    const requested = GARDEN_SEATS.find((s) => s.id === seatId);
+    if (!requested) return;
+    soundEngine.playUiClick();
+
+    let seat = requested;
+    if (isGardenSeatOccupiedByBot(seat.id)) {
+      const sameBenchAlt = GARDEN_SEATS.find(
+        (s) => s.label === requested.label && s.id !== requested.id && !isGardenSeatOccupiedByBot(s.id)
+      );
+      if (sameBenchAlt) {
+        seat = sameBenchAlt;
+      } else {
+        set({
+          toastMessage: `${requested.label} đang có bạn ngồi hết rồi, bạn thử ghế bên kia nhé! 🪑`,
+        });
+        return;
+      }
+    }
+
+    const dist = Math.hypot(
+      motionBridge.playerPos[0] - seat.position[0],
+      motionBridge.playerPos[2] - seat.position[2]
+    );
+
+    if (dist <= 1.05) {
+      motionBridge.playerPos[0] = seat.position[0];
+      motionBridge.playerPos[2] = seat.position[2];
+      motionBridge.playerTarget[0] = seat.position[0];
+      motionBridge.playerTarget[2] = seat.position[2];
+      motionBridge.playerPath = [];
+      motionBridge.playerRotY = seat.facingRotY;
+      motionBridge.playerMoving = false;
+      motionBridge.playerSeatedStoolId = seat.id;
+      motionBridge.pendingSeatStoolId = null;
+      set({
+        seatedGardenSeatId: seat.id,
+        toastMessage: `Đã ngồi thư giãn tại ${seat.label} 🌿`,
+      });
+    } else {
+      setCourtyardWalkTarget(seat.position[0], seat.position[2]);
+      motionBridge.pendingSeatStoolId = seat.id;
+      set({ seatedGardenSeatId: null });
+    }
+  },
+
+  standUpFromGardenSeat: () => {
+    motionBridge.playerSeatedStoolId = null;
+    motionBridge.pendingSeatStoolId = null;
+    if (get().seatedGardenSeatId !== null) {
+      set({ seatedGardenSeatId: null });
+    }
+  },
+
   openBotInspect: (inspectedBotId) => {
     if (inspectedBotId) {
       soundEngine.playBottlePick();
@@ -292,7 +590,11 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.benchSpinY = 0;
     } else if (zone === 'showcase') setPlayerWalkTarget(3.35, 1.25);
 
-    set({ activeZone: zone, seatedStoolId: null });
+    set((state) => ({
+      activeZone: zone,
+      seatedStoolId: null,
+      hasEnteredStudio: state.hasEnteredStudio || zone !== 'roam',
+    }));
   },
 
   setGameMode: (gameMode) => {
@@ -549,6 +851,39 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     get().sendPlayerChat(`${emoji} ${label}`);
   },
 
+  toggleGardenChatOpen: () =>
+    set((state) => ({
+      isGardenChatOpen: !state.isGardenChatOpen,
+      unreadGardenChatCount: !state.isGardenChatOpen ? 0 : state.unreadGardenChatCount,
+    })),
+
+  sendGardenChat: (text) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    soundEngine.playChatPop();
+    const state = get();
+    const playerMsg = gardenBotService.handleGardenPlayerMessage(
+      state.playerName,
+      state.playerOutfitHex,
+      trimmed,
+      (replyMsg) => {
+        const cur = get();
+        if (cur.gamePhase === 'playing' && cur.sceneArea === 'courtyard') {
+          soundEngine.playChatPop();
+        }
+        set((prev) => ({
+          gardenChatMessages: [...prev.gardenChatMessages, replyMsg].slice(-40),
+          unreadGardenChatCount: !prev.isGardenChatOpen
+            ? prev.unreadGardenChatCount + 1
+            : prev.unreadGardenChatCount,
+        }));
+      }
+    );
+    set((prev) => ({
+      gardenChatMessages: [...prev.gardenChatMessages, playerMsg].slice(-40),
+    }));
+  },
+
   toggleMusic: () =>
     set((state) => {
       const next = !state.isMusicEnabled;
@@ -569,6 +904,38 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     soundEngine.setMusicVolume(clamped);
     set({ musicVolume: clamped });
   },
+
+  setGraphicsMode: (mode) => {
+    soundEngine.playUiClick();
+    saveGraphicsMode(mode);
+    const resolved = mode === 'auto' ? get().autoDetectedTier : mode;
+    set({
+      graphicsMode: mode,
+      resolvedGraphicsTier: resolved,
+      toastMessage:
+        mode === 'auto'
+          ? `Đồ họa Tự động: đang dùng mức ${GRAPHICS_PRESETS[resolved].shortLabelVi}`
+          : `Đã chuyển đồ họa sang mức ${GRAPHICS_PRESETS[resolved].labelVi}`,
+    });
+  },
+
+  autoDowngradeGraphicsTier: () => {
+    const st = get();
+    if (st.graphicsMode !== 'auto') return;
+    if (st.resolvedGraphicsTier === 'high') {
+      set({
+        resolvedGraphicsTier: 'medium',
+        toastMessage: 'FPS giảm nhẹ — tự động hạ đồ họa xuống Trung Bình để mượt hơn ✨',
+      });
+    } else if (st.resolvedGraphicsTier === 'medium') {
+      set({
+        resolvedGraphicsTier: 'low',
+        toastMessage: 'Máy hơi tải nặng — tự động chuyển sang đồ họa Thấp để giữ mượt mà!',
+      });
+    }
+  },
+
+  setLiveFps: (liveFps) => set({ liveFps }),
 
   clearToast: () => set({ toastMessage: null }),
 }));

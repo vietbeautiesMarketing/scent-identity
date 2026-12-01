@@ -1,5 +1,6 @@
-import { Dices, Droplets, Sparkles, Store, X } from 'lucide-react';
+import { Dices, Droplets, FlaskConical, Sparkles, Store, X } from 'lucide-react';
 import { useState } from 'react';
+import { soundEngine } from '../../audio/soundEngine';
 import { SCENT_NOTE_MAP } from '../../data/scentNotes';
 import { WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
@@ -13,10 +14,10 @@ import {
 import { FragranceWheelSVG } from './FragranceWheelSVG';
 
 const VESSEL_OPTIONS: { id: VesselShape; label: string; desc: string }[] = [
-  { id: 'apothecary', label: 'Bình Bầu Cổ Hẹp', desc: 'Thủy tinh cổ điển' },
-  { id: 'ribbed', label: 'Khía Pha Lê', desc: 'Bắt nắng lấp lánh' },
-  { id: 'cube', label: 'Vuông Bo Góc', desc: 'Minimalist studio' },
-  { id: 'ceramic', label: 'Gốm Mờ Pastel', desc: 'Thủ công ấm áp' },
+  { id: 'apothecary', label: 'Trụ Pha Lê Cổ Hẹp', desc: 'Tối giản • Chống rơi vỡ' },
+  { id: 'ribbed', label: 'Khía Pha Lê Hiện Đại', desc: 'Sắc nét • Nhẹ & siêu bền' },
+  { id: 'cube', label: 'Vuông Công Thái Học', desc: 'Thanh lịch • Đồng bộ nội thất' },
+  { id: 'ceramic', label: 'Gốm Mờ Cao Cấp', desc: 'Minimalist • Sang trọng' },
 ];
 
 const COLLAR_OPTIONS: { id: CollarStyle; label: string; hex: string }[] = [
@@ -59,25 +60,47 @@ export function CraftingBenchPanel() {
   const completeDiffuserCreation = useWorkshopStore((s) => s.completeDiffuserCreation);
 
   const [tab, setTab] = useState<'blend' | 'vessel' | 'finish'>('blend');
+  const [showBlotterReport, setShowBlotterReport] = useState(false);
 
   if (activeZone !== 'bench') return null;
 
+  const topNotes = drops
+    .map((d) => SCENT_NOTE_MAP[d.noteId])
+    .filter((n) => n && n.layer === 'top')
+    .map((n) => n!.nameVi);
+  const heartNotes = drops
+    .map((d) => SCENT_NOTE_MAP[d.noteId])
+    .filter((n) => n && n.layer === 'heart')
+    .map((n) => n!.nameVi);
+  const baseNotes = drops
+    .map((d) => SCENT_NOTE_MAP[d.noteId])
+    .filter((n) => n && n.layer === 'base')
+    .map((n) => n!.nameVi);
+
+  const marketingSpaceText =
+    design.reedCount === 3
+      ? 'Góc Bàn / Phòng Họp Nhỏ (Dịu nhẹ tinh tế)'
+      : design.reedCount === 7
+      ? 'Sảnh Lớn / Lounge Cao Cấp (Tỏa hương rộng)'
+      : 'Boutique / Phòng Khách Sạn (Cân bằng chuẩn)';
+
   return (
     <aside className="pointer-events-auto fixed top-[72px] bottom-4 right-[68px] sm:right-[74px] z-20 w-[340px] sm:w-[400px] max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      {/* Miyako Home Header */}
+      <div className="miyako-banner rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-extrabold text-studio-ink">
-            Bàn Điều Chế Tinh Dầu Tán Hương
+          <h2 className="miyako-title text-xs sm:text-[13px]">
+            QUY TRÌNH TEST HƯƠNG
           </h2>
-          <p className="text-[11px] text-studio-muted">
-            Tùy chỉnh công thức giọt & bình khuếch tán 3D trực tiếp
+          <p className="miyako-subtitle text-[9px] mt-0.5">
+            ĐỘC BẢN - CHUYÊN SÂU • BÀN ĐIỀU CHẾ
           </p>
         </div>
         <button
           type="button"
           onClick={() => goToZone('roam')}
-          className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center text-studio-muted hover:text-studio-ink"
+          aria-label="Đóng Bàn Điều Chế"
+          className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white/80 hover:bg-white/25 hover:text-white transition"
         >
           <X className="w-4 h-4" />
         </button>
@@ -161,6 +184,55 @@ export function CraftingBenchPanel() {
               <p className="rounded-xl bg-amber-50/90 px-2.5 py-1.5 text-[10.5px] font-medium text-amber-900 border border-amber-200/60">
                 💡 {liveEvaluation.perfumerTipVi}
               </p>
+            </div>
+
+            {/* Interactive Miyako Home Blotter Strip Scent Test */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={drops.length === 0}
+                onClick={() => {
+                  soundEngine.playSniffChime();
+                  setShowBlotterReport((prev) => !prev || drops.length > 0);
+                }}
+                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#1C1626] hover:bg-[#2A2138] disabled:opacity-45 text-white border border-orange-400/40 px-3.5 py-2 text-xs font-extrabold shadow-sm transition"
+              >
+                <FlaskConical className="w-3.5 h-3.5 text-[#FB923C]" />
+                <span className="text-[#FB923C]">TEST HƯƠNG QUE GIẤY BLOTTER</span>
+              </button>
+
+              {showBlotterReport && drops.length > 0 && (
+                <div className="miyako-banner rounded-2xl p-3 space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="miyako-title text-[10px]">
+                      KẾT QUẢ TEST QUE GIẤY BLOTTER
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowBlotterReport(false)}
+                      className="text-[10px] text-white/60 hover:text-white"
+                    >
+                      Ẩn
+                    </button>
+                  </div>
+                  <p className="text-white/95">
+                    <span className="text-[#FB923C] font-bold">• Hương Đầu (15s):</span>{' '}
+                    {topNotes.length > 0 ? topNotes.join(', ') : 'Chuyển nhanh sang nốt giữa'}
+                  </p>
+                  <p className="text-white/95">
+                    <span className="text-[#FB923C] font-bold">• Hương Giữa (10p):</span>{' '}
+                    {heartNotes.length > 0 ? heartNotes.join(', ') : 'Đang mở lớp nền'}
+                  </p>
+                  <p className="text-white/95">
+                    <span className="text-[#FB923C] font-bold">• Hương Cuối (Lưu):</span>{' '}
+                    {baseNotes.length > 0 ? baseNotes.join(', ') : 'Nên bổ sung nốt nền giữ mùi'}
+                  </p>
+                  <p className="pt-1 border-t border-white/15 text-[10.5px] text-white/90">
+                    🏢 <span className="font-bold text-[#FB923C]">Scent Marketing:</span>{' '}
+                    {marketingSpaceText}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Drop Sliders per Oil */}
@@ -251,8 +323,14 @@ export function CraftingBenchPanel() {
 
         {tab === 'vessel' && (
           <div className="space-y-3">
+            <div className="miyako-banner rounded-2xl px-3 py-2 text-[10.5px] space-y-0.5">
+              <p className="miyako-title text-[10px]">VẬT LIỆU PHA LÊ CẢI TIẾN MIYAKO HOME</p>
+              <p className="text-white/90 font-medium">
+                Trong suốt sắc nét tựa pha lê cao cấp • Siêu bền, nhẹ & chống rơi vỡ
+              </p>
+            </div>
             <div className="rounded-xl bg-violet-50/80 border border-violet-200/70 px-3 py-1.5 text-[10.5px] font-semibold text-violet-900">
-              💡 Mẹo: Kéo chuột trực tiếp lên bình tán hương 3D bên trái để xoay ngắm mọi góc!
+              💡 Kéo chuột trực tiếp lên bình 3D bên trái để xoay ngắm đường nét công thái học!
             </div>
             {/* Vessel Shape */}
             <div>

@@ -2,6 +2,7 @@ export interface BotMotionState {
   position: [number, number, number];
   targetPosition: [number, number, number];
   rotationY: number;
+  seatedSeatId?: string | null;
 }
 
 export type NearbyStationZone = 'shelf' | 'bench' | 'showcase' | null;
@@ -38,6 +39,37 @@ export const STUDIO_STOOLS: StudioStoolSpec[] = [
   },
 ];
 
+export const GARDEN_SEATS: StudioStoolSpec[] = [
+  {
+    id: 'garden_bench_l1',
+    label: 'Ghế Vườn Trái',
+    position: [-1.85, 0, 5.85],
+    facingRotY: Math.PI / 2,
+    cushionColor: '#FBCFE8',
+  },
+  {
+    id: 'garden_bench_l2',
+    label: 'Ghế Vườn Trái',
+    position: [-1.85, 0, 6.55],
+    facingRotY: Math.PI / 2,
+    cushionColor: '#FBCFE8',
+  },
+  {
+    id: 'garden_bench_r1',
+    label: 'Ghế Vườn Phải',
+    position: [1.85, 0, 5.85],
+    facingRotY: -Math.PI / 2,
+    cushionColor: '#DDD6FE',
+  },
+  {
+    id: 'garden_bench_r2',
+    label: 'Ghế Vườn Phải',
+    position: [1.85, 0, 6.55],
+    facingRotY: -Math.PI / 2,
+    cushionColor: '#DDD6FE',
+  },
+];
+
 export interface ObstacleBox {
   id: string;
   minX: number;
@@ -66,27 +98,59 @@ export const ROOM_BOUNDS = {
   maxZ: 3.65,
 };
 
+export const COURTYARD_SPAWN: [number, number, number] = [0, 0, 12.9];
+export const COURTYARD_EXIT_SPAWN: [number, number, number] = [0, 0, 2.65];
+export const INTERIOR_SPAWN: [number, number, number] = [-0.7, 0, 2.75];
+
+export const COURTYARD_BOUNDS = {
+  minX: -5.2,
+  maxX: 5.2,
+  minZ: 1.0,
+  maxZ: 13.6,
+};
+
+export const COURTYARD_OBSTACLES: ObstacleBox[] = [
+  { id: 'gate_left', minX: -5.8, maxX: -1.65, minZ: 10.9, maxZ: 11.9 },
+  { id: 'gate_right', minX: 1.65, maxX: 5.8, minZ: 10.9, maxZ: 11.9 },
+  { id: 'garden_bed_left', minX: -5.4, maxX: -2.05, minZ: 3.2, maxZ: 9.2 },
+  { id: 'garden_bed_right', minX: 2.05, maxX: 5.4, minZ: 3.2, maxZ: 9.2 },
+  { id: 'facade_left', minX: -5.8, maxX: -1.55, minZ: 0.4, maxZ: 1.85 },
+  { id: 'facade_right', minX: 1.55, maxX: 5.8, minZ: 0.4, maxZ: 1.85 },
+];
+
 export const motionBridge = {
-  playerPos: [-0.7, 0, 2.2] as [number, number, number],
-  playerTarget: [-0.7, 0, 2.2] as [number, number, number],
+  playerPos: [...COURTYARD_SPAWN] as [number, number, number],
+  playerTarget: [...COURTYARD_SPAWN] as [number, number, number],
   playerPath: [] as [number, number][],
-  playerRotY: 0,
+  playerRotY: Math.PI,
   playerMoving: false,
   playerSeatedStoolId: null as string | null,
   pendingSeatStoolId: null as string | null,
   benchSpinY: 0,
   bots: {} as Record<string, BotMotionState>,
+  gardenBots: {} as Record<string, BotMotionState>,
 };
 
-export function clampToRoom(x: number, z: number): [number, number] {
+type RectBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+function clampToBounds(x: number, z: number, bounds: RectBounds): [number, number] {
   return [
-    Math.max(ROOM_BOUNDS.minX, Math.min(ROOM_BOUNDS.maxX, x)),
-    Math.max(ROOM_BOUNDS.minZ, Math.min(ROOM_BOUNDS.maxZ, z)),
+    Math.max(bounds.minX, Math.min(bounds.maxX, x)),
+    Math.max(bounds.minZ, Math.min(bounds.maxZ, z)),
   ];
 }
 
-export function isInsideObstacle(x: number, z: number, margin = 0): boolean {
-  for (const box of OBSTACLES) {
+export function clampToRoom(x: number, z: number): [number, number] {
+  return clampToBounds(x, z, ROOM_BOUNDS);
+}
+
+function isInsideBoxes(
+  x: number,
+  z: number,
+  boxes: ObstacleBox[],
+  margin = 0
+): boolean {
+  for (const box of boxes) {
     if (
       x > box.minX - margin &&
       x < box.maxX + margin &&
@@ -99,26 +163,36 @@ export function isInsideObstacle(x: number, z: number, margin = 0): boolean {
   return false;
 }
 
-/**
- * Resolves AABB furniture collisions by pushing coordinates out along the shortest valid room-bounded axis.
- */
-export function resolveObstacleCollision(x: number, z: number): [number, number] {
-  let [rx, rz] = clampToRoom(x, z);
+export function isInsideObstacle(x: number, z: number, margin = 0): boolean {
+  return isInsideBoxes(x, z, OBSTACLES, margin);
+}
+
+export function isInsideCourtyardObstacle(x: number, z: number, margin = 0): boolean {
+  return isInsideBoxes(x, z, COURTYARD_OBSTACLES, margin);
+}
+
+function resolveBoxCollisions(
+  x: number,
+  z: number,
+  bounds: RectBounds,
+  boxes: ObstacleBox[]
+): [number, number] {
+  let [rx, rz] = clampToBounds(x, z, bounds);
 
   for (let pass = 0; pass < 2; pass++) {
-    for (const box of OBSTACLES) {
+    for (const box of boxes) {
       if (rx > box.minX && rx < box.maxX && rz > box.minZ && rz < box.maxZ) {
         const candidates: { axis: 'x' | 'z'; val: number; dist: number }[] = [];
-        if (box.minX >= ROOM_BOUNDS.minX) {
+        if (box.minX >= bounds.minX) {
           candidates.push({ axis: 'x', val: box.minX, dist: rx - box.minX });
         }
-        if (box.maxX <= ROOM_BOUNDS.maxX) {
+        if (box.maxX <= bounds.maxX) {
           candidates.push({ axis: 'x', val: box.maxX, dist: box.maxX - rx });
         }
-        if (box.minZ >= ROOM_BOUNDS.minZ) {
+        if (box.minZ >= bounds.minZ) {
           candidates.push({ axis: 'z', val: box.minZ, dist: rz - box.minZ });
         }
-        if (box.maxZ <= ROOM_BOUNDS.maxZ) {
+        if (box.maxZ <= bounds.maxZ) {
           candidates.push({ axis: 'z', val: box.maxZ, dist: box.maxZ - rz });
         }
         candidates.sort((a, b) => a.dist - b.dist);
@@ -131,7 +205,21 @@ export function resolveObstacleCollision(x: number, z: number): [number, number]
     }
   }
 
-  return clampToRoom(rx, rz);
+  return clampToBounds(rx, rz, bounds);
+}
+
+/**
+ * Resolves AABB furniture collisions by pushing coordinates out along the shortest valid room-bounded axis.
+ */
+export function resolveObstacleCollision(x: number, z: number): [number, number] {
+  return resolveBoxCollisions(x, z, ROOM_BOUNDS, OBSTACLES);
+}
+
+/**
+ * Resolves AABB gate, garden bed, and boutique facade collisions in the exterior courtyard.
+ */
+export function resolveCourtyardCollision(x: number, z: number): [number, number] {
+  return resolveBoxCollisions(x, z, COURTYARD_BOUNDS, COURTYARD_OBSTACLES);
 }
 
 function hasLineOfSight(
@@ -357,6 +445,64 @@ export function setPlayerWalkTarget(x: number, z: number): void {
   motionBridge.playerMoving = dist > 0.1;
 }
 
+/**
+ * Computes collision-free waypoints in the exterior courtyard, funneling across the distant gate (z = 11.4) and central promenade.
+ */
+export function setCourtyardWalkTarget(x: number, z: number): void {
+  motionBridge.playerSeatedStoolId = null;
+  motionBridge.pendingSeatStoolId = null;
+
+  const [safeX, safeZ] = resolveCourtyardCollision(x, z);
+  const px = motionBridge.playerPos[0];
+  const pz = motionBridge.playerPos[2];
+
+  const waypoints: [number, number][] = [];
+  const pushWp = (wx: number, wz: number) => {
+    const prev = waypoints.length > 0 ? waypoints[waypoints.length - 1] : [px, pz];
+    if (Math.hypot(wx - prev[0], wz - prev[1]) > 0.12) {
+      waypoints.push([wx, wz]);
+    }
+  };
+
+  const crossingGate = (pz > 11.4 && safeZ < 11.4) || (pz < 11.4 && safeZ > 11.4);
+  if (crossingGate) {
+    if (pz > 11.4 && Math.abs(px) > 1.3) {
+      pushWp(0, 12.25);
+    } else if (pz < 11.4 && Math.abs(px) > 1.3) {
+      pushWp(0, 10.15);
+    }
+    pushWp(0, 11.4);
+    if (safeZ < 11.4 && Math.abs(safeX) > 1.3) {
+      pushWp(0, safeZ <= 9.6 ? Math.min(2.6, Math.max(1.8, safeZ)) : 10.15);
+    } else if (safeZ > 11.4 && Math.abs(safeX) > 1.3) {
+      pushWp(0, 12.25);
+    }
+  } else if (
+    ((pz >= 3.0 && pz <= 9.6) || (safeZ >= 3.0 && safeZ <= 9.6)) &&
+    Math.abs(px - safeX) > 2.2
+  ) {
+    pushWp(0, pz);
+    pushWp(0, safeZ);
+  }
+
+  pushWp(safeX, safeZ);
+
+  motionBridge.playerPath = waypoints;
+  motionBridge.playerTarget[0] = safeX;
+  motionBridge.playerTarget[1] = 0;
+  motionBridge.playerTarget[2] = safeZ;
+  const dist = Math.hypot(safeX - px, safeZ - pz);
+  motionBridge.playerMoving = dist > 0.1;
+}
+
+export function isNearCourtyardDoor(x: number, z: number): boolean {
+  return z <= 2.3 && Math.abs(x) <= 1.75;
+}
+
+export function isNearInteriorExit(x: number, z: number): boolean {
+  return z >= 3.05 && Math.abs(x - -0.7) <= 1.65;
+}
+
 export function detectNearbyZone(x: number, z: number): NearbyStationZone {
   if (z <= -1.45) return 'shelf';
   if (Math.hypot(x - -0.7, z - -0.05) <= 1.5) return 'bench';
@@ -388,4 +534,24 @@ export function detectNearbyBot(x: number, z: number): string | null {
     }
   }
   return bestId;
+}
+
+export function isGardenSeatOccupiedByBot(seatId: string): boolean {
+  return Object.values(motionBridge.gardenBots).some(
+    (botState) => botState.seatedSeatId === seatId
+  );
+}
+
+export function detectNearbyGardenSeat(x: number, z: number): StudioStoolSpec | null {
+  let best: StudioStoolSpec | null = null;
+  let bestDist = 1.25;
+  for (const seat of GARDEN_SEATS) {
+    if (isGardenSeatOccupiedByBot(seat.id)) continue;
+    const d = Math.hypot(x - seat.position[0], z - seat.position[2]);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = seat;
+    }
+  }
+  return best;
 }

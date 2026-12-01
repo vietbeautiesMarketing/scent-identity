@@ -2,6 +2,7 @@ import { Html, RoundedBox } from '@react-three/drei';
 import { SCENT_NOTES } from '../../data/scentNotes';
 import { MAIN_FAMILIES } from '../../data/wheelConfig';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { GRAPHICS_PRESETS } from '../../utils/graphicsQuality';
 import { ScentNote } from '../../types/fragrance';
 
 function ShelfBottle3D({
@@ -10,6 +11,7 @@ function ShelfBottle3D({
   isSelected,
   isHighlighted,
   isHovered,
+  usePhysicalGlass,
   onHover,
   onSelect,
 }: {
@@ -18,6 +20,7 @@ function ShelfBottle3D({
   isSelected: boolean;
   isHighlighted: boolean;
   isHovered: boolean;
+  usePhysicalGlass: boolean;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
 }) {
@@ -44,15 +47,29 @@ function ShelfBottle3D({
       {/* Amber/Pastel Essential Oil Bottle */}
       <mesh position={[0, 0.13, 0]} castShadow>
         <cylinderGeometry args={[0.105, 0.11, 0.25, 18]} />
-        <meshPhysicalMaterial
-          color={note.colorHex}
-          roughness={0.2}
-          transmission={0.25}
-          emissive={isSelected || isHovered ? note.colorHex : '#000000'}
-          emissiveIntensity={isSelected ? 0.35 : isHovered ? 0.25 : 0}
-          transparent
-          opacity={isHighlighted ? 0.96 : 0.45}
-        />
+        {usePhysicalGlass ? (
+          <meshPhysicalMaterial
+            color={note.colorHex}
+            roughness={0.14}
+            clearcoat={0.9}
+            transmission={0.28}
+            envMapIntensity={1.3}
+            emissive={isSelected || isHovered ? note.colorHex : '#000000'}
+            emissiveIntensity={isSelected ? 0.35 : isHovered ? 0.25 : 0}
+            transparent
+            opacity={isHighlighted ? 0.96 : 0.45}
+          />
+        ) : (
+          <meshStandardMaterial
+            color={note.colorHex}
+            roughness={0.22}
+            metalness={0.08}
+            emissive={isSelected || isHovered ? note.colorHex : '#000000'}
+            emissiveIntensity={isSelected ? 0.35 : isHovered ? 0.25 : 0}
+            transparent
+            opacity={isHighlighted ? 0.95 : 0.45}
+          />
+        )}
       </mesh>
       {/* Bottle Label */}
       <mesh position={[0, 0.125, 0.108]}>
@@ -101,6 +118,8 @@ export function FragranceShelf3D() {
   const toggleNoteOnTray = useWorkshopStore((s) => s.toggleNoteOnTray);
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
+  const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
+  const usePhysicalGlass = GRAPHICS_PRESETS[resolvedTier].usePhysicalGlass;
 
   const selectedIds = new Set(drops.map((d) => d.noteId));
 
@@ -186,6 +205,7 @@ export function FragranceShelf3D() {
                   isSelected={selectedIds.has(note.id)}
                   isHighlighted={matchesFilter}
                   isHovered={hoveredNoteId === note.id}
+                  usePhysicalGlass={usePhysicalGlass}
                   onHover={setHoveredNoteId}
                   onSelect={(id) => {
                     goToZone('shelf');

@@ -25,6 +25,19 @@
   .neo-pill {
     @apply bg-white/90 backdrop-blur-md border border-stone-200/80 shadow-pill transition-all duration-200;
   }
+
+  .miyako-banner {
+    background-color: rgba(28, 22, 38, 0.92);
+    @apply backdrop-blur-md border border-orange-400/35 shadow-lg text-white;
+  }
+
+  .miyako-title {
+    @apply text-[#FB923C] font-black uppercase tracking-wider leading-tight;
+  }
+
+  .miyako-subtitle {
+    @apply text-white/95 font-bold uppercase tracking-[0.14em] leading-tight;
+  }
 }
 
 /* Custom sleek scrollbar for Gen Z drawers */
@@ -55,4 +68,17 @@
 
 .animate-float-slow {
   animation: floatSlow 3.2s ease-in-out infinite;
+}
+
+@keyframes loadingBarFill {
+  0% {
+    width: 6%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.animate-loading-bar {
+  animation: loadingBarFill 1.15s ease-out forwards;
 }

@@ -1,14 +1,17 @@
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import { soundEngine } from './audio/soundEngine';
 import { WorkshopCanvas } from './components/scene/WorkshopCanvas';
 import { BottomTrayBar } from './components/ui/BottomTrayBar';
 import { BotLiveInspectModal } from './components/ui/BotLiveInspectModal';
+import { CourtyardHUD } from './components/ui/CourtyardHUD';
 import { CraftingBenchPanel } from './components/ui/CraftingBenchPanel';
+import { LoadingScreenOverlay } from './components/ui/LoadingScreenOverlay';
 import { RightStationRail } from './components/ui/RightStationRail';
 import { ScentIdentityModal } from './components/ui/ScentIdentityModal';
 import { ShelfBrowserDrawer } from './components/ui/ShelfBrowserDrawer';
 import { ShowcaseInspectModal } from './components/ui/ShowcaseInspectModal';
+import { StartScreenOverlay } from './components/ui/StartScreenOverlay';
 import { TopHUD } from './components/ui/TopHUD';
 import { WorkshopChatPanel } from './components/ui/WorkshopChatPanel';
 import { useWorkshopStore } from './store/useWorkshopStore';
@@ -23,20 +26,20 @@ function ShowcaseSidebar() {
 
   return (
     <aside className="pointer-events-auto fixed top-[72px] bottom-4 right-[68px] sm:right-[74px] z-20 w-[325px] sm:w-[360px] max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
-      <div className="flex items-center justify-between">
+      <div className="miyako-banner rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-extrabold text-studio-ink">
-            Bàn Trưng Bày Chung ({showcaseItems.length})
+          <h2 className="miyako-title text-xs sm:text-[13px]">
+            BỘ SƯU TẬP MIYAKO ({showcaseItems.length})
           </h2>
-          <p className="text-[11px] text-studio-muted">
-            Chạm vào bình tán hương của Bot hoặc của bạn để ngửi thử & thả tim
+          <p className="miyako-subtitle text-[9px] mt-0.5">
+            CHUYÊN NGHIỆP - ĐẲNG CẤP • ẤN PHẨM TRƯNG BÀY
           </p>
         </div>
         <button
           type="button"
           onClick={() => goToZone('roam')}
           aria-label="Đóng Bàn Trưng Bày"
-          className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center text-studio-muted hover:text-studio-ink"
+          className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white/80 hover:bg-white/25 hover:text-white transition"
         >
           <X className="w-4 h-4" />
         </button>
@@ -89,10 +92,11 @@ function ToastBanner() {
   if (!toastMessage) return null;
 
   return (
-    <div className="pointer-events-none fixed top-[68px] left-1/2 -translate-x-1/2 z-40">
-      <div className="flex items-center gap-1.5 rounded-full bg-studio-ink/90 text-white px-4 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md">
-        <Sparkles className="w-3.5 h-3.5 text-pink-300" />
-        <span>{toastMessage}</span>
+    <div className="pointer-events-none fixed top-[68px] left-1/2 -translate-x-1/2 z-40 max-w-[92vw]">
+      <div className="miyako-banner flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold">
+        <span className="miyako-title text-[10px] shrink-0">MIYAKO HOME</span>
+        <span className="text-white/40">|</span>
+        <span className="text-white font-semibold">{toastMessage}</span>
       </div>
     </div>
   );
@@ -100,6 +104,8 @@ function ToastBanner() {
 
 export function App() {
   const initPresence = useWorkshopStore((s) => s.initPresence);
+  const gamePhase = useWorkshopStore((s) => s.gamePhase);
+  const sceneArea = useWorkshopStore((s) => s.sceneArea);
 
   useEffect(() => {
     const cleanup = initPresence();
@@ -108,9 +114,11 @@ export function App() {
 
   useEffect(() => {
     const unlock = () => {
-      soundEngine.unlockAndStart();
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      if (useWorkshopStore.getState().gamePhase === 'playing') {
+        soundEngine.unlockAndStart();
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('keydown', unlock);
+      }
     };
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
@@ -123,17 +131,38 @@ export function App() {
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-studio-cream select-none">
       <WorkshopCanvas />
-      <TopHUD />
-      <ToastBanner />
-      <RightStationRail />
-      <WorkshopChatPanel />
-      <ShelfBrowserDrawer />
-      <CraftingBenchPanel />
-      <ShowcaseSidebar />
-      <BottomTrayBar />
-      <ScentIdentityModal />
-      <ShowcaseInspectModal />
-      <BotLiveInspectModal />
+      <StartScreenOverlay />
+
+      {gamePhase === 'playing' && (
+        <>
+          <TopHUD />
+          <ToastBanner />
+        </>
+      )}
+
+      {gamePhase === 'playing' && sceneArea === 'courtyard' && (
+        <>
+          <CourtyardHUD />
+          <WorkshopChatPanel channel="garden" />
+        </>
+      )}
+
+      {gamePhase === 'playing' && sceneArea === 'interior' && (
+        <>
+          <RightStationRail />
+          <WorkshopChatPanel channel="studio" />
+          <ShelfBrowserDrawer />
+          <CraftingBenchPanel />
+          <ShowcaseSidebar />
+          <BottomTrayBar />
+          <ScentIdentityModal />
+          <ShowcaseInspectModal />
+          <BotLiveInspectModal />
+        </>
+      )}
+
+      {/* Dedicated Miyako Home Loading Screen for Area Transitions */}
+      <LoadingScreenOverlay />
     </main>
   );
 }

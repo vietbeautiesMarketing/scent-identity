@@ -91,13 +91,16 @@ export function exportIdentityCardPng(diffuser: CraftedDiffuser): void {
   ctx.stroke();
   ctx.restore();
 
-  // Top Header Pill
-  ctx.fillStyle = '#1E1B2E';
-  roundRect(ctx, 110, 108, 410, 50, 25);
+  // Top Header Pill (Miyako Home Orange + White Hierarchy)
+  ctx.fillStyle = '#1C1626';
+  roundRect(ctx, 110, 108, 560, 52, 26);
   ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#FB923C';
   ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('✨ SCENT IDENTITY • REED DIFFUSER', 135, 141);
+  ctx.fillText('MIYAKO HOME', 136, 142);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('•  ĐỘC BẢN - CHUYÊN SÂU', 318, 141);
 
   ctx.fillStyle = '#6E6782';
   ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';

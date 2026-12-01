@@ -7,6 +7,7 @@ import {
   detectNearbyBot,
   detectNearbyStool,
   detectNearbyZone,
+  isNearInteriorExit,
   motionBridge,
   NearbyStationZone,
   resolveObstacleCollision,
@@ -26,6 +27,7 @@ import { StudioDecor3D } from './StudioDecor3D';
 import { Workbenches3D } from './Workbenches3D';
 
 export function WorkshopRoom() {
+  const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const playerName = useWorkshopStore((s) => s.playerName);
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
@@ -40,6 +42,9 @@ export function WorkshopRoom() {
   const setNearbyZone = useWorkshopStore((s) => s.setNearbyZone);
   const setNearbyStoolId = useWorkshopStore((s) => s.setNearbyStoolId);
   const setNearbyBotId = useWorkshopStore((s) => s.setNearbyBotId);
+  const setNearExitDoor = useWorkshopStore((s) => s.setNearExitDoor);
+  const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
+  const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
   const closeIdentityModal = useWorkshopStore((s) => s.closeIdentityModal);
 
   const floorTex = useMemo(() => getOakFloorTexture(), []);
@@ -54,6 +59,7 @@ export function WorkshopRoom() {
   const lastNearbyRef = useRef<NearbyStationZone>(null);
   const lastStoolRef = useRef<string | null>(null);
   const lastBotRef = useRef<string | null>(null);
+  const lastExitDoorRef = useRef(false);
 
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
@@ -65,6 +71,7 @@ export function WorkshopRoom() {
 
   useEffect(() => {
     if (
+      gamePhase !== 'playing' ||
       activeZone === 'bench' ||
       isIdentityModalOpen ||
       inspectedDiffuserId ||
@@ -72,7 +79,7 @@ export function WorkshopRoom() {
     ) {
       clearMovementKeys();
     }
-  }, [activeZone, isIdentityModalOpen, inspectedDiffuserId, inspectedBotId]);
+  }, [gamePhase, activeZone, isIdentityModalOpen, inspectedDiffuserId, inspectedBotId]);
 
   useEffect(() => {
     const MOVE_CODES = new Set([
@@ -116,7 +123,12 @@ export function WorkshopRoom() {
       }
 
       const st = useWorkshopStore.getState();
-      if (st.isIdentityModalOpen || st.inspectedDiffuserId || st.inspectedBotId) {
+      if (
+        st.gamePhase !== 'playing' ||
+        st.isIdentityModalOpen ||
+        st.inspectedDiffuserId ||
+        st.inspectedBotId
+      ) {
         clearMovementKeys();
         return;
       }
@@ -136,6 +148,8 @@ export function WorkshopRoom() {
             goToZone(st.nearbyZone);
           } else if (st.nearbyStoolId) {
             sitOnStool(st.nearbyStoolId);
+          } else if (st.isNearExitDoor) {
+            exitStudioToCourtyard();
           }
         }
         return;
@@ -189,6 +203,7 @@ export function WorkshopRoom() {
     };
   }, [
     closeIdentityModal,
+    exitStudioToCourtyard,
     goToZone,
     openBotInspect,
     openShowcaseInspect,
@@ -201,6 +216,7 @@ export function WorkshopRoom() {
     const speed = 3.5;
     const st = useWorkshopStore.getState();
     const movementBlocked =
+      st.gamePhase !== 'playing' ||
       st.activeZone === 'bench' ||
       st.isIdentityModalOpen ||
       Boolean(st.inspectedDiffuserId) ||
@@ -304,7 +320,10 @@ export function WorkshopRoom() {
         motionBridge.playerTarget[2] - motionBridge.playerPos[2]
       );
       const showRing =
-        activeZone === 'roam' && !motionBridge.playerSeatedStoolId && distToTarget > 0.18;
+        st.gamePhase === 'playing' &&
+        activeZone === 'roam' &&
+        !motionBridge.playerSeatedStoolId &&
+        distToTarget > 0.18;
       targetRingRef.current.visible = showRing;
       if (showRing) {
         targetRingRef.current.position.set(
@@ -318,7 +337,7 @@ export function WorkshopRoom() {
     }
 
     // Proximity checks (only trigger Zustand updates when IDs change)
-    if (activeZone === 'roam') {
+    if (st.gamePhase === 'playing' && activeZone === 'roam') {
       const px = motionBridge.playerPos[0];
       const pz = motionBridge.playerPos[2];
 
@@ -339,6 +358,12 @@ export function WorkshopRoom() {
         lastBotRef.current = detectedBot;
         setNearbyBotId(detectedBot);
       }
+
+      const detectedExit = isNearInteriorExit(px, pz);
+      if (detectedExit !== lastExitDoorRef.current) {
+        lastExitDoorRef.current = detectedExit;
+        setNearExitDoor(detectedExit);
+      }
     } else {
       if (lastNearbyRef.current !== null) {
         lastNearbyRef.current = null;
@@ -352,11 +377,15 @@ export function WorkshopRoom() {
         lastBotRef.current = null;
         setNearbyBotId(null);
       }
+      if (lastExitDoorRef.current) {
+        lastExitDoorRef.current = false;
+        setNearExitDoor(false);
+      }
     }
   });
 
   const handleFloorClick = (e: ThreeEvent<MouseEvent>) => {
-    if (activeZone !== 'roam') return;
+    if (gamePhase !== 'playing' || activeZone !== 'roam') return;
     e.stopPropagation();
     clearMovementKeys();
     standUpFromStool();
@@ -365,6 +394,11 @@ export function WorkshopRoom() {
 
   return (
     <group>
+      {/* Standalone Studio Interior Architectural Plinth */}
+      <RoundedBox args={[16.5, 0.26, 10.5]} radius={0.05} position={[0, -0.14, 0.1]} receiveShadow>
+        <meshStandardMaterial color="#E9DFD1" roughness={0.88} />
+      </RoundedBox>
+
       {/* Warm Honey-Oak Plank Studio Floor */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
@@ -424,14 +458,56 @@ export function WorkshopRoom() {
         <meshStandardMaterial map={wallTex ?? undefined} color="#FFFFFF" roughness={0.9} />
       </RoundedBox>
 
+      {/* Interior Front Exit Doormat & Oak Threshold */}
+      <group
+        position={[-0.7, 0.015, 3.82]}
+        onClick={(e) => {
+          if (gamePhase !== 'playing' || activeZone !== 'roam') return;
+          e.stopPropagation();
+          clearMovementKeys();
+          standUpFromStool();
+          if (useWorkshopStore.getState().isNearExitDoor) {
+            exitStudioToCourtyard();
+          } else {
+            setPlayerWalkTarget(-0.7, 3.45);
+          }
+        }}
+      >
+        <RoundedBox args={[2.05, 0.03, 0.22]} radius={0.01} position={[0, 0, 0.26]} receiveShadow>
+          <meshStandardMaterial color="#D6B08C" roughness={0.72} />
+        </RoundedBox>
+        <RoundedBox args={[1.65, 0.025, 0.72]} radius={0.015} position={[0, 0.002, -0.14]} receiveShadow>
+          <meshStandardMaterial color={isNearExitDoor ? '#F472B6' : '#F9A8D4'} roughness={0.94} />
+        </RoundedBox>
+        <RoundedBox args={[1.42, 0.028, 0.54]} radius={0.01} position={[0, 0.004, -0.14]} receiveShadow>
+          <meshStandardMaterial color="#FFF7ED" roughness={0.95} />
+        </RoundedBox>
+        {isNearExitDoor && (
+          <mesh position={[0, 0.02, -0.14]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.58, 0.72, 28]} />
+            <meshBasicMaterial color="#EC4899" transparent opacity={0.75} />
+          </mesh>
+        )}
+        {gamePhase === 'playing' && activeZone === 'roam' && (
+          <Html position={[0, 0.36, 0.36]} center distanceFactor={12} zIndexRange={[2, 0]}>
+            <div className="pointer-events-none whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-extrabold text-studio-ink shadow-sm border border-pink-200">
+              🚪 Lối ra sân vườn
+            </div>
+          </Html>
+        )}
+      </group>
+
       {/* Rich Cozy Atelier Decor */}
       <StudioDecor3D />
 
-      {/* Studio Brand Header on Back Wall */}
-      {activeZone === 'roam' && (
+      {/* Miyako Home Brand Header on Back Wall */}
+      {gamePhase === 'playing' && activeZone === 'roam' && (
         <Html position={[0, 3.92, -4.2]} center distanceFactor={14} zIndexRange={[2, 0]}>
-          <div className="pointer-events-none whitespace-nowrap rounded-full bg-white/95 px-5 py-1.5 text-sm font-extrabold tracking-wide text-studio-ink shadow-md border border-pink-200/90">
-            ✨ SCENT IDENTITY • REED DIFFUSER WORKSHOP
+          <div className="miyako-banner pointer-events-none whitespace-nowrap rounded-full px-5 py-1.5 text-center">
+            <p className="miyako-title text-xs">MIYAKO HOME • SCENT STUDIO</p>
+            <p className="miyako-subtitle text-[9px] mt-0.5">
+              CHUYÊN NGHIỆP - ĐẲNG CẤP • REED DIFFUSER
+            </p>
           </div>
         </Html>
       )}

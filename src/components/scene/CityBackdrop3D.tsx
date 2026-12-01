@@ -2,6 +2,8 @@ import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { GRAPHICS_PRESETS } from '../../utils/graphicsQuality';
 import { getBuildingFacadeTexture } from '../../utils/studioTextures';
 
 interface BuildingSpec {
@@ -137,6 +139,8 @@ function DriftingClouds() {
 
 export function CityBackdrop3D() {
   const facadeTex = useMemo(() => getBuildingFacadeTexture(), []);
+  const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
+  const enableFullCityProps = GRAPHICS_PRESETS[resolvedTier].enableFullCityProps;
 
   return (
     <group>
@@ -151,9 +155,9 @@ export function CityBackdrop3D() {
         <meshStandardMaterial color="#ECE4DA" roughness={0.95} />
       </mesh>
 
-      {/* Pale Sidewalk Apron Surrounding Studio */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.25, -0.3]}>
-        <planeGeometry args={[20.5, 14.5]} />
+      {/* Pale Sidewalk Apron Surrounding Studio Boutique */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.25, 2.2]}>
+        <planeGeometry args={[28, 28]} />
         <meshStandardMaterial color="#F5EFE7" roughness={0.9} />
       </mesh>
 
@@ -202,12 +206,11 @@ export function CityBackdrop3D() {
       {STREET_TREES.map((pos, idx) => (
         <StreetTree key={idx} position={pos} />
       ))}
-      {STREET_LAMPS.map((pos, idx) => (
-        <StreetLamp key={idx} position={pos} />
-      ))}
+      {enableFullCityProps &&
+        STREET_LAMPS.map((pos, idx) => <StreetLamp key={idx} position={pos} />)}
 
       {/* Gentle Drifting Pastel Sky Clouds */}
-      <DriftingClouds />
+      {enableFullCityProps && <DriftingClouds />}
     </group>
   );
 }

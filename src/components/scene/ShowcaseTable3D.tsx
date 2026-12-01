@@ -1,6 +1,7 @@
 import { Html, RoundedBox } from '@react-three/drei';
 import { useMemo, useState } from 'react';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { GRAPHICS_PRESETS } from '../../utils/graphicsQuality';
 import { getTerrazzoTexture } from '../../utils/studioTextures';
 import { ReedDiffuser3D } from './ReedDiffuser3D';
 
@@ -9,6 +10,8 @@ export function ShowcaseTable3D() {
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
+  const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
+  const enableAmbientParticles = GRAPHICS_PRESETS[resolvedTier].enableAmbientParticles;
 
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const terrazzoTex = useMemo(() => getTerrazzoTexture(), []);
@@ -88,7 +91,7 @@ export function ShowcaseTable3D() {
             secondaryColorHex={item.evaluation.secondaryColorHex}
             position={[x, y, z]}
             scale={0.88}
-            showParticles={idx < 3}
+            showParticles={enableAmbientParticles && idx < 3}
             showLabelOverlay={hoveredItemId === item.id}
             onPointerOver={() => {
               setHoveredItemId(item.id);

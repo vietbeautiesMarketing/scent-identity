@@ -40,20 +40,20 @@ export function ShelfBrowserDrawer() {
 
   return (
     <aside className="pointer-events-auto fixed top-[72px] bottom-4 right-[68px] sm:right-[74px] z-20 w-[335px] sm:w-[380px] max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
-      <div className="flex items-center justify-between">
+      <div className="miyako-banner rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-extrabold text-studio-ink">
-            Kệ Tinh Dầu Theo Vòng Tròn
+          <h2 className="miyako-title text-xs sm:text-[13px]">
+            THƯ VIỆN TINH DẦU MIYAKO
           </h2>
-          <p className="text-[11px] text-studio-muted">
-            Chạm lọ trên kệ 3D hoặc chọn nhanh bên dưới ({drops.length}/4 lọ)
+          <p className="miyako-subtitle text-[9.5px] mt-0.5">
+            TINH TUÝ TỰ NHIÊN • ĐÃ CHỌN {drops.length}/4 LỌ
           </p>
         </div>
         <button
           type="button"
           onClick={() => goToZone('roam')}
           aria-label="Đóng Kệ Tinh Dầu"
-          className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center text-studio-muted hover:text-studio-ink"
+          className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white/80 hover:bg-white/25 hover:text-white transition"
         >
           <X className="w-4 h-4" />
         </button>

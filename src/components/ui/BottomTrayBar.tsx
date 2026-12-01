@@ -1,6 +1,7 @@
 import {
   Armchair,
   ArrowRight,
+  DoorOpen,
   Eye,
   FlaskConical,
   Sparkles,
@@ -25,12 +26,14 @@ export function BottomTrayBar() {
   const seatedStoolId = useWorkshopStore((s) => s.seatedStoolId);
   const nearbyStoolId = useWorkshopStore((s) => s.nearbyStoolId);
   const nearbyBotId = useWorkshopStore((s) => s.nearbyBotId);
+  const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
   const bots = useWorkshopStore((s) => s.bots);
 
   const goToZone = useWorkshopStore((s) => s.goToZone);
   const sitOnStool = useWorkshopStore((s) => s.sitOnStool);
   const standUpFromStool = useWorkshopStore((s) => s.standUpFromStool);
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
+  const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
 
   if (activeZone !== 'roam') return null;
 
@@ -43,7 +46,11 @@ export function BottomTrayBar() {
     : null;
 
   const hasProximityActions = Boolean(
-    seatedStoolId || nearbyStool || nearbyBot || (nearbyZone && nearbyMeta)
+    seatedStoolId ||
+      nearbyStool ||
+      nearbyBot ||
+      isNearExitDoor ||
+      (nearbyZone && nearbyMeta)
   );
 
   return (
@@ -101,6 +108,20 @@ export function BottomTrayBar() {
               </span>
               {nearbyMeta.icon}
               <span>{nearbyMeta.label}</span>
+            </button>
+          )}
+
+          {!seatedStoolId && isNearExitDoor && (
+            <button
+              type="button"
+              onClick={exitStudioToCourtyard}
+              className="flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-4 py-2 text-xs font-extrabold shadow-lg border border-white/30 hover:brightness-105 transition animate-float-slow"
+            >
+              <span className="rounded-md bg-white/25 px-1.5 py-0.5 text-[10px] font-black">
+                E
+              </span>
+              <DoorOpen className="w-3.5 h-3.5" />
+              <span>Mở cửa ra sân vườn</span>
             </button>
           )}
         </div>

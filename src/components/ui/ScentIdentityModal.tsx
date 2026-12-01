@@ -47,10 +47,14 @@ export function ScentIdentityModal() {
           }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <span className="rounded-full bg-studio-ink text-white px-3 py-1 text-[10px] font-extrabold tracking-wide">
-              ✨ SCENT IDENTITY CARD • REED DIFFUSER
-            </span>
-            <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-sm">
+            <div className="miyako-banner rounded-full px-3.5 py-1 flex items-center gap-2">
+              <span className="miyako-title text-[10px]">
+                MIYAKO HOME • SCENT IDENTITY
+              </span>
+              <span className="text-white/40 text-[10px]">|</span>
+              <span className="miyako-subtitle text-[9px]">ĐỘC BẢN - CHUYÊN SÂU</span>
+            </div>
+            <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-sm">
               Điểm hòa quyện: {evaluation.overallScore}/100
             </span>
           </div>
@@ -109,8 +113,8 @@ export function ScentIdentityModal() {
           {/* Room & Music Recommendation */}
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="rounded-2xl bg-white/85 p-3">
-              <p className="text-[10px] font-extrabold text-studio-muted uppercase">
-                Không gian & Độ tỏa hương
+              <p className="text-[10px] font-extrabold text-orange-600 uppercase">
+                Giải Pháp Không Gian & Độ Tỏa
               </p>
               <p className="text-xs font-bold text-studio-ink mt-0.5">
                 {evaluation.scentThrowLabelVi}
@@ -121,13 +125,13 @@ export function ScentIdentityModal() {
             </div>
             <div className="rounded-2xl bg-white/85 p-3">
               <p className="text-[10px] font-extrabold text-studio-muted uppercase flex items-center gap-1">
-                <Music className="w-3 h-3 text-pink-500" /> Vibe Playlist Đi Kèm
+                <Music className="w-3 h-3 text-orange-500" /> Bao Bì & Không Gian Đề Xuất
               </p>
               <p className="text-xs font-bold text-studio-ink mt-0.5">
-                {archetype.playlistVibeVi}
+                {archetype.idealSpaceVi}
               </p>
               <p className="text-[11px] text-studio-muted mt-0.5">
-                Gợi ý đặt: {archetype.idealSpaceVi}
+                Vỏ pha lê cải tiến siêu bền • Nhẹ & chống rơi vỡ
               </p>
             </div>
           </div>

@@ -37,15 +37,43 @@ function TabletopProps({ liquidColorHex }: { liquidColorHex: string }) {
         ))}
       </group>
 
-      {/* Open Pastel Recipe Notebook + Blotter Strips */}
+      {/* Open Pastel Recipe Notebook + Miyako Blotter Test Strips */}
       <group position={[-0.45, 0.848, 0.35]} rotation={[0, 0.24, 0]}>
         <RoundedBox args={[0.26, 0.018, 0.18]} radius={0.006} castShadow>
-          <meshStandardMaterial color="#DDD6FE" roughness={0.8} />
+          <meshStandardMaterial color="#262033" roughness={0.75} />
         </RoundedBox>
         <mesh position={[0, 0.012, 0]}>
           <boxGeometry args={[0.23, 0.006, 0.15]} />
           <meshStandardMaterial color="#FFFDF9" roughness={0.9} />
         </mesh>
+        {/* Minimalist Blotter Strip Fan & Tray */}
+        <group position={[0.18, 0.01, -0.05]} rotation={[0, -0.25, 0]}>
+          <RoundedBox args={[0.08, 0.025, 0.08]} radius={0.008} castShadow>
+            <meshStandardMaterial color="#FB923C" roughness={0.5} />
+          </RoundedBox>
+          {[-0.22, 0, 0.22].map((ang, i) => (
+            <mesh key={i} position={[i * 0.014 - 0.014, 0.07, 0]} rotation={[0.15, 0, ang]} castShadow>
+              <boxGeometry args={[0.014, 0.13, 0.004]} />
+              <meshStandardMaterial color="#FFFDF9" roughness={0.92} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+
+      {/* Open Miyako Home Sample Tester Case on Bench Right Front */}
+      <group position={[0.68, 0.848, 0.26]} rotation={[0, -0.32, 0]}>
+        <RoundedBox args={[0.28, 0.045, 0.18]} radius={0.01} position={[0, 0.022, 0]} castShadow>
+          <meshStandardMaterial color="#1C1626" roughness={0.62} />
+        </RoundedBox>
+        <RoundedBox args={[0.282, 0.012, 0.182]} radius={0.004} position={[0, 0.042, 0]}>
+          <meshStandardMaterial color="#FB923C" roughness={0.45} />
+        </RoundedBox>
+        {[-0.08, 0, 0.08].map((vx, i) => (
+          <mesh key={i} position={[vx, 0.07, 0]} castShadow>
+            <cylinderGeometry args={[0.018, 0.018, 0.065, 12]} />
+            <meshStandardMaterial color={i === 1 ? liquidColorHex : '#FFFDF9'} roughness={0.2} transparent opacity={0.88} />
+          </mesh>
+        ))}
       </group>
     </group>
   );
