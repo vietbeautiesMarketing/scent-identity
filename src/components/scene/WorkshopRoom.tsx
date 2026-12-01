@@ -24,6 +24,7 @@ import { Avatar3D } from './Avatar3D';
 import { FragranceShelf3D } from './FragranceShelf3D';
 import { ShowcaseTable3D } from './ShowcaseTable3D';
 import { StudioDecor3D } from './StudioDecor3D';
+import { StudioGuide3D } from './StudioGuide3D';
 import { Workbenches3D } from './Workbenches3D';
 
 export function WorkshopRoom() {
@@ -395,47 +396,47 @@ export function WorkshopRoom() {
   return (
     <group>
       {/* Standalone Studio Interior Architectural Plinth */}
-      <RoundedBox args={[16.5, 0.26, 10.5]} radius={0.05} position={[0, -0.14, 0.1]} receiveShadow>
+      <RoundedBox args={[20.8, 0.26, 14.3]} radius={0.05} position={[0, -0.14, 1.0]} receiveShadow>
         <meshStandardMaterial color="#E9DFD1" roughness={0.88} />
       </RoundedBox>
 
-      {/* Warm Honey-Oak Plank Studio Floor */}
+      {/* Pale Cream-Ivory Tiled Studio Floor */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0, 0]}
+        position={[0, 0, 1.0]}
         receiveShadow
         onClick={handleFloorClick}
       >
-        <planeGeometry args={[16, 10]} />
-        <meshStandardMaterial map={floorTex ?? undefined} color="#FFFFFF" roughness={0.82} />
+        <planeGeometry args={[20.2, 13.8]} />
+        <meshStandardMaterial map={floorTex ?? undefined} color="#FAF6F0" roughness={0.82} />
       </mesh>
 
       {/* Tufted Pastel Rugs grounding each studio zone */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[-0.7, 0.006, 0.35]}
+        position={[0, 0.006, -0.85]}
         receiveShadow
         onClick={handleFloorClick}
       >
-        <circleGeometry args={[2.35, 48]} />
+        <circleGeometry args={[2.6, 48]} />
         <meshStandardMaterial map={centerRugTex ?? undefined} roughness={0.95} />
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.005, -2.3]}
+        position={[0, 0.005, -3.55]}
         receiveShadow
         onClick={handleFloorClick}
       >
-        <planeGeometry args={[10.5, 1.85]} />
+        <planeGeometry args={[12.2, 1.85]} />
         <meshStandardMaterial map={shelfRugTex ?? undefined} roughness={0.95} />
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[4.85, 0.005, 1.25]}
+        position={[6.35, 0.005, 0.45]}
         receiveShadow
         onClick={handleFloorClick}
       >
-        <planeGeometry args={[3.2, 4.1]} />
+        <planeGeometry args={[3.3, 4.2]} />
         <meshStandardMaterial map={showcaseRugTex ?? undefined} roughness={0.95} />
       </mesh>
 
@@ -447,20 +448,34 @@ export function WorkshopRoom() {
         rotation={[-Math.PI / 2, 0, 0]}
       >
         <ringGeometry args={[0.16, 0.25, 24]} />
-        <meshBasicMaterial color="#EC4899" transparent opacity={0.6} />
+        <meshBasicMaterial color="#F97316" transparent opacity={0.6} />
       </mesh>
 
-      {/* Back & Left Wainscoted Studio Walls */}
-      <RoundedBox args={[16, 4.4, 0.28]} radius={0.04} position={[0, 2.2, -4.5]} receiveShadow>
+      {/* 3-Wall Studio Enclosure + Warm Oak Crown-Molding Beams */}
+      <RoundedBox args={[20.3, 4.8, 0.28]} radius={0.04} position={[0, 2.4, -5.8]} receiveShadow>
         <meshStandardMaterial map={wallTex ?? undefined} color="#FFFFFF" roughness={0.9} />
       </RoundedBox>
-      <RoundedBox args={[0.28, 4.4, 10]} radius={0.04} position={[-7.85, 2.2, 0]} receiveShadow>
+      <RoundedBox args={[20.3, 0.22, 0.36]} radius={0.03} position={[0, 4.78, -5.68]} castShadow>
+        <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+      </RoundedBox>
+
+      <RoundedBox args={[0.28, 4.8, 13.8]} radius={0.04} position={[-10.0, 2.4, 1.0]} receiveShadow>
         <meshStandardMaterial map={wallTex ?? undefined} color="#FFFFFF" roughness={0.9} />
+      </RoundedBox>
+      <RoundedBox args={[0.36, 0.22, 13.8]} radius={0.03} position={[-9.88, 4.78, 1.0]} castShadow>
+        <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+      </RoundedBox>
+
+      <RoundedBox args={[0.28, 4.8, 13.8]} radius={0.04} position={[10.0, 2.4, 1.0]} receiveShadow>
+        <meshStandardMaterial map={wallTex ?? undefined} color="#FFFFFF" roughness={0.9} />
+      </RoundedBox>
+      <RoundedBox args={[0.36, 0.22, 13.8]} radius={0.03} position={[9.88, 4.78, 1.0]} castShadow>
+        <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
       </RoundedBox>
 
       {/* Interior Front Exit Doormat & Oak Threshold */}
       <group
-        position={[-0.7, 0.015, 3.82]}
+        position={[0, 0.015, 5.55]}
         onClick={(e) => {
           if (gamePhase !== 'playing' || activeZone !== 'roam') return;
           e.stopPropagation();
@@ -469,7 +484,7 @@ export function WorkshopRoom() {
           if (useWorkshopStore.getState().isNearExitDoor) {
             exitStudioToCourtyard();
           } else {
-            setPlayerWalkTarget(-0.7, 3.45);
+            setPlayerWalkTarget(0, 5.05);
           }
         }}
       >
@@ -485,7 +500,7 @@ export function WorkshopRoom() {
         {isNearExitDoor && (
           <mesh position={[0, 0.02, -0.14]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.58, 0.72, 28]} />
-            <meshBasicMaterial color="#EC4899" transparent opacity={0.75} />
+            <meshBasicMaterial color="#F97316" transparent opacity={0.75} />
           </mesh>
         )}
         {gamePhase === 'playing' && activeZone === 'roam' && isNearExitDoor && (
@@ -499,18 +514,6 @@ export function WorkshopRoom() {
 
       {/* Rich Cozy Atelier Decor */}
       <StudioDecor3D />
-
-      {/* Miyako Home Brand Header on Back Wall */}
-      {gamePhase === 'playing' && activeZone === 'roam' && (
-        <Html position={[0, 3.92, -4.2]} center distanceFactor={14} zIndexRange={[2, 0]}>
-          <div className="miyako-banner pointer-events-none whitespace-nowrap rounded-full px-5 py-1.5 text-center">
-            <p className="miyako-title text-xs">MIYAKO HOME • SCENT STUDIO</p>
-            <p className="miyako-subtitle text-[9px] mt-0.5">
-              CHUYÊN NGHIỆP - ĐẲNG CẤP • REED DIFFUSER
-            </p>
-          </div>
-        </Html>
-      )}
 
       {/* 4-Bay Arched Fragrance Shelf */}
       <FragranceShelf3D />
@@ -537,6 +540,9 @@ export function WorkshopRoom() {
         heldNoteIds={drops.map((d) => d.noteId)}
         isLocalPlayer={true}
       />
+
+      {/* Autonomous Studio Guide Mascot patrolling & helping visitors */}
+      <StudioGuide3D />
 
       {/* 4 Autonomous Gen Z Bots (clicking opens live crafting peek!) */}
       {bots.map((bot) => (

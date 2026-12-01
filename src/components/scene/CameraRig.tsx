@@ -8,13 +8,13 @@ const ZONE_CAMERA: Record<
   StationZone,
   { pos: [number, number, number]; look: [number, number, number] }
 > = {
-  roam: { pos: [0, 8.6, 10.6], look: [0, 0.85, -0.35] },
+  roam: { pos: [0, 9.6, 13.4], look: [0, 0.85, -0.4] },
   // Frame the shelf slightly left-of-center so the right-side ShelfBrowserDrawer never blocks bottles
-  shelf: { pos: [1.5, 2.55, 4.6], look: [1.5, 1.45, -3.9] },
+  shelf: { pos: [1.5, 2.55, 3.35], look: [1.5, 1.45, -5.15] },
   // Frame the Reed Diffuser cleanly on the left-center beside the right-side CraftingBenchPanel
-  bench: { pos: [-0.2, 1.88, 2.05], look: [0.35, 1.15, -0.05] },
+  bench: { pos: [0.5, 1.88, 1.25], look: [1.05, 1.15, -0.85] },
   // Frame the Showcase Table on the left-center beside the right-side ShowcaseSidebar
-  showcase: { pos: [2.4, 2.55, 3.85], look: [5.5, 1.05, 1.25] },
+  showcase: { pos: [3.9, 2.55, 3.05], look: [7.0, 1.05, 0.45] },
 };
 
 // Chỉnh góc camera khu vực Garden tại ĐÂY (tự động áp dụng cả lúc chuyển cảnh lẫn khi di chuyển):

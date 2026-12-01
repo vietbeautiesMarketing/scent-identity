@@ -19,21 +19,21 @@ export const STUDIO_STOOLS: StudioStoolSpec[] = [
   {
     id: 'stool_player',
     label: 'Ghế Bàn Pha Chế',
-    position: [-1.4, 0, 0.96],
+    position: [-0.7, 0, 0.25],
     facingRotY: Math.PI,
     cushionColor: '#F9A8D4',
   },
   {
     id: 'stool_bot_1',
     label: 'Ghế Góc Sáng Tạo 1',
-    position: [-3.85, 0, 2.5],
+    position: [-5.1, 0, 0.35],
     facingRotY: Math.PI,
     cushionColor: '#86EFAC',
   },
   {
     id: 'stool_bot_2',
     label: 'Ghế Góc Sáng Tạo 2',
-    position: [2.28, 0, 2.5],
+    position: [3.45, 0, 0.75],
     facingRotY: Math.PI,
     cushionColor: '#DDD6FE',
   },
@@ -79,28 +79,28 @@ export interface ObstacleBox {
 }
 
 export const OBSTACLES: ObstacleBox[] = [
-  // Player Workbench at [-0.7, -0.05] (padded for avatar radius)
-  { id: 'player_bench', minX: -2.06, maxX: 0.66, minZ: -0.94, maxZ: 0.84 },
-  // Bot Bench 1 at [-3.35, 1.55]
-  { id: 'bot_bench_1', minX: -4.38, maxX: -2.32, minZ: 0.78, maxZ: 2.32 },
-  // Bot Bench 2 at [1.75, 1.55]
-  { id: 'bot_bench_2', minX: 0.72, maxX: 2.78, minZ: 0.78, maxZ: 2.32 },
-  // Community Showcase Table at [4.85, 1.25]
-  { id: 'showcase_table', minX: 3.68, maxX: 6.02, minZ: -0.44, maxZ: 2.94 },
-  // Left Corner Cozy Bar Cart at [-6.1, 2.55]
-  { id: 'bar_cart', minX: -6.95, maxX: -5.25, minZ: 1.85, maxZ: 3.25 },
+  // Player Workbench at [0, -0.85] (padded for avatar radius)
+  { id: 'player_bench', minX: -1.36, maxX: 1.36, minZ: -1.74, maxZ: 0.04 },
+  // Bot Bench 1 at [-4.4, -0.55]
+  { id: 'bot_bench_1', minX: -5.43, maxX: -3.37, minZ: -1.32, maxZ: 0.22 },
+  // Bot Bench 2 at [2.75, -0.1]
+  { id: 'bot_bench_2', minX: 1.72, maxX: 3.78, minZ: -0.87, maxZ: 0.67 },
+  // Community Showcase Table at [6.35, 0.45]
+  { id: 'showcase_table', minX: 5.18, maxX: 7.52, minZ: -1.24, maxZ: 2.14 },
+  // Back-Left Fluted Counter at [-8.3, -4.05]
+  { id: 'bar_cart', minX: -9.3, maxX: -7.2, minZ: -4.7, maxZ: -3.25 },
 ];
 
 export const ROOM_BOUNDS = {
-  minX: -6.5,
-  maxX: 6.3,
-  minZ: -2.55,
-  maxZ: 3.65,
+  minX: -8.6,
+  maxX: 8.4,
+  minZ: -3.7,
+  maxZ: 6.1,
 };
 
 export const COURTYARD_SPAWN: [number, number, number] = [0, 0, 12.9];
 export const COURTYARD_EXIT_SPAWN: [number, number, number] = [0, 0, 2.65];
-export const INTERIOR_SPAWN: [number, number, number] = [-0.7, 0, 2.75];
+export const INTERIOR_SPAWN: [number, number, number] = [0, 0, 3.65];
 
 export const COURTYARD_BOUNDS = {
   minX: -4.8,
@@ -502,13 +502,13 @@ export function isNearCourtyardDoor(x: number, z: number): boolean {
 }
 
 export function isNearInteriorExit(x: number, z: number): boolean {
-  return z >= 3.05 && Math.abs(x - -0.7) <= 1.65;
+  return z >= 4.45 && Math.abs(x) <= 1.75;
 }
 
 export function detectNearbyZone(x: number, z: number): NearbyStationZone {
-  if (z <= -1.45) return 'shelf';
-  if (Math.hypot(x - -0.7, z - -0.05) <= 1.5) return 'bench';
-  if (Math.hypot(x - 4.85, z - 1.25) <= 2.2) return 'showcase';
+  if (z <= -2.65) return 'shelf';
+  if (Math.hypot(x, z + 0.85) <= 1.65) return 'bench';
+  if (Math.hypot(x - 6.35, z - 0.45) <= 2.35) return 'showcase';
   return null;
 }
 

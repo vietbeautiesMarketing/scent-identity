@@ -46,10 +46,10 @@ interface BotProfile {
 
 // All spots strictly outside padded OBSTACLES
 const SHOWCASE_SPOTS: [number, number, number][] = [
-  [3.42, 0, 0.6],
-  [3.42, 0, 1.45],
-  [3.42, 0, 2.25],
-  [4.85, 0, 3.22],
+  [4.65, 0, -0.25],
+  [4.65, 0, 0.55],
+  [4.65, 0, 1.35],
+  [6.35, 0, 2.55],
 ];
 
 const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
@@ -65,8 +65,8 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
         accessory: 'beret',
         badgeEmoji: '🌸',
       },
-      position: [-3.4, 0, -2.0],
-      targetPosition: [-3.4, 0, -2.0],
+      position: [-4.4, 0, -3.15],
+      targetPosition: [-4.4, 0, -3.15],
       rotationY: Math.PI,
       activity: 'browsing_shelf',
       heldNoteIds: ['peony', 'pear_blossom', 'white_musk'],
@@ -81,7 +81,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
       },
       bubble: null,
     },
-    benchPosition: [-3.35, 0, 2.58],
+    benchPosition: [-4.4, 0, 0.55],
     benchFacingRotY: Math.PI,
     preferredFamilies: ['floral', 'fresh'],
     preferredDesign: {
@@ -127,8 +127,8 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
         accessory: 'headphones',
         badgeEmoji: '🪵',
       },
-      position: [1.75, 0, 2.58],
-      targetPosition: [1.75, 0, 2.58],
+      position: [2.75, 0, 0.95],
+      targetPosition: [2.75, 0, 0.95],
       rotationY: Math.PI,
       activity: 'crafting_diffuser',
       heldNoteIds: ['old_books', 'cedarwood', 'petrichor'],
@@ -143,7 +143,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
       },
       bubble: null,
     },
-    benchPosition: [1.75, 0, 2.58],
+    benchPosition: [2.75, 0, 0.95],
     benchFacingRotY: Math.PI,
     preferredFamilies: ['woody', 'fresh'],
     preferredDesign: {
@@ -189,8 +189,8 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
         accessory: 'sprout',
         badgeEmoji: '🧋',
       },
-      position: [-4.8, 0, -1.6],
-      targetPosition: [-5.2, 0, -2.0],
+      position: [-6.1, 0, -2.9],
+      targetPosition: [-6.5, 0, -3.15],
       rotationY: Math.PI,
       activity: 'roaming',
       heldNoteIds: ['yuzu', 'white_tea', 'matcha_cream'],
@@ -205,7 +205,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
       },
       bubble: null,
     },
-    benchPosition: [-3.35, 0, 0.52],
+    benchPosition: [-4.4, 0, -1.6],
     benchFacingRotY: 0,
     preferredFamilies: ['fresh', 'amber'],
     preferredDesign: {
@@ -251,8 +251,8 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
         accessory: 'star_clips',
         badgeEmoji: '🧡',
       },
-      position: [3.42, 0, 1.45],
-      targetPosition: [3.42, 0, 1.45],
+      position: [4.65, 0, 0.55],
+      targetPosition: [4.65, 0, 0.55],
       rotationY: Math.PI / 2,
       activity: 'admiring_showcase',
       heldNoteIds: ['cardamom', 'vanilla_bean', 'sandalwood'],
@@ -267,7 +267,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
       },
       bubble: null,
     },
-    benchPosition: [1.75, 0, 0.52],
+    benchPosition: [2.75, 0, -1.15],
     benchFacingRotY: 0,
     preferredFamilies: ['amber', 'woody'],
     preferredDesign: {
@@ -856,7 +856,7 @@ export class LocalBotPresenceService implements IPresenceService {
       } else if (bot.fsmState === 'walking_to_showcase') {
         bot.fsmState = 'admiring';
         p.activity = 'admiring_showcase';
-        p.rotationY = p.position[2] > 3.0 ? Math.PI : Math.PI / 2;
+        p.rotationY = p.position[2] > 2.0 ? Math.PI : Math.PI / 2;
         bot.stateTimer = 5 + Math.random() * 3;
         if (Math.random() < 0.45) {
           this.pendingChatMessages.push(
@@ -877,7 +877,7 @@ export class LocalBotPresenceService implements IPresenceService {
         const shelfX = MAIN_FAMILY_MAP[bot.targetFamily].shelfX + (Math.random() - 0.5) * 1.0;
         bot.fsmState = 'walking_to_shelf';
         p.activity = 'roaming';
-        this.assignBotDestination(bot, shelfX, -2.0);
+        this.assignBotDestination(bot, shelfX, -3.15);
         bot.stateTimer = 1.0;
       }
 

@@ -89,7 +89,7 @@ export function Workbenches3D() {
   const goToZone = useWorkshopStore((s) => s.goToZone);
 
   const terrazzoTex = useMemo(() => getTerrazzoTexture(), []);
-  const playerBenchPos: [number, number, number] = [-0.7, 0, -0.05];
+  const playerBenchPos: [number, number, number] = [0, 0, -0.85];
   const dragRef = useRef<{ active: boolean; lastX: number }>({ active: false, lastX: 0 });
 
   useEffect(() => {
@@ -208,8 +208,8 @@ export function Workbenches3D() {
         )}
       </group>
 
-      {/* Bot Crafting Island 1 (aligned with padded OBSTACLES bot_bench_1 at [-3.35, 1.55]) */}
-      <group position={[-3.35, 0, 1.55]}>
+      {/* Bot Crafting Island 1 (aligned with padded OBSTACLES bot_bench_1 at [-4.4, -0.55]) */}
+      <group position={[-4.4, 0, -0.55]}>
         <RoundedBox args={[1.45, 0.1, 0.92]} radius={0.04} position={[0, 0.74, 0]} castShadow receiveShadow>
           <meshStandardMaterial map={terrazzoTex ?? undefined} color="#FAF3E9" roughness={0.55} />
         </RoundedBox>
@@ -242,8 +242,8 @@ export function Workbenches3D() {
         )}
       </group>
 
-      {/* Bot Crafting Island 2 (aligned with padded OBSTACLES bot_bench_2 at [1.75, 1.55]) */}
-      <group position={[1.75, 0, 1.55]}>
+      {/* Bot Crafting Island 2 (aligned with padded OBSTACLES bot_bench_2 at [2.75, -0.1]) */}
+      <group position={[2.75, 0, -0.1]}>
         <RoundedBox args={[1.45, 0.1, 0.92]} radius={0.04} position={[0, 0.74, 0]} castShadow receiveShadow>
           <meshStandardMaterial map={terrazzoTex ?? undefined} color="#FAF3E9" roughness={0.55} />
         </RoundedBox>

@@ -67,24 +67,24 @@ describe('LocalBotPresenceService & motionBridge', () => {
   });
 
   it('computes collision-free A* paths around tables and detects nearby stations', () => {
-    const [safeX, safeZ] = resolveObstacleCollision(-0.7, 0.0);
+    const [safeX, safeZ] = resolveObstacleCollision(0, -0.85);
     expect(isInsideObstacle(safeX, safeZ, -0.02)).toBe(false);
 
-    // Path across the player workbench from north (-0.7, -2.0) to south (-0.7, 2.5)
-    const path = findWalkPath(-0.7, -2.0, -0.7, 2.5);
+    // Path across the player workbench from north (0, -2.5) to south (0, 1.5)
+    const path = findWalkPath(0, -2.5, 0, 1.5);
     expect(path.length).toBeGreaterThanOrEqual(2);
     for (const [wx, wz] of path) {
       expect(isInsideObstacle(wx, wz, -0.02)).toBe(false);
     }
 
-    expect(detectNearbyZone(-0.6, -1.9)).toBe('shelf');
-    expect(detectNearbyZone(-0.7, 1.1)).toBe('bench');
-    expect(detectNearbyZone(3.42, 1.3)).toBe('showcase');
-    expect(detectNearbyZone(-5.5, 3.3)).toBeNull();
+    expect(detectNearbyZone(0, -2.9)).toBe('shelf');
+    expect(detectNearbyZone(0, 0.35)).toBe('bench');
+    expect(detectNearbyZone(4.65, 0.45)).toBe('showcase');
+    expect(detectNearbyZone(-7.2, 4.5)).toBeNull();
 
     // Stool proximity detection
-    expect(detectNearbyStool(-1.4, 1.05)?.id).toBe('stool_player');
-    expect(detectNearbyStool(-5.5, 3.3)).toBeNull();
+    expect(detectNearbyStool(-0.7, 0.35)?.id).toBe('stool_player');
+    expect(detectNearbyStool(-7.2, 4.5)).toBeNull();
 
     // Bot proximity detection
     const service = new LocalBotPresenceService();
@@ -92,16 +92,16 @@ describe('LocalBotPresenceService & motionBridge', () => {
     expect(
       detectNearbyBot(firstBot.position[0] + 0.5, firstBot.position[2] + 0.5)
     ).toBe(firstBot.id);
-    expect(detectNearbyBot(-6.2, 3.5)).toBeNull();
+    expect(detectNearbyBot(-7.5, 5.2)).toBeNull();
 
     // Player walk target inside studio computes walkable waypoints cleanly
-    motionBridge.playerPos = [-0.7, 0, 2.2];
-    setPlayerWalkTarget(2.5, -2.0);
+    motionBridge.playerPos = [0, 0, 2.2];
+    setPlayerWalkTarget(2.5, -2.9);
     expect(motionBridge.playerPath.length).toBeGreaterThanOrEqual(1);
     for (const [wx, wz] of motionBridge.playerPath) {
       expect(isInsideObstacle(wx, wz, -0.02)).toBe(false);
     }
-    expect(ROOM_BOUNDS.maxZ).toBe(3.65);
+    expect(ROOM_BOUNDS.maxZ).toBe(6.1);
   });
 
   it('separates exterior courtyard physics and funnels through distant gate to studio door', () => {
@@ -134,9 +134,9 @@ describe('LocalBotPresenceService & motionBridge', () => {
     expect(isNearCourtyardDoor(COURTYARD_EXIT_SPAWN[0], COURTYARD_EXIT_SPAWN[2])).toBe(false);
     expect(isNearCourtyardDoor(COURTYARD_SPAWN[0], COURTYARD_SPAWN[2])).toBe(false);
 
-    expect(isNearInteriorExit(-0.7, 3.45)).toBe(true);
+    expect(isNearInteriorExit(0, 5.05)).toBe(true);
     expect(isNearInteriorExit(INTERIOR_SPAWN[0], INTERIOR_SPAWN[2])).toBe(false);
-    expect(isNearInteriorExit(-0.7, 1.1)).toBe(false);
+    expect(isNearInteriorExit(0, 0.35)).toBe(false);
   });
 
   it('runs 3 Garden Bots inside courtyard bounds, shares 4 bench seats, and isolates Garden chat', () => {

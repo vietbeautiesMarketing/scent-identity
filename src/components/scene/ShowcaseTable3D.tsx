@@ -20,7 +20,7 @@ export function ShowcaseTable3D() {
   const visibleItems = showcaseItems.slice(0, 6);
 
   return (
-    <group position={[4.85, 0, 1.25]}>
+    <group position={[6.35, 0, 0.45]}>
       {/* Community Showcase Terrazzo-Topped Oak Table */}
       <RoundedBox
         args={[1.7, 0.14, 2.75]}

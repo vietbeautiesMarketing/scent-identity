@@ -2,7 +2,6 @@ import { useWorkshopStore } from '../../store/useWorkshopStore';
 
 export function LoadingScreenOverlay() {
   const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
-  const loadingTipIndex = useWorkshopStore((s) => s.loadingTipIndex);
 
   return (
     <div
@@ -19,12 +18,12 @@ export function LoadingScreenOverlay() {
         className="pointer-events-none fixed inset-0 overflow-hidden"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 50% 48%, rgba(255,253,248,0.9) 0%, rgba(255,237,213,0.45) 45%, rgba(253,228,200,0) 75%)',
+            'radial-gradient(circle at 50% 50%, rgba(255,253,248,0.9) 0%, rgba(255,237,213,0.45) 45%, rgba(253,228,200,0) 75%)',
         }}
       />
 
       <div
-        className={`relative w-full min-h-full flex flex-col items-center justify-center gap-5 px-6 transition-transform duration-500 ease-out ${
+        className={`relative w-full h-full flex items-center justify-center transition-transform duration-500 ease-out ${
           isTransitioningArea ? 'scale-100' : 'scale-95'
         }`}
       >
@@ -39,16 +38,6 @@ export function LoadingScreenOverlay() {
             alt=""
             draggable={false}
             className="relative w-28 h-28 sm:w-32 sm:h-32 object-contain drop-shadow-[0_10px_18px_rgba(249,115,22,0.22)] animate-float-slow pointer-events-none"
-          />
-        </div>
-
-        {/* Clean Progress Bar Directly Below the Mascot */}
-        <div className="w-56 sm:w-64 h-3 rounded-full bg-white/90 border border-orange-200/90 p-0.5 shadow-md overflow-hidden">
-          <div
-            key={loadingTipIndex}
-            className={`h-full rounded-full bg-gradient-to-r from-[#FDE68A] via-[#FB923C] to-[#F97316] ${
-              isTransitioningArea ? 'animate-loading-bar' : 'w-full'
-            }`}
           />
         </div>
       </div>

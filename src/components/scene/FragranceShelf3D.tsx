@@ -124,7 +124,7 @@ export function FragranceShelf3D() {
   const selectedIds = new Set(drops.map((d) => d.noteId));
 
   return (
-    <group position={[0, 0, -3.9]}>
+    <group position={[0, 0, -5.15]}>
       {MAIN_FAMILIES.map((family) => {
         const bayNotes = SCENT_NOTES.filter((n) => n.family === family.id);
         return (
@@ -144,10 +144,42 @@ export function FragranceShelf3D() {
               <cylinderGeometry args={[1.575, 1.575, 0.48, 28, 1, false, Math.PI / 2, Math.PI]} />
               <meshStandardMaterial color={family.pastelBgHex} roughness={0.85} />
             </mesh>
-            {/* Outer Warm Oak Frame */}
-            <RoundedBox args={[3.3, 0.14, 0.68]} radius={0.04} position={[0, 0.07, -0.1]} castShadow receiveShadow>
-              <meshStandardMaterial color="#DFC3A2" roughness={0.75} />
+
+            {/* Lower White-and-Oak Drawer Cabinet under each Arch */}
+            <RoundedBox args={[3.15, 0.48, 0.62]} radius={0.03} position={[0, 0.24, -0.04]} castShadow receiveShadow>
+              <meshStandardMaterial color="#FAF3E9" roughness={0.78} />
             </RoundedBox>
+            <RoundedBox args={[3.26, 0.08, 0.68]} radius={0.03} position={[0, 0.5, -0.04]} castShadow receiveShadow>
+              <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+            </RoundedBox>
+            {[-0.75, 0.75].map((dx, i) => (
+              <group key={i} position={[dx, 0.24, 0.28]}>
+                <RoundedBox args={[1.34, 0.34, 0.03]} radius={0.015}>
+                  <meshStandardMaterial color="#FFFDF9" roughness={0.75} />
+                </RoundedBox>
+                <mesh position={[0, 0, 0.025]}>
+                  <sphereGeometry args={[0.035, 10, 8]} />
+                  <meshStandardMaterial color="#E5B95C" roughness={0.3} metalness={0.65} />
+                </mesh>
+              </group>
+            ))}
+
+            {/* Hanging Brass Pendant Globe Lamp in front of Arch */}
+            <group position={[0, 4.12, 0.55]}>
+              <mesh position={[0, 0.32, 0]}>
+                <cylinderGeometry args={[0.012, 0.012, 0.65, 8]} />
+                <meshStandardMaterial color="#E5B95C" roughness={0.3} metalness={0.7} />
+              </mesh>
+              <mesh position={[0, 0, 0]}>
+                <sphereGeometry args={[0.14, 14, 12]} />
+                <meshStandardMaterial
+                  color="#FFF9E6"
+                  emissive="#FDE68A"
+                  emissiveIntensity={0.85}
+                  roughness={0.2}
+                />
+              </mesh>
+            </group>
 
             {/* Two Oak Shelves + Warm LED Strip Accent inside each Arch */}
             <RoundedBox args={[2.9, 0.1, 0.56]} radius={0.03} position={[0, 0.92, -0.02]} castShadow receiveShadow>

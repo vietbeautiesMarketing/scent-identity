@@ -68,7 +68,7 @@ function CushionedStool({ stool }: { stool: StudioStoolSpec }) {
       {(hovered || isSeated) && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.25, 0.31, 24]} />
-          <meshBasicMaterial color="#EC4899" transparent opacity={0.65} />
+          <meshBasicMaterial color="#F97316" transparent opacity={0.65} />
         </mesh>
       )}
       {hovered && activeZone === 'roam' && !isSeated && (
@@ -99,7 +99,7 @@ function CushionedStool({ stool }: { stool: StudioStoolSpec }) {
 export function LushBotanicalPlant({
   position,
   scale = 1,
-  potColor = '#E6CCB2',
+  potColor = '#FAF6F0',
 }: {
   position: [number, number, number];
   scale?: number;
@@ -107,49 +107,90 @@ export function LushBotanicalPlant({
 }) {
   return (
     <group position={position} scale={scale}>
-      {/* Ribbed Ceramic/Terracotta Pot */}
-      <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.25, 0.18, 0.48, 14]} />
+      {/* Clean Sculptural Ceramic Pot */}
+      <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.28, 0.2, 0.5, 16]} />
         <meshStandardMaterial color={potColor} roughness={0.75} />
       </mesh>
-      {/* Pot Rim */}
-      <mesh position={[0, 0.48, 0]} castShadow>
-        <cylinderGeometry args={[0.265, 0.26, 0.06, 14]} />
-        <meshStandardMaterial color={potColor} roughness={0.72} />
+      <mesh position={[0, 0.495, 0]}>
+        <cylinderGeometry args={[0.25, 0.25, 0.04, 14]} />
+        <meshStandardMaterial color="#6B4C3B" roughness={0.95} />
       </mesh>
-      {/* Soil */}
-      <mesh position={[0, 0.46, 0]}>
-        <cylinderGeometry args={[0.23, 0.23, 0.04, 14]} />
-        <meshStandardMaterial color="#5C4033" roughness={0.95} />
+      {/* Sturdy Trunk */}
+      <mesh position={[0, 0.78, 0]} castShadow>
+        <cylinderGeometry args={[0.045, 0.06, 0.65, 10]} />
+        <meshStandardMaterial color="#8B6347" roughness={0.85} />
       </mesh>
-      {/* Stems */}
-      <mesh position={[0, 0.72, 0]} rotation={[0.05, 0, 0.06]} castShadow>
-        <cylinderGeometry args={[0.025, 0.035, 0.52, 8]} />
-        <meshStandardMaterial color="#7F5539" roughness={0.85} />
+      {/* Sculptural Pastel-Green Canopy Clusters */}
+      <mesh position={[0, 1.24, 0]} castShadow receiveShadow>
+        <sphereGeometry args={[0.42, 16, 14]} />
+        <meshStandardMaterial color="#8BD4A8" roughness={0.72} />
       </mesh>
-      <mesh position={[-0.08, 0.65, 0.05]} rotation={[0.2, 0, 0.35]} castShadow>
-        <cylinderGeometry args={[0.018, 0.025, 0.42, 8]} />
-        <meshStandardMaterial color="#7F5539" roughness={0.85} />
+      <mesh position={[-0.32, 1.08, 0.14]} castShadow receiveShadow>
+        <sphereGeometry args={[0.26, 14, 12]} />
+        <meshStandardMaterial color="#9EE0B7" roughness={0.72} />
       </mesh>
-      {/* Layered Monstera / Fiddle-Leaf Foliage Clusters */}
-      {[
-        { pos: [0, 0.96, 0], rot: [0.2, 0, 0.1], s: 0.22, c: '#4ADE80' },
-        { pos: [-0.22, 0.84, 0.12], rot: [0.4, 0.6, 0.4], s: 0.18, c: '#86EFAC' },
-        { pos: [0.22, 0.88, -0.08], rot: [-0.3, -0.5, -0.35], s: 0.19, c: '#34D399' },
-        { pos: [0.08, 0.78, 0.22], rot: [0.5, 0.1, -0.15], s: 0.16, c: '#6EE7B7' },
-        { pos: [-0.14, 0.74, -0.18], rot: [-0.45, 0.3, 0.25], s: 0.17, c: '#4ADE80' },
-        { pos: [0.02, 1.1, -0.04], rot: [0.1, 0.4, -0.1], s: 0.15, c: '#A7F3D0' },
-      ].map((leaf, idx) => (
-        <mesh
-          key={idx}
-          position={leaf.pos as [number, number, number]}
-          rotation={leaf.rot as [number, number, number]}
-          scale={[1.25, 0.36, 0.95]}
-          castShadow
-        >
-          <sphereGeometry args={[leaf.s, 12, 10]} />
-          <meshStandardMaterial color={leaf.c} roughness={0.62} />
-        </mesh>
+      <mesh position={[0.32, 1.1, -0.1]} castShadow receiveShadow>
+        <sphereGeometry args={[0.28, 14, 12]} />
+        <meshStandardMaterial color="#7BC599" roughness={0.72} />
+      </mesh>
+    </group>
+  );
+}
+
+function OrangeCircleArtwork({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position} rotation={[0, Math.PI / 2, 0]}>
+      <RoundedBox args={[0.88, 1.12, 0.05]} radius={0.02} castShadow>
+        <meshStandardMaterial color="#D6B08C" roughness={0.72} />
+      </RoundedBox>
+      <mesh position={[0, 0, 0.028]}>
+        <planeGeometry args={[0.72, 0.96]} />
+        <meshStandardMaterial color="#FFFDF9" roughness={0.88} />
+      </mesh>
+      <mesh position={[0, 0.04, 0.032]}>
+        <circleGeometry args={[0.2, 28]} />
+        <meshStandardMaterial color="#FB923C" roughness={0.6} />
+      </mesh>
+    </group>
+  );
+}
+
+function WallMirrorAndSconces({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position} rotation={[0, -Math.PI / 2, 0]}>
+      {/* Warm Oak Mirror Frame */}
+      <RoundedBox args={[0.82, 1.12, 0.05]} radius={0.04} castShadow>
+        <meshStandardMaterial color="#D6B08C" roughness={0.68} />
+      </RoundedBox>
+      {/* Glossy Mirror Surface */}
+      <mesh position={[0, 0, 0.028]}>
+        <planeGeometry args={[0.68, 0.98]} />
+        <meshPhysicalMaterial
+          color="#EAF6FF"
+          roughness={0.08}
+          metalness={0.35}
+          clearcoat={1}
+          reflectivity={1}
+        />
+      </mesh>
+      {/* Flanking Warm Glowing Globe Wall Sconces */}
+      {[-0.56, 0.56].map((sx, idx) => (
+        <group key={idx} position={[sx, 0.14, 0.06]}>
+          <mesh position={[0, 0, -0.02]}>
+            <cylinderGeometry args={[0.04, 0.04, 0.05, 10]} />
+            <meshStandardMaterial color="#E5B95C" roughness={0.3} metalness={0.7} />
+          </mesh>
+          <mesh position={[0, 0, 0.06]}>
+            <sphereGeometry args={[0.095, 12, 10]} />
+            <meshStandardMaterial
+              color="#FFF9E6"
+              emissive="#FDE68A"
+              emissiveIntensity={0.9}
+              roughness={0.2}
+            />
+          </mesh>
+        </group>
       ))}
     </group>
   );
@@ -157,89 +198,192 @@ export function LushBotanicalPlant({
 
 export function StudioDecor3D() {
   const fairyLights = useMemo(() => {
-    return Array.from({ length: 15 }).map((_, i) => {
-      const t = i / 14;
-      const x = -6.8 + t * 13.6;
+    return Array.from({ length: 17 }).map((_, i) => {
+      const t = i / 16;
+      const x = -7.8 + t * 15.6;
       const sag = Math.sin(t * Math.PI * 3) * 0.18;
-      const y = 3.55 - Math.abs(sag);
+      const y = 3.85 - Math.abs(sag);
       return { x, y, color: i % 3 === 0 ? '#FEF08A' : i % 3 === 1 ? '#FBCFE8' : '#BAE6FD' };
     });
   }, []);
 
+  const leftWallSlats = useMemo(
+    () => Array.from({ length: 24 }, (_, i) => -5.4 + i * 0.54),
+    []
+  );
+  const rightWallSlats = useMemo(
+    () => Array.from({ length: 24 }, (_, i) => -5.4 + i * 0.54),
+    []
+  );
+
   return (
     <group>
-      {/* Warm Oak Baseboard Molding along Back & Left Walls */}
-      <mesh position={[0, 0.08, -4.34]} receiveShadow>
-        <boxGeometry args={[15.8, 0.16, 0.06]} />
+      {/* Warm Oak Baseboard & Wainscot Chair Rail along Back, Left & Right Walls */}
+      <mesh position={[0, 0.08, -5.64]} receiveShadow>
+        <boxGeometry args={[19.8, 0.16, 0.06]} />
         <meshStandardMaterial color="#DFC3A2" roughness={0.75} />
       </mesh>
-      <mesh position={[-7.69, 0.08, 0]} receiveShadow>
-        <boxGeometry args={[0.06, 0.16, 9.8]} />
+      <mesh position={[-9.85, 0.08, 1.0]} receiveShadow>
+        <boxGeometry args={[0.06, 0.16, 13.6]} />
         <meshStandardMaterial color="#DFC3A2" roughness={0.75} />
       </mesh>
+      <mesh position={[-9.85, 1.25, 1.0]} receiveShadow>
+        <boxGeometry args={[0.08, 0.08, 13.6]} />
+        <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+      </mesh>
+      {leftWallSlats.map((sz, i) => (
+        <mesh key={`lslat_${i}`} position={[-9.84, 0.66, sz]} receiveShadow>
+          <boxGeometry args={[0.03, 1.12, 0.06]} />
+          <meshStandardMaterial color="#ECE4DA" roughness={0.85} />
+        </mesh>
+      ))}
 
-      {/* Sunlit Arched French Window on Left Wall */}
-      <group position={[-7.67, 2.1, -0.75]}>
-        {/* Outer Oak Frame */}
-        <mesh rotation={[0, Math.PI / 2, 0]} position={[-0.02, 0, 0]}>
-          <planeGeometry args={[2.3, 2.3]} />
-          <meshStandardMaterial color="#E6CCA9" roughness={0.7} />
+      <mesh position={[9.85, 0.08, 1.0]} receiveShadow>
+        <boxGeometry args={[0.06, 0.16, 13.6]} />
+        <meshStandardMaterial color="#DFC3A2" roughness={0.75} />
+      </mesh>
+      <mesh position={[9.85, 1.25, 1.0]} receiveShadow>
+        <boxGeometry args={[0.08, 0.08, 13.6]} />
+        <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+      </mesh>
+      {rightWallSlats.map((sz, i) => (
+        <mesh key={`rslat_${i}`} position={[9.84, 0.66, sz]} receiveShadow>
+          <boxGeometry args={[0.03, 1.12, 0.06]} />
+          <meshStandardMaterial color="#ECE4DA" roughness={0.85} />
         </mesh>
-        {/* Glowing Daylight Pane */}
+      ))}
+
+      {/* Sunlit Arched French Window on Left Wall with Hanging Greenery Garlands */}
+      <group position={[-9.84, 2.2, 0.2]}>
+        {/* Outer Warm Oak Frame */}
         <mesh rotation={[0, Math.PI / 2, 0]} position={[0, 0, 0]}>
-          <planeGeometry args={[2.05, 2.05]} />
-          <meshBasicMaterial color="#FFFBEB" />
+          <planeGeometry args={[2.1, 2.1]} />
+          <meshStandardMaterial color="#D6B08C" roughness={0.7} />
         </mesh>
-        {/* Rounded Arch Header */}
-        <mesh rotation={[0, Math.PI / 2, 0]} position={[0, 1.02, 0]}>
-          <circleGeometry args={[1.025, 28, 0, Math.PI]} />
-          <meshBasicMaterial color="#FFFBEB" />
+        <mesh rotation={[0, Math.PI / 2, 0]} position={[0.005, 1.04, 0]}>
+          <circleGeometry args={[1.05, 28, 0, Math.PI]} />
+          <meshStandardMaterial color="#D6B08C" roughness={0.7} />
         </mesh>
-        {/* Oak Mullion Crossbars */}
-        <mesh position={[0.015, 0.25, 0]}>
-          <boxGeometry args={[0.04, 2.6, 0.06]} />
-          <meshStandardMaterial color="#D6B08C" roughness={0.72} />
+        {/* Glossy Sunlit Glass Panes */}
+        <mesh rotation={[0, Math.PI / 2, 0]} position={[0.02, 0, 0]}>
+          <planeGeometry args={[1.82, 1.88]} />
+          <meshPhysicalMaterial
+            color="#DFF1FF"
+            roughness={0.08}
+            metalness={0.18}
+            clearcoat={1}
+            emissive="#FFFBEB"
+            emissiveIntensity={0.35}
+          />
         </mesh>
-        <mesh position={[0.015, 0.15, 0]}>
-          <boxGeometry args={[0.04, 0.06, 2.08]} />
-          <meshStandardMaterial color="#D6B08C" roughness={0.72} />
+        <mesh rotation={[0, Math.PI / 2, 0]} position={[0.02, 0.94, 0]}>
+          <circleGeometry args={[0.91, 28, 0, Math.PI]} />
+          <meshPhysicalMaterial
+            color="#CFEAFF"
+            roughness={0.08}
+            metalness={0.18}
+            clearcoat={1}
+            emissive="#FFFBEB"
+            emissiveIntensity={0.35}
+          />
         </mesh>
-        {/* Sheer Pastel Blush Curtains */}
-        <mesh position={[0.06, 0.25, -1.08]} castShadow>
-          <cylinderGeometry args={[0.14, 0.18, 2.8, 12]} />
-          <meshStandardMaterial color="#FCE7F3" roughness={0.92} transparent opacity={0.9} />
+        {/* Crisp White Cross Mullions */}
+        <mesh position={[0.035, 0.42, 0]}>
+          <boxGeometry args={[0.04, 2.7, 0.07]} />
+          <meshStandardMaterial color="#FFFDF9" roughness={0.65} />
         </mesh>
-        <mesh position={[0.06, 0.25, 1.08]} castShadow>
-          <cylinderGeometry args={[0.14, 0.18, 2.8, 12]} />
-          <meshStandardMaterial color="#FCE7F3" roughness={0.92} transparent opacity={0.9} />
+        <mesh position={[0.035, 0.12, 0]}>
+          <boxGeometry args={[0.04, 0.07, 1.84]} />
+          <meshStandardMaterial color="#FFFDF9" roughness={0.65} />
         </mesh>
-        {/* Oak Windowsill + Miniature Bottles */}
-        <RoundedBox args={[0.26, 0.08, 2.4]} radius={0.02} position={[0.1, -1.06, 0]} castShadow>
-          <meshStandardMaterial color="#DFC3A2" roughness={0.7} />
-        </RoundedBox>
-        <mesh position={[0.12, -0.94, -0.45]} castShadow>
-          <cylinderGeometry args={[0.06, 0.07, 0.16, 12]} />
-          <meshStandardMaterial color="#86EFAC" roughness={0.5} />
-        </mesh>
-        <mesh position={[0.12, -0.93, 0.42]} castShadow>
-          <cylinderGeometry args={[0.055, 0.065, 0.18, 12]} />
-          <meshPhysicalMaterial color="#F9A8D4" roughness={0.2} transparent opacity={0.85} />
-        </mesh>
-        {/* Warm Sunlight Beams on Floor */}
-        <mesh position={[2.6, -2.08, 0.45]} rotation={[-Math.PI / 2, 0, 0.12]}>
-          <planeGeometry args={[3.6, 2.3]} />
-          <meshBasicMaterial color="#FEF9C3" transparent opacity={0.22} />
+        {/* Hanging Sage Greenery Garlands on Both Sides */}
+        {[-0.95, 0.95].map((gz, sideIdx) => (
+          <group key={sideIdx} position={[0.08, 0.72, gz]}>
+            {[0, -0.18, -0.36, -0.54].map((gy, dotIdx) => (
+              <mesh key={dotIdx} position={[0, gy, 0]} castShadow>
+                <sphereGeometry args={[0.085, 10, 8]} />
+                <meshStandardMaterial color={dotIdx % 2 === 0 ? '#78B986' : '#96CFA2'} roughness={0.8} />
+              </mesh>
+            ))}
+          </group>
+        ))}
+        {/* Warm Sunlight Beam on Floor */}
+        <mesh position={[3.2, -2.18, 0]} rotation={[-Math.PI / 2, 0, 0.08]}>
+          <planeGeometry args={[4.4, 2.6]} />
+          <meshBasicMaterial color="#FEF9C3" transparent opacity={0.18} />
         </mesh>
       </group>
 
-      {/* Framed Gen Z Studio Wall Art Posters */}
-      <FramedPoster variant="wheel" position={[-7.66, 2.35, 1.75]} rotation={[0, Math.PI / 2, 0]} />
-      <FramedPoster variant="botanical" position={[-7.66, 2.35, -3.1]} rotation={[0, Math.PI / 2, 0]} />
-      <FramedPoster variant="ritual" position={[7.4, 2.25, -4.32]} rotation={[0, 0, 0]} />
+      {/* Left-Wall Minimalist Orange-Circle Miyako Artworks */}
+      <OrangeCircleArtwork position={[-9.82, 2.55, -2.5]} />
+      <OrangeCircleArtwork position={[-9.82, 2.55, 2.9]} />
+
+      {/* Back-Left Fluted Cream-Oak Counter ([-8.3, 0, -4.05]) */}
+      <group position={[-8.3, 0, -4.05]}>
+        <RoundedBox args={[1.65, 0.88, 0.82]} radius={0.04} position={[0, 0.44, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#FAF3E9" roughness={0.78} />
+        </RoundedBox>
+        <RoundedBox args={[1.76, 0.08, 0.92]} radius={0.03} position={[0, 0.9, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+        </RoundedBox>
+        {/* Vertical Fluted Slats on Counter Front */}
+        {[-0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66].map((fx, i) => (
+          <mesh key={i} position={[fx, 0.44, 0.415]}>
+            <boxGeometry args={[0.05, 0.72, 0.03]} />
+            <meshStandardMaterial color="#E8DCCD" roughness={0.8} />
+          </mesh>
+        ))}
+        {/* Brass Plaque & Countertop Accent */}
+        <mesh position={[0, 0.65, 0.43]}>
+          <boxGeometry args={[0.36, 0.1, 0.02]} />
+          <meshStandardMaterial color="#E5B95C" roughness={0.32} metalness={0.65} />
+        </mesh>
+        <mesh position={[-0.45, 1.03, 0]} castShadow>
+          <cylinderGeometry args={[0.07, 0.08, 0.18, 12]} />
+          <meshStandardMaterial color="#F9A8D4" roughness={0.45} />
+        </mesh>
+        <RoundedBox args={[0.34, 0.1, 0.24]} radius={0.015} position={[0.35, 0.99, 0.04]} castShadow>
+          <meshStandardMaterial color="#DFC3A2" roughness={0.7} />
+        </RoundedBox>
+      </group>
+
+      {/* Right-Wall Tall Arched Cream-Oak Display Cabinet ([9.35, 0, 0.4]) */}
+      <group position={[9.35, 0, 0.4]}>
+        <RoundedBox args={[0.72, 2.4, 1.55]} radius={0.06} position={[0, 1.2, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#DFC3A2" roughness={0.75} />
+        </RoundedBox>
+        <mesh position={[-0.32, 1.35, 0]} receiveShadow>
+          <boxGeometry args={[0.12, 1.85, 1.28]} />
+          <meshStandardMaterial color="#FAF3E9" roughness={0.85} />
+        </mesh>
+        {[0.8, 1.4, 2.0].map((sy, idx) => (
+          <mesh key={idx} position={[-0.24, sy, 0]} castShadow>
+            <boxGeometry args={[0.42, 0.06, 1.32]} />
+            <meshStandardMaterial color="#D6B08C" roughness={0.7} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Right-Wall Mirrors & Glowing Globe Wall Sconces */}
+      <WallMirrorAndSconces position={[9.82, 2.5, -1.7]} />
+      <WallMirrorAndSconces position={[9.82, 2.5, 2.2]} />
+
+      {/* Right-Wall Cozy Pink-Cushioned Lounge Bench ([9.25, 0, 3.9]) */}
+      <group position={[9.25, 0, 3.9]}>
+        <RoundedBox args={[0.78, 0.42, 1.65]} radius={0.04} position={[0, 0.21, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#DFC3A2" roughness={0.75} />
+        </RoundedBox>
+        <RoundedBox args={[0.72, 0.14, 1.58]} radius={0.05} position={[0, 0.47, 0]} castShadow>
+          <meshStandardMaterial color="#F9A8D4" roughness={0.85} />
+        </RoundedBox>
+        <RoundedBox args={[0.22, 0.34, 0.34]} radius={0.06} position={[0.14, 0.66, -0.5]} rotation={[0, 0, 0.2]} castShadow>
+          <meshStandardMaterial color="#FDE68A" roughness={0.85} />
+        </RoundedBox>
+      </group>
 
       {/* Warm Fairy Lights Garland Strung Above Fragrance Shelves */}
       {fairyLights.map((bulb, idx) => (
-        <mesh key={idx} position={[bulb.x, bulb.y, -4.18]}>
+        <mesh key={idx} position={[bulb.x, bulb.y, -5.45]}>
           <sphereGeometry args={[0.055, 10, 8]} />
           <meshBasicMaterial color={bulb.color} />
         </mesh>
@@ -250,72 +394,14 @@ export function StudioDecor3D() {
         <CushionedStool key={stool.id} stool={stool} />
       ))}
 
-      {/* Left-Corner Cozy Bar Cart ([-6.1, 0, 2.55]) */}
-      <group position={[-6.1, 0, 2.55]}>
-        {/* Lower & Upper Oak Shelves */}
-        <RoundedBox args={[1.1, 0.06, 0.72]} radius={0.025} position={[0, 0.34, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#E6CCA9" roughness={0.72} />
-        </RoundedBox>
-        <RoundedBox args={[1.1, 0.06, 0.72]} radius={0.025} position={[0, 0.88, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#FAF3E9" roughness={0.6} />
-        </RoundedBox>
-        {/* Brass Frame Posts */}
-        {[
-          [-0.48, 0.46, -0.3],
-          [0.48, 0.46, -0.3],
-          [-0.48, 0.46, 0.3],
-          [0.48, 0.46, 0.3],
-        ].map((p, idx) => (
-          <mesh key={idx} position={p as [number, number, number]} castShadow>
-            <cylinderGeometry args={[0.024, 0.024, 0.9, 10]} />
-            <meshStandardMaterial color="#E8C987" roughness={0.3} metalness={0.75} />
-          </mesh>
-        ))}
-        {/* Stacked Pastel Art Books */}
-        <RoundedBox args={[0.32, 0.05, 0.24]} radius={0.01} position={[-0.22, 0.94, 0.06]} rotation={[0, 0.18, 0]} castShadow>
-          <meshStandardMaterial color="#F9A8D4" roughness={0.75} />
-        </RoundedBox>
-        <RoundedBox args={[0.28, 0.045, 0.22]} radius={0.01} position={[-0.21, 0.988, 0.05]} rotation={[0, -0.1, 0]} castShadow>
-          <meshStandardMaterial color="#DDD6FE" roughness={0.75} />
-        </RoundedBox>
-        {/* Ceramic Vase with Fluffy Pampas Reeds */}
-        <mesh position={[0.24, 1.06, -0.05]} castShadow>
-          <cylinderGeometry args={[0.09, 0.13, 0.3, 16]} />
-          <meshStandardMaterial color="#FFFDF9" roughness={0.8} />
-        </mesh>
-        {[-0.08, 0, 0.08].map((rx, idx) => (
-          <group key={idx} position={[0.24 + rx * 0.3, 1.2, -0.05]} rotation={[0.08 * (idx - 1), 0, rx * 1.4]}>
-            <mesh position={[0, 0.18, 0]}>
-              <cylinderGeometry args={[0.006, 0.006, 0.36, 6]} />
-              <meshStandardMaterial color="#D6B08C" />
-            </mesh>
-            <mesh position={[0, 0.34, 0]} scale={[0.8, 1.7, 0.8]}>
-              <sphereGeometry args={[0.045, 10, 8]} />
-              <meshStandardMaterial color="#FCE7F3" roughness={0.95} />
-            </mesh>
-          </group>
-        ))}
-      </group>
+      {/* 4 Sculptural Pastel-Green Potted Trees in All 4 Studio Corners */}
+      <LushBotanicalPlant position={[-8.9, 0, -4.85]} scale={1.15} potColor="#FAF6F0" />
+      <LushBotanicalPlant position={[-8.8, 0, 5.2]} scale={1.08} potColor="#FAF6F0" />
+      <LushBotanicalPlant position={[8.65, 0, -4.6]} scale={1.1} potColor="#FAF6F0" />
+      <LushBotanicalPlant position={[8.55, 0, 5.4]} scale={1.12} potColor="#FAF6F0" />
 
-      {/* Right-Corner Woven Basket holding Tall Diffuser Reeds */}
-      <group position={[6.55, 0, -2.55]}>
-        <mesh position={[0, 0.22, 0]} castShadow>
-          <cylinderGeometry args={[0.24, 0.18, 0.44, 16]} />
-          <meshStandardMaterial color="#DEB887" roughness={0.85} />
-        </mesh>
-        {[-0.14, -0.05, 0.04, 0.12].map((ang, idx) => (
-          <mesh key={idx} position={[ang * 0.4, 0.56, 0]} rotation={[0.1 * (idx - 1), 0, ang]} castShadow>
-            <cylinderGeometry args={[0.012, 0.012, 0.78, 8]} />
-            <meshStandardMaterial color={idx % 2 === 0 ? '#D7B384' : '#262335'} roughness={0.7} />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Lush Layered Indoor Plants in Studio Corners */}
-      <LushBotanicalPlant position={[-7.0, 0, -3.55]} scale={1.15} potColor="#F3D5DE" />
-      <LushBotanicalPlant position={[7.05, 0, -3.45]} scale={1.05} potColor="#E6CCB2" />
-      <LushBotanicalPlant position={[-7.05, 0, 3.35]} scale={0.95} potColor="#DCFCE7" />
-      <LushBotanicalPlant position={[6.85, 0, 3.2]} scale={1.0} potColor="#EDE9FE" />
+      {/* Unused FramedPoster reference preserved safely if needed later */}
+      {false && <FramedPoster variant="ritual" position={[0, 0, 0]} />}
     </group>
   );
 }

@@ -72,32 +72,32 @@ export function WorkshopCanvas() {
         }}
       >
         <color attach="background" args={['#FAF2E8']} />
-        <fog attach="fog" args={isCourtyard ? ['#FAF2E8', 28, 68] : ['#FAF2E8', 22, 48]} />
+        <fog attach="fog" args={isCourtyard ? ['#FAF2E8', 28, 68] : ['#FAF2E8', 26, 56]} />
 
         {/* Warm Sunlit Cozy Studio Lighting (brighter fill on Low when shadows are off) */}
         <ambientLight intensity={cfg.shadows ? 0.72 : 0.96} color="#FFF7ED" />
         <hemisphereLight args={['#FFFDF9', '#F5D0FE', cfg.shadows ? 0.65 : 0.78]} />
         <directionalLight
           key={`${cfg.shadowMapSize}_${sceneArea}`}
-          position={isCourtyard ? [-8, 13, 14] : [-6, 10, 6]}
+          position={isCourtyard ? [-8, 13, 14] : [-6, 11, 7]}
           intensity={cfg.shadows ? 1.32 : 1.05}
           color="#FFF3D6"
           castShadow={cfg.shadows}
           shadow-mapSize-width={cfg.shadowMapSize}
           shadow-mapSize-height={cfg.shadowMapSize}
           shadow-camera-near={1}
-          shadow-camera-far={isCourtyard ? 34 : 26}
-          shadow-camera-left={isCourtyard ? -14 : -9}
-          shadow-camera-right={isCourtyard ? 14 : 9}
-          shadow-camera-top={isCourtyard ? 16 : 9}
-          shadow-camera-bottom={isCourtyard ? -14 : -9}
+          shadow-camera-far={isCourtyard ? 34 : 32}
+          shadow-camera-left={isCourtyard ? -14 : -13}
+          shadow-camera-right={isCourtyard ? 14 : 13}
+          shadow-camera-top={isCourtyard ? 16 : 12}
+          shadow-camera-bottom={isCourtyard ? -14 : -12}
           shadow-bias={isCourtyard ? -0.0006 : -0.0004}
           shadow-normalBias={isCourtyard ? 0.03 : 0.012}
         />
         {!isCourtyard && (
           <>
-            <pointLight position={[0, 3.2, -2.5]} intensity={0.75} color="#FCE7F3" distance={10} />
-            <pointLight position={[4.85, 2.8, 1.25]} intensity={0.65} color="#FEF3C7" distance={8} />
+            <pointLight position={[0, 3.6, -3.5]} intensity={0.85} color="#FCE7F3" distance={13} />
+            <pointLight position={[6.35, 3.0, 0.45]} intensity={0.75} color="#FEF3C7" distance={10} />
           </>
         )}
 

@@ -425,7 +425,7 @@ export function StudioCourtyard3D() {
         rotation={[-Math.PI / 2, 0, 0]}
       >
         <ringGeometry args={[0.16, 0.25, 24]} />
-        <meshBasicMaterial color="#EC4899" transparent opacity={0.65} />
+        <meshBasicMaterial color="#F97316" transparent opacity={0.65} />
       </mesh>
 
       {/* Glowing Doorway Entrance Beacon & Floating Pointer */}
