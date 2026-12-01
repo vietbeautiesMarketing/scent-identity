@@ -57,7 +57,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
     participant: {
       id: 'bot_linh_dan',
       kind: 'bot',
-      displayName: 'Linh Đan ✨',
+      displayName: 'Linh Đan',
       avatar: {
         skinHex: '#FDE4CF',
         outfitHex: '#F9A8D4',
@@ -119,7 +119,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
     participant: {
       id: 'bot_minh_khoi',
       kind: 'bot',
-      displayName: 'Minh Khôi 🎧',
+      displayName: 'Minh Khôi',
       avatar: {
         skinHex: '#F7D9C4',
         outfitHex: '#A78BFA',
@@ -181,7 +181,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
     participant: {
       id: 'bot_bo_thuc_vat',
       kind: 'bot',
-      displayName: 'Bơ Thực Vật 🥑',
+      displayName: 'Bơ Thực Vật',
       avatar: {
         skinHex: '#FCE2C8',
         outfitHex: '#86EFAC',
@@ -243,7 +243,7 @@ const INITIAL_BOT_PROFILES: Omit<BotProfile, 'waypoints'>[] = [
     participant: {
       id: 'bot_may',
       kind: 'bot',
-      displayName: 'Mây Lang Thang ☁️',
+      displayName: 'Mây Lang Thang',
       avatar: {
         skinHex: '#F9DEC9',
         outfitHex: '#FDBA74',
@@ -430,7 +430,7 @@ export class LocalBotPresenceService implements IPresenceService {
       {
         id: 'seed_chat_linh',
         senderId: 'bot_linh_dan',
-        senderName: 'Linh Đan ✨',
+        senderName: 'Linh Đan',
         senderKind: 'bot',
         avatarColorHex: '#F9A8D4',
         badgeEmoji: '🌸',
@@ -442,7 +442,7 @@ export class LocalBotPresenceService implements IPresenceService {
       {
         id: 'seed_chat_khoi',
         senderId: 'bot_minh_khoi',
-        senderName: 'Minh Khôi 🎧',
+        senderName: 'Minh Khôi',
         senderKind: 'bot',
         avatarColorHex: '#A78BFA',
         badgeEmoji: '🪵',

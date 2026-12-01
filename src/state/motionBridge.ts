@@ -43,28 +43,28 @@ export const GARDEN_SEATS: StudioStoolSpec[] = [
   {
     id: 'garden_bench_l1',
     label: 'Ghế Vườn Trái',
-    position: [-1.85, 0, 5.85],
+    position: [-1.66, 0, 5.34],
     facingRotY: Math.PI / 2,
     cushionColor: '#FBCFE8',
   },
   {
     id: 'garden_bench_l2',
     label: 'Ghế Vườn Trái',
-    position: [-1.85, 0, 6.55],
+    position: [-1.66, 0, 6.04],
     facingRotY: Math.PI / 2,
     cushionColor: '#FBCFE8',
   },
   {
     id: 'garden_bench_r1',
     label: 'Ghế Vườn Phải',
-    position: [1.85, 0, 5.85],
+    position: [1.66, 0, 5.34],
     facingRotY: -Math.PI / 2,
     cushionColor: '#DDD6FE',
   },
   {
     id: 'garden_bench_r2',
     label: 'Ghế Vườn Phải',
-    position: [1.85, 0, 6.55],
+    position: [1.66, 0, 6.04],
     facingRotY: -Math.PI / 2,
     cushionColor: '#DDD6FE',
   },
@@ -103,17 +103,19 @@ export const COURTYARD_EXIT_SPAWN: [number, number, number] = [0, 0, 2.65];
 export const INTERIOR_SPAWN: [number, number, number] = [-0.7, 0, 2.75];
 
 export const COURTYARD_BOUNDS = {
-  minX: -5.2,
-  maxX: 5.2,
+  minX: -4.8,
+  maxX: 4.8,
   minZ: 1.0,
   maxZ: 13.6,
 };
 
+// Boxes are padded by the avatar radius (~0.32) so the character body stops at the
+// visual wall instead of clipping halfway into the imported garden geometry.
 export const COURTYARD_OBSTACLES: ObstacleBox[] = [
-  { id: 'gate_left', minX: -5.8, maxX: -1.65, minZ: 10.9, maxZ: 11.9 },
-  { id: 'gate_right', minX: 1.65, maxX: 5.8, minZ: 10.9, maxZ: 11.9 },
-  { id: 'garden_bed_left', minX: -5.4, maxX: -2.05, minZ: 3.2, maxZ: 9.2 },
-  { id: 'garden_bed_right', minX: 2.05, maxX: 5.4, minZ: 3.2, maxZ: 9.2 },
+  { id: 'gate_left', minX: -6.4, maxX: -1.05, minZ: 10.9, maxZ: 12.05 },
+  { id: 'gate_right', minX: 1.05, maxX: 6.4, minZ: 10.9, maxZ: 12.05 },
+  { id: 'garden_bed_left', minX: -5.4, maxX: -1.72, minZ: 3.75, maxZ: 9.45 },
+  { id: 'garden_bed_right', minX: 1.72, maxX: 5.4, minZ: 3.75, maxZ: 9.45 },
   { id: 'facade_left', minX: -5.8, maxX: -1.55, minZ: 0.4, maxZ: 1.85 },
   { id: 'facade_right', minX: 1.55, maxX: 5.8, minZ: 0.4, maxZ: 1.85 },
 ];

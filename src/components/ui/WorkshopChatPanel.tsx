@@ -107,7 +107,7 @@ export function WorkshopChatPanel({
                 key={msg.id}
                 className="rounded-2xl bg-amber-50/90 border border-amber-200/70 px-2.5 py-1.5 text-[11px] font-medium text-amber-900 leading-snug"
               >
-                <span className="font-extrabold">{msg.badgeEmoji} {msg.senderName}: </span>
+                <span className="font-extrabold">{msg.senderName}: </span>
                 {msg.text}
               </div>
             );

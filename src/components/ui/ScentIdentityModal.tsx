@@ -162,7 +162,7 @@ export function ScentIdentityModal() {
                   }`}
                 >
                   <span>
-                    #{idx + 1} {entry.creatorEmoji} {entry.creatorName} —{' '}
+                    #{idx + 1} {entry.creatorName} —{' '}
                     <span className="text-studio-muted">{entry.design.customName}</span>
                   </span>
                   <span>{entry.challengeScore} đ</span>

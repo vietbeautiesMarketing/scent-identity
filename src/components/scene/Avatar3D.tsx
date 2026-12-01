@@ -87,6 +87,83 @@ interface Avatar3DProps {
   onClick?: () => void;
 }
 
+const KEYCAP_BUTTON_CLASS =
+  'pointer-events-auto flex items-center justify-center w-8 h-8 rounded-xl bg-[#1C1626]/95 text-orange-400 border-2 border-orange-400/90 shadow-[0_3px_0_#C2410C,0_0_14px_rgba(251,146,60,0.55)] font-black text-sm hover:brightness-110 active:translate-y-0.5 transition';
+
+function LocalPlayerKeyPrompts({
+  sceneArea,
+}: {
+  sceneArea: 'courtyard' | 'interior';
+}) {
+  const seatedGardenSeatId = useWorkshopStore((s) => s.seatedGardenSeatId);
+  const isNearStudioDoor = useWorkshopStore((s) => s.isNearStudioDoor);
+  const nearbyGardenSeatId = useWorkshopStore((s) => s.nearbyGardenSeatId);
+  const enterStudioInterior = useWorkshopStore((s) => s.enterStudioInterior);
+  const sitOnGardenSeat = useWorkshopStore((s) => s.sitOnGardenSeat);
+  const standUpFromGardenSeat = useWorkshopStore((s) => s.standUpFromGardenSeat);
+
+  const seatedStoolId = useWorkshopStore((s) => s.seatedStoolId);
+  const nearbyZone = useWorkshopStore((s) => s.nearbyZone);
+  const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
+  const nearbyStoolId = useWorkshopStore((s) => s.nearbyStoolId);
+  const nearbyBotId = useWorkshopStore((s) => s.nearbyBotId);
+  const goToZone = useWorkshopStore((s) => s.goToZone);
+  const sitOnStool = useWorkshopStore((s) => s.sitOnStool);
+  const standUpFromStool = useWorkshopStore((s) => s.standUpFromStool);
+  const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
+  const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
+
+  let handleKeyE: (() => void) | null = null;
+  if (sceneArea === 'courtyard') {
+    if (seatedGardenSeatId) handleKeyE = standUpFromGardenSeat;
+    else if (isNearStudioDoor) handleKeyE = enterStudioInterior;
+    else if (nearbyGardenSeatId) handleKeyE = () => sitOnGardenSeat(nearbyGardenSeatId);
+  } else {
+    if (seatedStoolId) handleKeyE = standUpFromStool;
+    else if (nearbyZone) handleKeyE = () => goToZone(nearbyZone);
+    else if (nearbyStoolId) handleKeyE = () => sitOnStool(nearbyStoolId);
+    else if (isNearExitDoor) handleKeyE = exitStudioToCourtyard;
+  }
+
+  const handleKeyF =
+    sceneArea === 'interior' && nearbyBotId ? () => openBotInspect(nearbyBotId) : null;
+
+  if (!handleKeyE && !handleKeyF) return null;
+
+  return (
+    <Html position={[0, 1.05, 0]} center distanceFactor={11} zIndexRange={[12, 0]}>
+      <div className="pointer-events-none select-none translate-x-10 flex items-center gap-1.5 animate-float-slow">
+        {handleKeyE && (
+          <button
+            type="button"
+            aria-label="Phím E"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleKeyE?.();
+            }}
+            className={KEYCAP_BUTTON_CLASS}
+          >
+            E
+          </button>
+        )}
+        {handleKeyF && (
+          <button
+            type="button"
+            aria-label="Phím F"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleKeyF();
+            }}
+            className={KEYCAP_BUTTON_CLASS}
+          >
+            F
+          </button>
+        )}
+      </div>
+    </Html>
+  );
+}
+
 export function Avatar3D({
   participantId,
   displayName,
@@ -255,24 +332,21 @@ export function Avatar3D({
         )}
       </group>
 
-      {/* Clean Compact Nameplate with Color Dot */}
+      {/* Plain Black Overhead Nameplate */}
       {gamePhase === 'playing' && (sceneArea === 'courtyard' || activeZone === 'roam') && (
         <Html position={[0, 1.68, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
-          <div
-            className={`pointer-events-none select-none whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-sm border flex items-center gap-1.5 ${
-              isLocalPlayer
-                ? 'bg-[#1C1626]/92 text-white border-orange-400/50'
-                : 'bg-white/90 text-studio-ink border-stone-200/90'
-            }`}
-          >
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: ringColor }}
-            />
-            <span>{displayName}</span>
-          </div>
+          <span className="pointer-events-none select-none whitespace-nowrap text-[11px] font-extrabold text-black">
+            {displayName}
+          </span>
         </Html>
       )}
+
+      {/* Floating Keycap Prompt (E / F) Beside the Local Player */}
+      {isLocalPlayer &&
+        gamePhase === 'playing' &&
+        (sceneArea === 'courtyard' || activeZone === 'roam') && (
+          <LocalPlayerKeyPrompts sceneArea={sceneArea} />
+        )}
     </group>
   );
 }

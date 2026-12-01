@@ -206,7 +206,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   isNearExitDoor: false,
   hasEnteredStudio: false,
 
-  playerName: 'Bạn ✨',
+  playerName: 'Bạn',
   playerOutfitHex: '#F97316',
   playerAccessory: 'headphones',
   activeZone: 'roam',

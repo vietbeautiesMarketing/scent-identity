@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS } from '../../utils/graphicsQuality';
 import { CameraRig } from './CameraRig';
-import { CityBackdrop3D } from './CityBackdrop3D';
+import { DriftingClouds } from './CityBackdrop3D';
 import { StudioCourtyard3D } from './StudioCourtyard3D';
 import { WorkshopRoom } from './WorkshopRoom';
 
@@ -91,7 +91,8 @@ export function WorkshopCanvas() {
           shadow-camera-right={isCourtyard ? 14 : 9}
           shadow-camera-top={isCourtyard ? 16 : 9}
           shadow-camera-bottom={isCourtyard ? -14 : -9}
-          shadow-bias={-0.0004}
+          shadow-bias={isCourtyard ? -0.0006 : -0.0004}
+          shadow-normalBias={isCourtyard ? 0.03 : 0.012}
         />
         {!isCourtyard && (
           <>
@@ -160,7 +161,7 @@ export function WorkshopCanvas() {
           {/* Space 1: Exterior Courtyard & Distant Gate <-> Space 2: Pure Studio Interior */}
           {isCourtyard ? (
             <>
-              <CityBackdrop3D />
+              {cfg.enableFullCityProps && <DriftingClouds />}
               <StudioCourtyard3D />
               {cfg.enableSparkles && (
                 <Sparkles

@@ -15,16 +15,7 @@ import { soundEngine } from '../../audio/soundEngine';
 import { WORKSHOP_CHALLENGES } from '../../data/challenges';
 import { WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
-import { AvatarAccessory } from '../../types/participant';
 import { GRAPHICS_PRESETS, GraphicsMode } from '../../utils/graphicsQuality';
-
-const OUTFIT_COLORS = ['#F97316', '#F9A8D4', '#86EFAC', '#A78BFA', '#7DD3FC'];
-const ACCESSORIES: { id: AvatarAccessory; label: string }[] = [
-  { id: 'headphones', label: '🎧 Tai nghe' },
-  { id: 'beret', label: '🎨 Mũ nồi' },
-  { id: 'sprout', label: '🌱 Mầm cây' },
-  { id: 'star_clips', label: '⭐ Kẹp sao' },
-];
 
 export function TopHUD() {
   const sceneArea = useWorkshopStore((s) => s.sceneArea);
@@ -91,13 +82,7 @@ export function TopHUD() {
                 Scent Marketing
               </button>
             </div>
-          ) : (
-            <div className="miyako-banner rounded-full px-3.5 py-1 flex items-center gap-2">
-              <span className="miyako-title text-[10.5px]">MIYAKO HOME GARDEN</span>
-              <span className="text-white/40 text-[10px]">•</span>
-              <span className="miyako-subtitle text-[9px]">KHÔNG GIAN TRẢI NGHIỆM</span>
-            </div>
-          )}
+          ) : null}
         </div>
 
         {/* Right: Avatar Customize + Single Gear Settings Button */}
@@ -194,30 +179,30 @@ export function TopHUD() {
               </div>
 
               {settingsTab === 'graphics' ? (
-                <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
                       {
                         mode: 'auto' as GraphicsMode,
-                        title: '🤖 Tự động',
+                        title: 'Tự động',
                         badge: activePreset.shortLabelVi,
                         desc: graphicsReasonVi,
                       },
                       {
                         mode: 'low' as GraphicsMode,
-                        title: '🪶 Thấp',
+                        title: 'Thấp',
                         badge: null,
                         desc: GRAPHICS_PRESETS.low.descVi,
                       },
                       {
                         mode: 'medium' as GraphicsMode,
-                        title: '⚖️ Trung Bình',
+                        title: 'Trung Bình',
                         badge: null,
                         desc: GRAPHICS_PRESETS.medium.descVi,
                       },
                       {
                         mode: 'high' as GraphicsMode,
-                        title: '💎 Cao',
+                        title: 'Cao',
                         badge: null,
                         desc: GRAPHICS_PRESETS.high.descVi,
                       },
@@ -229,22 +214,22 @@ export function TopHUD() {
                         key={opt.mode}
                         type="button"
                         onClick={() => setGraphicsMode(opt.mode)}
-                        className={`group relative w-full flex items-center justify-between rounded-2xl px-3 py-2 border transition ${
+                        className={`group relative w-full flex items-center justify-between gap-1 rounded-2xl px-2.5 py-2 border transition ${
                           selected
                             ? 'bg-violet-50 border-violet-400 shadow-sm'
                             : 'bg-white/85 border-stone-200/80 hover:border-violet-200'
                         }`}
                       >
-                        <span className="text-xs font-extrabold text-studio-ink">
+                        <span className="text-[11px] font-extrabold text-studio-ink whitespace-nowrap">
                           {opt.title}
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1 shrink-0">
                           {opt.badge && (
-                            <span className="rounded-full bg-violet-100 text-violet-700 px-2 py-0.5 text-[10px] font-bold">
+                            <span className="rounded-full bg-violet-100 text-violet-700 px-1.5 py-0.5 text-[9.5px] font-bold">
                               {opt.badge}
                             </span>
                           )}
-                          {selected && <Check className="w-3.5 h-3.5 text-violet-600" />}
+                          {selected && <Check className="w-3 h-3 text-violet-600" />}
                         </div>
 
                         {/* Hover-only description tooltip to the left */}
@@ -329,39 +314,8 @@ export function TopHUD() {
                   setPlayerProfile(e.target.value, playerOutfitHex, playerAccessory)
                 }
                 placeholder="Tên của bạn..."
-                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-studio-ink focus:outline-none focus:ring-2 focus:ring-pink-300 mb-3"
+                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-studio-ink focus:outline-none focus:ring-2 focus:ring-pink-300"
               />
-              <p className="text-[11px] font-bold text-studio-muted mb-1.5">Màu áo studio</p>
-              <div className="flex gap-2 mb-3">
-                {OUTFIT_COLORS.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    onClick={() => setPlayerProfile(playerName, hex, playerAccessory)}
-                    className={`w-6 h-6 rounded-full border-2 transition ${
-                      playerOutfitHex === hex ? 'border-studio-ink scale-110' : 'border-white'
-                    }`}
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
-              </div>
-              <p className="text-[11px] font-bold text-studio-muted mb-1.5">Phụ kiện</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {ACCESSORIES.map((acc) => (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    onClick={() => setPlayerProfile(playerName, playerOutfitHex, acc.id)}
-                    className={`rounded-xl px-2 py-1 text-[11px] font-bold border transition ${
-                      playerAccessory === acc.id
-                        ? 'bg-pink-50 border-pink-400 text-pink-700'
-                        : 'bg-white border-stone-200 text-studio-ink'
-                    }`}
-                  >
-                    {acc.label}
-                  </button>
-                ))}
-              </div>
             </div>
           )}
         </div>

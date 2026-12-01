@@ -4,7 +4,6 @@ import { soundEngine } from './audio/soundEngine';
 import { WorkshopCanvas } from './components/scene/WorkshopCanvas';
 import { BottomTrayBar } from './components/ui/BottomTrayBar';
 import { BotLiveInspectModal } from './components/ui/BotLiveInspectModal';
-import { CourtyardHUD } from './components/ui/CourtyardHUD';
 import { CraftingBenchPanel } from './components/ui/CraftingBenchPanel';
 import { LoadingScreenOverlay } from './components/ui/LoadingScreenOverlay';
 import { RightStationRail } from './components/ui/RightStationRail';
@@ -64,7 +63,7 @@ function ShowcaseSidebar() {
                 {item.design.customName}
               </p>
               <p className="text-[10.5px] font-semibold text-studio-muted truncate">
-                {item.creatorEmoji} {item.creatorName} • {item.design.reedCount} que
+                {item.creatorName} • {item.design.reedCount} que
               </p>
             </div>
             <div className="text-right shrink-0">
@@ -141,10 +140,7 @@ export function App() {
       )}
 
       {gamePhase === 'playing' && sceneArea === 'courtyard' && (
-        <>
-          <CourtyardHUD />
-          <WorkshopChatPanel channel="garden" />
-        </>
+        <WorkshopChatPanel channel="garden" />
       )}
 
       {gamePhase === 'playing' && sceneArea === 'interior' && (

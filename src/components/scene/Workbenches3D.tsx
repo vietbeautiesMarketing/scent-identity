@@ -85,6 +85,7 @@ export function Workbenches3D() {
   const liveEvaluation = useWorkshopStore((s) => s.liveEvaluation);
   const bots = useWorkshopStore((s) => s.bots);
   const activeZone = useWorkshopStore((s) => s.activeZone);
+  const nearbyZone = useWorkshopStore((s) => s.nearbyZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
 
   const terrazzoTex = useMemo(() => getTerrazzoTexture(), []);
@@ -194,14 +195,14 @@ export function Workbenches3D() {
           );
         })}
 
-        {activeZone === 'roam' && (
+        {activeZone === 'roam' && nearbyZone === 'bench' && (
           <Html position={[0, 1.58, 0]} center distanceFactor={11} zIndexRange={[5, 0]}>
             <button
               type="button"
               onClick={() => goToZone('bench')}
               className="whitespace-nowrap rounded-full bg-studio-ink/90 text-white px-3 py-1 text-[11px] font-bold shadow-md hover:bg-pink-500 transition"
             >
-              🧪 Bàn Pha Chế Của Bạn
+              Bàn Pha Chế Của Bạn
             </button>
           </Html>
         )}

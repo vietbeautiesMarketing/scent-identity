@@ -102,7 +102,7 @@ function StreetLamp({ position }: { position: [number, number, number] }) {
   );
 }
 
-function DriftingClouds() {
+export function DriftingClouds() {
   const groupRef = useRef<THREE.Group>(null);
 
   useFrame((_, delta) => {

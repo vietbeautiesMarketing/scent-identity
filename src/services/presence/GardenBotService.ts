@@ -38,7 +38,7 @@ const INITIAL_GARDEN_AGENTS: Omit<GardenBotAgent, 'waypoints'>[] = [
     participant: {
       id: 'garden_tra_sua',
       kind: 'bot',
-      displayName: 'Trà Sữa 🧋',
+      displayName: 'Trà Sữa',
       avatar: {
         skinHex: '#FDE4CF',
         outfitHex: '#FBCFE8',
@@ -68,7 +68,7 @@ const INITIAL_GARDEN_AGENTS: Omit<GardenBotAgent, 'waypoints'>[] = [
     participant: {
       id: 'garden_gio_mat',
       kind: 'bot',
-      displayName: 'Gió Mát 🍃',
+      displayName: 'Gió Mát',
       avatar: {
         skinHex: '#FCE1C8',
         outfitHex: '#A7F3D0',
@@ -76,8 +76,8 @@ const INITIAL_GARDEN_AGENTS: Omit<GardenBotAgent, 'waypoints'>[] = [
         accessory: 'headphones',
         badgeEmoji: '🍃',
       },
-      position: [1.85, 0, 5.85],
-      targetPosition: [1.85, 0, 5.85],
+      position: [1.66, 0, 5.34],
+      targetPosition: [1.66, 0, 5.34],
       rotationY: -Math.PI / 2,
       activity: 'roaming',
       heldNoteIds: [],
@@ -98,7 +98,7 @@ const INITIAL_GARDEN_AGENTS: Omit<GardenBotAgent, 'waypoints'>[] = [
     participant: {
       id: 'garden_mochi',
       kind: 'bot',
-      displayName: 'Mochi 🍡',
+      displayName: 'Mochi',
       avatar: {
         skinHex: '#FDE4CF',
         outfitHex: '#FDE68A',
@@ -198,7 +198,7 @@ export class GardenBotService {
       {
         id: 'garden_welcome_1',
         senderId: 'garden_gio_mat',
-        senderName: 'Gió Mát 🍃',
+        senderName: 'Gió Mát',
         senderKind: 'bot',
         avatarColorHex: '#A7F3D0',
         text: 'Hóng gió ở ghế vườn thích ghê, bạn ngồi chung cho vui nhen 🌿',
@@ -207,7 +207,7 @@ export class GardenBotService {
       {
         id: 'garden_welcome_2',
         senderId: 'garden_tra_sua',
-        senderName: 'Trà Sữa 🧋',
+        senderName: 'Trà Sữa',
         senderKind: 'bot',
         avatarColorHex: '#FBCFE8',
         text: 'Ai sẵn sàng pha mùi hương thì tiến lại cửa Studio bấm E mở cửa nha ✨',
@@ -216,7 +216,7 @@ export class GardenBotService {
       {
         id: 'garden_welcome_3',
         senderId: 'garden_mochi',
-        senderName: 'Mochi 🍡',
+        senderName: 'Mochi',
         senderKind: 'bot',
         avatarColorHex: '#FDE68A',
         text: 'Đây là kênh chat riêng ngoài sân vườn, lát vào trong có phòng chat Studio riêng đó!',

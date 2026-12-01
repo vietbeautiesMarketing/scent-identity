@@ -48,7 +48,7 @@ export function ShowcaseInspectModal() {
 
         <div className="flex items-center gap-2 mb-3">
           <span className="rounded-full bg-pink-100 text-pink-700 px-2.5 py-0.5 text-[11px] font-extrabold">
-            {diffuser.creatorEmoji} Tác phẩm của {diffuser.creatorName}
+            Tác phẩm của {diffuser.creatorName}
           </span>
           <span className="rounded-full bg-stone-100 text-studio-muted px-2.5 py-0.5 text-[11px] font-bold">
             {diffuser.design.reedCount} que tán hương

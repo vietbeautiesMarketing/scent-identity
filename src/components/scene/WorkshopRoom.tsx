@@ -488,10 +488,10 @@ export function WorkshopRoom() {
             <meshBasicMaterial color="#EC4899" transparent opacity={0.75} />
           </mesh>
         )}
-        {gamePhase === 'playing' && activeZone === 'roam' && (
+        {gamePhase === 'playing' && activeZone === 'roam' && isNearExitDoor && (
           <Html position={[0, 0.36, 0.36]} center distanceFactor={12} zIndexRange={[2, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-extrabold text-studio-ink shadow-sm border border-pink-200">
-              🚪 Lối ra sân vườn
+              Lối ra sân vườn
             </div>
           </Html>
         )}

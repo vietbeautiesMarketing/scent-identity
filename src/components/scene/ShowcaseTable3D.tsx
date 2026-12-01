@@ -9,6 +9,7 @@ export function ShowcaseTable3D() {
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
   const activeZone = useWorkshopStore((s) => s.activeZone);
+  const nearbyZone = useWorkshopStore((s) => s.nearbyZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
   const enableAmbientParticles = GRAPHICS_PRESETS[resolvedTier].enableAmbientParticles;
@@ -63,14 +64,14 @@ export function ShowcaseTable3D() {
         </mesh>
       </group>
 
-      {activeZone !== 'bench' && (
+      {activeZone === 'roam' && nearbyZone === 'showcase' && (
         <Html position={[0, 1.95, -1.2]} center distanceFactor={11} zIndexRange={[5, 0]}>
           <button
             type="button"
             onClick={() => goToZone('showcase')}
             className="whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-md border border-pink-200 hover:scale-105 transition"
           >
-            ✨ Bàn Trưng Bày Chung ({showcaseItems.length})
+            Bàn Trưng Bày Chung ({showcaseItems.length})
           </button>
         </Html>
       )}

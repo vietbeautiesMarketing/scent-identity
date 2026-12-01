@@ -17,6 +17,18 @@ const ZONE_CAMERA: Record<
   showcase: { pos: [2.4, 2.55, 3.85], look: [5.5, 1.05, 1.25] },
 };
 
+// Chỉnh góc camera khu vực Garden tại ĐÂY (tự động áp dụng cả lúc chuyển cảnh lẫn khi di chuyển):
+// - Muốn NGƯỚC LÊN: tăng lookY và/hoặc giảm camY (lookY > camY là ngẩng lên trời)
+// - Muốn CÚI XUỐNG: giảm lookY và/hoặc tăng camY (lookY < camY là cúi xuống sân)
+const COURTYARD_CAMERA = {
+  camXFactor: 0.55,
+  camY: 4.2,       // Độ cao camera
+  camDist: 7.4,    // Khoảng cách lùi sau nhân vật (pz + camDist)
+  lookXFactor: 0.35,
+  lookY: 1.8,      // Độ cao điểm nhìn vào
+  lookDist: 4.5,   // Khoảng cách nhìn về phía trước (pz - lookDist)
+};
+
 export function CameraRig() {
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
@@ -61,8 +73,16 @@ export function CameraRig() {
       const px = motionBridge.playerPos[0];
       const pz = motionBridge.playerPos[2];
       roamZoomRef.current = 1.0;
-      camera.position.set(px * 0.55, 5.2, pz + 7.2);
-      currentLook.current.set(px * 0.35, 1.2, pz - 3.4);
+      camera.position.set(
+        px * COURTYARD_CAMERA.camXFactor,
+        COURTYARD_CAMERA.camY,
+        pz + COURTYARD_CAMERA.camDist
+      );
+      currentLook.current.set(
+        px * COURTYARD_CAMERA.lookXFactor,
+        COURTYARD_CAMERA.lookY,
+        pz - COURTYARD_CAMERA.lookDist
+      );
       camera.lookAt(currentLook.current);
     } else {
       camera.position.set(0, 5.4, 19.0);
@@ -93,11 +113,15 @@ export function CameraRig() {
       const pz = motionBridge.playerPos[2];
       const zoom = roamZoomRef.current;
       const targetPos = new THREE.Vector3(
-        px * 0.55,
-        5.2 * zoom,
-        pz + 7.2 * zoom
+        px * COURTYARD_CAMERA.camXFactor,
+        COURTYARD_CAMERA.camY * zoom,
+        pz + COURTYARD_CAMERA.camDist * zoom
       );
-      const targetLook = new THREE.Vector3(px * 0.35, 1.2, pz - 3.4);
+      const targetLook = new THREE.Vector3(
+        px * COURTYARD_CAMERA.lookXFactor,
+        COURTYARD_CAMERA.lookY,
+        pz - COURTYARD_CAMERA.lookDist
+      );
       camera.position.lerp(targetPos, 1 - Math.exp(-5.5 * dt));
       currentLook.current.lerp(targetLook, 1 - Math.exp(-6.5 * dt));
       camera.lookAt(currentLook.current);
