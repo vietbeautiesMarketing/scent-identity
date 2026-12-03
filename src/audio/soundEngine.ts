@@ -413,6 +413,12 @@ class SoundEngine {
     this.playTone(880, 0.16, 'sine', 0.06, 0.065);
   }
 
+  /** Cute rising-then-falling meow chirp when petting the courtyard orange cat */
+  playCatMeow() {
+    this.playTone(640, 0.11, 'triangle', 0.065, 0, 920);
+    this.playTone(900, 0.18, 'sine', 0.06, 0.095, 540);
+  }
+
   /** Airy shimmer chord when sniffing a diffuser's Top -> Heart -> Base layers */
   playSniffChime() {
     this.playTone(523.25, 0.28, 'sine', 0.055, 0);

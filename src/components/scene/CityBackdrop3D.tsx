@@ -102,8 +102,11 @@ function StreetLamp({ position }: { position: [number, number, number] }) {
   );
 }
 
-export function DriftingClouds() {
+export function DriftingClouds({ nightMode = false }: { nightMode?: boolean }) {
   const groupRef = useRef<THREE.Group>(null);
+  const cloudColor = nightMode ? '#333D6B' : '#FFFFFF';
+  const mainOpacity = nightMode ? 0.52 : 0.85;
+  const sideOpacity = nightMode ? 0.46 : 0.82;
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
@@ -121,15 +124,15 @@ export function DriftingClouds() {
         <group key={idx} position={[c.x, c.y, c.z]} scale={c.scale}>
           <mesh position={[0, 0, 0]}>
             <sphereGeometry args={[0.75, 12, 10]} />
-            <meshBasicMaterial color="#FFFFFF" transparent opacity={0.85} />
+            <meshBasicMaterial color={cloudColor} transparent opacity={mainOpacity} />
           </mesh>
           <mesh position={[-0.65, -0.14, 0.08]}>
             <sphereGeometry args={[0.55, 10, 8]} />
-            <meshBasicMaterial color="#FFFFFF" transparent opacity={0.82} />
+            <meshBasicMaterial color={cloudColor} transparent opacity={sideOpacity} />
           </mesh>
           <mesh position={[0.68, -0.12, -0.05]}>
             <sphereGeometry args={[0.58, 10, 8]} />
-            <meshBasicMaterial color="#FFFFFF" transparent opacity={0.82} />
+            <meshBasicMaterial color={cloudColor} transparent opacity={sideOpacity} />
           </mesh>
         </group>
       ))}

@@ -269,6 +269,8 @@ export function GuideDialogueModal() {
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
   const goToZone = useWorkshopStore((s) => s.goToZone);
   const setGameMode = useWorkshopStore((s) => s.setGameMode);
+  const setMissionPanelOpen = useWorkshopStore((s) => s.setMissionPanelOpen);
+  const setMissionPanelTab = useWorkshopStore((s) => s.setMissionPanelTab);
   const playerName = useWorkshopStore((s) => s.playerName);
   const recommendedZodiacId = useWorkshopStore((s) => s.recommendedZodiacId);
   const discoveryStage = useWorkshopStore((s) => s.discoveryStage);
@@ -364,6 +366,8 @@ export function GuideDialogueModal() {
     }
     if (choice.action === 'go_challenge') {
       setGameMode('challenge');
+      setMissionPanelTab('orders');
+      setMissionPanelOpen(true);
       setGuideDialogueOpen(false);
       goToZone('bench');
       return;

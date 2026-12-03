@@ -91,7 +91,7 @@ const INITIAL_GARDEN_AGENTS: Omit<GardenBotAgent, 'waypoints'>[] = [
     chatLines: [
       'Ngồi ghế vườn chill chút rồi mình vào pha bình nhé 🎧',
       'Bên cạnh vẫn còn chỗ trống đó bạn ơi!',
-      'Nắng chiều ngoài sân đẹp quá trời luôn ☀️',
+      'Đèn vườn buổi tối lung linh quá trời luôn ✨',
     ],
   },
   {
@@ -120,7 +120,7 @@ const INITIAL_GARDEN_AGENTS: Omit<GardenBotAgent, 'waypoints'>[] = [
     seatedSeatId: null,
     chatLines: [
       'Lát bấm E trước cửa để vào Studio pha mùi riêng nhen 🚪',
-      'Hàng hoa ngoài vườn nở xinh quá 💕',
+      'Lâu lâu có bé mèo cam đi dạo ngang sân dễ thương ghê 🐱',
       'Mấy bồn hoa oải hương ở đây thơm dịu ghê!',
     ],
   },

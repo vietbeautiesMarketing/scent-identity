@@ -410,3 +410,173 @@ export function getSoftShadowTexture(): THREE.CanvasTexture | null {
   }
   return tex;
 }
+
+/** Seamless warm sandstone-gravel & river-pebble texture for garden walkways */
+export function getGardenGravelTexture(): THREE.CanvasTexture | null {
+  return makeCanvasTexture(
+    'garden_gravel',
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#DFD3C2';
+      ctx.fillRect(0, 0, w, h);
+
+      let seed = 918273;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      // Fine warm sand & grit grain across base
+      for (let i = 0; i < 1600; i++) {
+        const gx = rand() * w;
+        const gy = rand() * h;
+        const gr = 0.7 + rand() * 1.4;
+        ctx.fillStyle =
+          i % 2 === 0 ? 'rgba(130, 114, 96, 0.22)' : 'rgba(255, 249, 240, 0.26)';
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const stoneColors = [
+        '#CFC2AE',
+        '#BEB09C',
+        '#ECE3D4',
+        '#B2A492',
+        '#D8C7B1',
+        '#A39584',
+        '#E4D8C5',
+      ];
+
+      // 280 wrap-tiled rounded river pebbles with contact shadow rim & highlight
+      for (let i = 0; i < 280; i++) {
+        const px = rand() * w;
+        const py = rand() * h;
+        const rx = 2.8 + rand() * 6.4;
+        const ry = rx * (0.58 + rand() * 0.36);
+        const angle = rand() * Math.PI * 2;
+        const color = stoneColors[Math.floor(rand() * stoneColors.length)];
+
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const ox = px + dx * w;
+            const oy = py + dy * h;
+            if (ox < -20 || ox > w + 20 || oy < -20 || oy > h + 20) continue;
+
+            ctx.save();
+            ctx.translate(ox, oy);
+            ctx.rotate(angle);
+
+            // Subtle dark bottom contact rim
+            ctx.fillStyle = 'rgba(72, 58, 46, 0.24)';
+            ctx.beginPath();
+            ctx.ellipse(0.6, 1.1, rx * 1.04, ry * 1.04, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Main stone body
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Soft top highlight glint
+            ctx.fillStyle = 'rgba(255, 252, 245, 0.26)';
+            ctx.beginPath();
+            ctx.ellipse(-rx * 0.2, -ry * 0.22, rx * 0.48, ry * 0.38, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+          }
+        }
+      }
+    },
+    1,
+    1
+  );
+}
+
+/** Seamless sage-meadow turf texture with delicate blade strokes & clover speckles */
+export function getGardenGrassTexture(): THREE.CanvasTexture | null {
+  return makeCanvasTexture(
+    'garden_grass',
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#8BB589';
+      ctx.fillRect(0, 0, w, h);
+
+      let seed = 617283;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      const patchColors = [
+        'rgba(125, 168, 124, 0.36)',
+        'rgba(155, 196, 151, 0.34)',
+        'rgba(115, 156, 116, 0.28)',
+      ];
+      for (let i = 0; i < 65; i++) {
+        const px = rand() * w;
+        const py = rand() * h;
+        const r = 24 + rand() * 52;
+        const col = patchColors[i % patchColors.length];
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const ox = px + dx * w;
+            const oy = py + dy * h;
+            if (ox < -80 || ox > w + 80 || oy < -80 || oy > h + 80) continue;
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.ellipse(ox, oy, r, r * (0.65 + rand() * 0.45), rand() * Math.PI, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      const bladeColors = ['#5E8A60', '#72A273', '#A9D2A0', '#B6D99C'];
+      for (let i = 0; i < 420; i++) {
+        const bx = rand() * w;
+        const by = rand() * h;
+        const len = 5 + rand() * 11;
+        const tilt = (rand() - 0.5) * 0.85;
+        const curve = (rand() - 0.5) * 5;
+        const col = bladeColors[i % bladeColors.length];
+
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const ox = bx + dx * w;
+            const oy = by + dy * h;
+            if (ox < -20 || ox > w + 20 || oy < -20 || oy > h + 20) continue;
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.1 + (i % 2) * 0.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(ox, oy);
+            ctx.quadraticCurveTo(
+              ox + Math.sin(tilt) * len * 0.5 + curve,
+              oy - len * 0.55,
+              ox + Math.sin(tilt) * len,
+              oy - len
+            );
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Subtle tiny sunlit clover & leaf flecks
+      for (let i = 0; i < 160; i++) {
+        const cx = rand() * w;
+        const cy = rand() * h;
+        const cr = 0.9 + rand() * 1.4;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(210, 236, 185, 0.35)' : 'rgba(72, 114, 75, 0.25)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    1,
+    1
+  );
+}

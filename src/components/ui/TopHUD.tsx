@@ -1,10 +1,13 @@
 import {
+  ArrowRight,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Monitor,
   Music2,
   Settings,
+  Sparkles,
   Trophy,
   UserCheck,
   Volume2,
@@ -13,6 +16,7 @@ import {
 import { useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import { WORKSHOP_CHALLENGES } from '../../data/challenges';
+import { STUDIO_MISSIONS } from '../../data/missions';
 import { WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import { ZODIAC_PRODUCT_MAP } from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
@@ -54,6 +58,14 @@ export function TopHUD() {
   const discoveryStage = useWorkshopStore((s) => s.discoveryStage);
   const openOnboarding = useWorkshopStore((s) => s.openOnboarding);
   const setZodiacRevealOpen = useWorkshopStore((s) => s.setZodiacRevealOpen);
+  const goToZone = useWorkshopStore((s) => s.goToZone);
+
+  const completedMissionIds = useWorkshopStore((s) => s.completedMissionIds);
+  const isMissionPanelOpen = useWorkshopStore((s) => s.isMissionPanelOpen);
+  const missionPanelTab = useWorkshopStore((s) => s.missionPanelTab);
+  const toggleMissionPanel = useWorkshopStore((s) => s.toggleMissionPanel);
+  const setMissionPanelTab = useWorkshopStore((s) => s.setMissionPanelTab);
+  const triggerMissionAction = useWorkshopStore((s) => s.triggerMissionAction);
 
   const recommendedZodiac = recommendedZodiacId
     ? ZODIAC_PRODUCT_MAP[recommendedZodiacId]
@@ -62,69 +74,344 @@ export function TopHUD() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'graphics' | 'audio'>('graphics');
-  const [isChallengeCollapsed, setIsChallengeCollapsed] = useState(false);
 
   const activePreset = GRAPHICS_PRESETS[resolvedGraphicsTier];
   const activeChallenge =
     WORKSHOP_CHALLENGES.find((c) => c.id === activeChallengeId) ?? WORKSHOP_CHALLENGES[0];
 
+  const completedCount = completedMissionIds.length;
+  const totalMissionCount = STUDIO_MISSIONS.length;
+  const allMissionsDone = completedCount >= totalMissionCount;
+  const currentActiveMission =
+    STUDIO_MISSIONS.find((m) => !completedMissionIds.includes(m.id)) ?? null;
+  const missionProgressPct = Math.round((completedCount / totalMissionCount) * 100);
+
+  const handleOpenZodiacDiscovery = () => {
+    soundEngine.playUiClick();
+    if (recommendedZodiac) {
+      setZodiacRevealOpen(true);
+    } else if (discoveryStage === 'ask_style' || discoveryStage === 'ask_space') {
+      useWorkshopStore.setState({ isWhisperDismissed: false });
+    } else {
+      openOnboarding();
+    }
+  };
+
   return (
-    <div className="pointer-events-none fixed top-0 left-0 right-0 z-30 flex flex-col gap-2.5 px-3 pt-2.5 sm:px-4 sm:pt-3">
-      <div className="flex items-center justify-between gap-2">
-        {/* Left: Interior Mode Toggle OR Courtyard Location Pill */}
-        <div className="pointer-events-auto flex items-center gap-2">
-          {sceneArea === 'interior' ? (
-            <>
-              <div className="neo-pill flex items-center rounded-full p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setGameMode('free')}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                    gameMode === 'free'
-                      ? 'bg-studio-ink text-white shadow-sm'
-                      : 'text-studio-muted hover:text-studio-ink'
-                  }`}
-                >
-                  ✨ Pha Tự Do
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGameMode('challenge')}
-                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                    gameMode === 'challenge'
-                      ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
-                      : 'text-studio-muted hover:text-studio-ink'
-                  }`}
-                >
-                  <Trophy className="w-3 h-3" />
-                  Scent Marketing
-                </button>
+    <div className="pointer-events-none fixed top-0 left-0 right-0 z-30 flex items-start justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3">
+      {/* Left: Unified Collapsible Studio Mission Widget (Studio interior only) */}
+      <div className="pointer-events-auto">
+        {sceneArea === 'interior' ? (
+          <section
+            aria-label="Bảng nhiệm vụ Studio"
+            className={`w-[286px] sm:w-[318px] transition-all duration-200 ${
+              isMissionPanelOpen
+                ? 'glass-card rounded-3xl p-2.5 space-y-2.5 shadow-xl'
+                : 'rounded-full'
+            }`}
+          >
+            {/* Unified Long Header Bar (Always visible, toggles expand/collapse) */}
+            <button
+              type="button"
+              onClick={toggleMissionPanel}
+              aria-expanded={isMissionPanelOpen}
+              title={
+                isMissionPanelOpen
+                  ? 'Thu gọn bảng nhiệm vụ'
+                  : 'Mở rộng bảng nhiệm vụ'
+              }
+              className={`miyako-banner w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition hover:brightness-110 ${
+                isMissionPanelOpen
+                  ? 'rounded-2xl'
+                  : 'rounded-full shadow-lg'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base shrink-0">
+                  {allMissionsDone ? '🎉' : '🎯'}
+                </span>
+                <div className="min-w-0">
+                  <p className="miyako-title text-[10.5px] truncate flex items-center gap-1.5">
+                    <span>NHIỆM VỤ STUDIO MIYAKO</span>
+                    {gameMode === 'challenge' && (
+                      <span
+                        title="Đang nhận đơn đặt hàng không gian"
+                        className="inline-block w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0"
+                      />
+                    )}
+                  </p>
+                  <p className="miyako-subtitle text-[8.5px]">
+                    {allMissionsDone
+                      ? 'ĐÃ HOÀN THÀNH TOÀN BỘ LỘ TRÌNH'
+                      : `${completedCount}/${totalMissionCount} BƯỚC • ${missionProgressPct}% HOÀN TẤT`}
+                  </p>
+                </div>
               </div>
+              <span className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center text-white/90 shrink-0">
+                {isMissionPanelOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  if (recommendedZodiac) {
-                    setZodiacRevealOpen(true);
-                  } else if (discoveryStage === 'ask_style' || discoveryStage === 'ask_space') {
-                    useWorkshopStore.setState({ isWhisperDismissed: false });
-                  } else {
-                    openOnboarding();
-                  }
-                }}
-                title="Khám phá dấu hương 12 cung hoàng đạo phù hợp với bạn"
-                className="neo-pill flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap"
-              >
-                <span>{recommendedZodiac ? recommendedZodiac.symbol : '✨'}</span>
-                <span>{recommendedZodiac ? recommendedZodiac.nameVi : 'Khám Phá 12 Cung'}</span>
-              </button>
-            </>
-          ) : null}
-        </div>
+            {/* Expanded Mission Content */}
+            {isMissionPanelOpen && (
+              <>
+                {/* Smooth Progress Bar */}
+                <div className="h-1.5 w-full rounded-full bg-stone-200/80 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      allMissionsDone
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                        : 'bg-gradient-to-r from-[#FB923C] to-[#F97316]'
+                    }`}
+                    style={{ width: `${missionProgressPct}%` }}
+                  />
+                </div>
 
-        {/* Right: Avatar Customize + Single Gear Settings Button */}
-        <div className="pointer-events-auto relative flex items-center gap-1.5">
+                {/* Sub-tabs: Guided Storyline vs Space Orders */}
+                <div className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-100/90 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setMissionPanelTab('story')}
+                    className={`flex items-center justify-center gap-1 rounded-xl px-2 py-1 text-[11px] font-extrabold transition ${
+                      missionPanelTab === 'story'
+                        ? 'bg-white text-studio-ink shadow-sm'
+                        : 'text-studio-muted hover:text-studio-ink'
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3 text-[#F97316]" />
+                    <span>Lộ Trình ({completedCount}/{totalMissionCount})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMissionPanelTab('orders')}
+                    className={`flex items-center justify-center gap-1 rounded-xl px-2 py-1 text-[11px] font-extrabold transition ${
+                      missionPanelTab === 'orders'
+                        ? 'bg-white text-studio-ink shadow-sm'
+                        : 'text-studio-muted hover:text-studio-ink'
+                    }`}
+                  >
+                    <Trophy className="w-3 h-3 text-[#F97316]" />
+                    <span>Đơn Đặt Hàng</span>
+                  </button>
+                </div>
+
+                {missionPanelTab === 'story' ? (
+                  <div className="max-h-[280px] overflow-y-auto pr-0.5 space-y-1.5">
+                    {allMissionsDone && (
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3 py-2 text-[11px] font-semibold text-emerald-900 leading-snug">
+                        ✨ Tuyệt vời! Bạn đã hoàn tất hành trình nghệ nhân Miyako. Bạn có thể tự do pha thêm mùi mới hoặc chuyển sang tab{' '}
+                        <button
+                          type="button"
+                          onClick={() => setMissionPanelTab('orders')}
+                          className="font-extrabold underline text-emerald-700 hover:text-emerald-900"
+                        >
+                          Đơn Đặt Hàng
+                        </button>{' '}
+                        để thử thách không gian!
+                      </div>
+                    )}
+
+                    {STUDIO_MISSIONS.map((mission) => {
+                      const isDone = completedMissionIds.includes(mission.id);
+                      const isCurrent = currentActiveMission?.id === mission.id;
+
+                      if (isCurrent) {
+                        return (
+                          <div
+                            key={mission.id}
+                            className="rounded-2xl border border-orange-300 bg-gradient-to-br from-orange-50 to-amber-50/80 p-2.5 space-y-1.5 shadow-sm"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start gap-2 min-w-0">
+                                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-xl bg-white text-sm shadow-sm">
+                                  {mission.emoji}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-[10px] font-black uppercase tracking-wider text-[#C2410C]">
+                                    Nhiệm vụ {mission.stepNumber}/{totalMissionCount} • Tiếp theo
+                                  </p>
+                                  <p className="text-xs font-extrabold text-studio-ink leading-snug">
+                                    {mission.titleVi}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                            <p className="text-[11px] font-medium text-studio-ink/85 leading-relaxed">
+                              {mission.descVi}
+                            </p>
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <span className="text-[10px] font-bold text-[#C2410C] truncate">
+                                🎁 {mission.rewardVi}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => triggerMissionAction(mission.id)}
+                                className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-2.5 py-1 text-[10.5px] font-extrabold text-white shadow-sm hover:brightness-105 active:scale-95 transition shrink-0"
+                              >
+                                <span>{mission.actionLabelVi}</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      if (isDone) {
+                        return (
+                          <div
+                            key={mission.id}
+                            className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200/75 bg-emerald-50/70 px-2.5 py-1.5"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                              <span className="text-[11px] font-bold text-emerald-900/80 line-through truncate">
+                                {mission.titleVi}
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-extrabold text-emerald-700 shrink-0">
+                              Xong
+                            </span>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={mission.id}
+                          className="flex items-center justify-between gap-2 rounded-2xl border border-stone-200/75 bg-white/80 px-2.5 py-1.5"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[10px] font-black text-studio-muted">
+                              {mission.stepNumber}
+                            </span>
+                            <span className="text-[11px] font-bold text-studio-ink/85 truncate">
+                              {mission.emoji} {mission.titleVi}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => triggerMissionAction(mission.id)}
+                            className="rounded-full bg-stone-100 hover:bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold text-studio-muted hover:text-[#C2410C] transition shrink-0"
+                          >
+                            Đi
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-100 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setGameMode('free')}
+                        className={`rounded-xl px-2 py-1 text-[10.5px] font-bold transition ${
+                          gameMode === 'free'
+                            ? 'bg-studio-ink text-white shadow-sm'
+                            : 'text-studio-muted hover:text-studio-ink'
+                        }`}
+                      >
+                        ✨ Pha Tự Do
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGameMode('challenge')}
+                        className={`rounded-xl px-2 py-1 text-[10.5px] font-bold transition ${
+                          gameMode === 'challenge'
+                            ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
+                            : 'text-studio-muted hover:text-studio-ink'
+                        }`}
+                      >
+                        🏆 Nhận Đơn
+                      </button>
+                    </div>
+
+                    {gameMode === 'challenge' ? (
+                      <div className="space-y-2">
+                        <select
+                          aria-label="Chọn đơn đặt hàng không gian"
+                          value={activeChallengeId}
+                          onChange={(e) => setActiveChallengeId(e.target.value)}
+                          className="w-full rounded-xl border border-stone-200 bg-white/95 px-2.5 py-1.5 text-xs font-extrabold text-studio-ink focus:outline-none focus:ring-2 focus:ring-orange-300"
+                        >
+                          {WORKSHOP_CHALLENGES.map((ch) => (
+                            <option key={ch.id} value={ch.id}>
+                              {ch.emoji} {ch.titleVi}
+                            </option>
+                          ))}
+                        </select>
+
+                        <p className="text-[11px] font-medium text-studio-ink/90 leading-relaxed">
+                          {activeChallenge.promptVi}
+                        </p>
+
+                        <div className="flex flex-wrap gap-1">
+                          <span className="rounded-full bg-orange-100 text-[#C2410C] px-2 py-0.5 text-[10px] font-extrabold">
+                            🥢 Gợi ý {activeChallenge.idealReedCount} que
+                          </span>
+                          {activeChallenge.bonusSubfamilies.map((subId) => {
+                            const sub = WHEEL_SUBFAMILY_MAP[subId];
+                            if (!sub) return null;
+                            return (
+                              <span
+                                key={subId}
+                                className="rounded-full px-2 py-0.5 text-[10px] font-bold text-studio-ink border border-white/80"
+                                style={{ backgroundColor: sub.pastelHex }}
+                              >
+                                {sub.labelVi}
+                              </span>
+                            );
+                          })}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => goToZone('bench')}
+                          className="w-full inline-flex items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-3 py-1.5 text-[11px] font-extrabold text-white shadow-sm hover:brightness-105 transition"
+                        >
+                          <span>Pha theo đơn tại Bàn Pha Chế</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-stone-200/80 bg-white/80 p-2.5 space-y-2">
+                        <p className="text-[11px] font-semibold text-studio-ink/85 leading-relaxed">
+                          Bạn đang ở chế độ <strong>Pha Tự Do</strong>. Hãy chuyển sang <strong>Nhận Đơn</strong> nếu muốn thử phối hương cho các không gian như Góc Đọc Sách, Spa hay Cà Phê để được chấm điểm hợp gu!
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setGameMode('challenge')}
+                          className="w-full rounded-full bg-orange-100 hover:bg-orange-200/80 px-3 py-1.5 text-[11px] font-extrabold text-[#C2410C] transition"
+                        >
+                          🏆 Bật Đơn Đặt Hàng Không Gian
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        ) : null}
+      </div>
+
+      {/* Right: Khám Phá 12 Cung (Studio) + Avatar Customize + Settings */}
+      <div className="pointer-events-auto relative flex items-center gap-1.5 shrink-0">
+          {sceneArea === 'interior' && (
+            <button
+              type="button"
+              onClick={handleOpenZodiacDiscovery}
+              title="Khám phá dấu hương 12 cung hoàng đạo phù hợp với bạn"
+              className="neo-pill flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap"
+            >
+              <span>{recommendedZodiac ? recommendedZodiac.symbol : '✨'}</span>
+              <span>{recommendedZodiac ? recommendedZodiac.nameVi : 'Khám Phá 12 Cung'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -368,80 +655,5 @@ export function TopHUD() {
           )}
         </div>
       </div>
-
-      {/* Top-Left Quest / Theme Challenge Card (Studio interior only) */}
-      {sceneArea === 'interior' && gameMode === 'challenge' && (
-        <section
-          aria-label="Nhiệm vụ thử thách"
-          className="pointer-events-auto self-start w-[280px] sm:w-[310px] glass-card rounded-3xl p-3.5 space-y-2.5"
-        >
-          <div className="miyako-banner rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-base shrink-0">{activeChallenge.emoji}</span>
-              <div className="min-w-0">
-                <p className="miyako-title text-[10.5px] truncate">
-                  GIẢI PHÁP SCENT MARKETING
-                </p>
-                <p className="miyako-subtitle text-[8.5px]">
-                  CHUYÊN NGHIỆP - ĐẲNG CẤP
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsChallengeCollapsed((v) => !v)}
-              aria-label={isChallengeCollapsed ? 'Mở rộng nhiệm vụ' : 'Thu gọn nhiệm vụ'}
-              className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white/80 hover:text-white transition shrink-0"
-            >
-              {isChallengeCollapsed ? (
-                <ChevronDown className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5" />
-              )}
-            </button>
-          </div>
-
-          <select
-            aria-label="Chọn chủ đề thử thách"
-            value={activeChallengeId}
-            onChange={(e) => setActiveChallengeId(e.target.value)}
-            className="w-full rounded-xl border border-stone-200 bg-white/95 px-2.5 py-1.5 text-xs font-extrabold text-studio-ink focus:outline-none focus:ring-2 focus:ring-orange-300"
-          >
-            {WORKSHOP_CHALLENGES.map((ch) => (
-              <option key={ch.id} value={ch.id}>
-                {ch.emoji} {ch.titleVi}
-              </option>
-            ))}
-          </select>
-
-          {!isChallengeCollapsed && (
-            <>
-              <p className="text-[11.5px] font-medium text-studio-ink/90 leading-relaxed">
-                {activeChallenge.promptVi}
-              </p>
-
-              <div className="flex flex-wrap gap-1 pt-0.5">
-                <span className="rounded-full bg-orange-100 text-[#C2410C] px-2 py-0.5 text-[10px] font-extrabold">
-                  🥢 Gợi ý {activeChallenge.idealReedCount} que
-                </span>
-                {activeChallenge.bonusSubfamilies.map((subId) => {
-                  const sub = WHEEL_SUBFAMILY_MAP[subId];
-                  if (!sub) return null;
-                  return (
-                    <span
-                      key={subId}
-                      className="rounded-full px-2 py-0.5 text-[10px] font-bold text-studio-ink border border-white/80"
-                      style={{ backgroundColor: sub.pastelHex }}
-                    >
-                      {sub.labelVi}
-                    </span>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </section>
-      )}
-    </div>
   );
 }

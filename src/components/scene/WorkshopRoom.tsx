@@ -227,12 +227,13 @@ export function WorkshopRoom() {
         return;
       }
 
-      if (code === 'ShiftLeft' || code === 'ShiftRight') {
-        keysPressed.current[code] = true;
+      if (code === 'ShiftLeft' || code === 'ShiftRight' || e.key === 'Shift') {
+        keysPressed.current[code === 'ShiftRight' ? 'ShiftRight' : 'ShiftLeft'] = true;
         return;
       }
 
       if (MOVE_CODES.has(code)) {
+        e.preventDefault();
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
         stuckTimerRef.current = 0;
@@ -250,12 +251,18 @@ export function WorkshopRoom() {
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code) {
-        keysPressed.current[e.code] = false;
+      const code = e.code;
+      if (code === 'ShiftLeft' || code === 'ShiftRight') {
+        keysPressed.current[code] = false;
+        return;
       }
-      if (!e.shiftKey) {
+      if (e.key === 'Shift') {
         keysPressed.current['ShiftLeft'] = false;
         keysPressed.current['ShiftRight'] = false;
+        return;
+      }
+      if (MOVE_CODES.has(code)) {
+        keysPressed.current[code] = false;
       }
     };
 

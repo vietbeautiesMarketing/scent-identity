@@ -142,7 +142,8 @@ export const COURTYARD_BOUNDS = {
 export const COURTYARD_OBSTACLES: ObstacleBox[] = [
   { id: 'gate_left', minX: -6.4, maxX: -1.05, minZ: 10.9, maxZ: 12.05 },
   { id: 'gate_right', minX: 1.05, maxX: 6.4, minZ: 10.9, maxZ: 12.05 },
-  { id: 'garden_bed_left', minX: -5.4, maxX: -1.72, minZ: 3.75, maxZ: 9.45, topY: 0.38 },
+  // Left Koi pond is fenced off and impassable even when jumping
+  { id: 'garden_bed_left', minX: -5.4, maxX: -1.72, minZ: 3.75, maxZ: 9.45 },
   { id: 'garden_bed_right', minX: 1.72, maxX: 5.4, minZ: 3.75, maxZ: 9.45, topY: 0.38 },
   { id: 'facade_left', minX: -5.8, maxX: -1.55, minZ: 0.4, maxZ: 1.85 },
   { id: 'facade_right', minX: 1.55, maxX: 5.8, minZ: 0.4, maxZ: 1.85 },
@@ -151,7 +152,6 @@ export const COURTYARD_OBSTACLES: ObstacleBox[] = [
 export const COURTYARD_PLATFORMS: PlatformSurface[] = [
   { id: 'garden_bench_left', minX: -2.06, maxX: -1.44, minZ: 4.95, maxZ: 6.45, topY: 0.47 },
   { id: 'garden_bench_right', minX: 1.44, maxX: 2.06, minZ: 4.95, maxZ: 6.45, topY: 0.47 },
-  { id: 'garden_bed_left_top', minX: -4.8, maxX: -2.02, minZ: 4.05, maxZ: 9.25, topY: 0.38 },
   { id: 'garden_bed_right_top', minX: 2.02, maxX: 4.8, minZ: 4.05, maxZ: 9.25, topY: 0.38 },
 ];
 
@@ -183,7 +183,86 @@ export const motionBridge = {
   guidePos: [1.8, 0, 3.6] as [number, number, number],
   bots: {} as Record<string, BotMotionState>,
   gardenBots: {} as Record<string, BotMotionState>,
+  deliveryTruck: {
+    active: true,
+    x: -3.95,
+    z: 13.05,
+    y: 0.055,
+  },
+  courtyardMascots: {
+    chi_nha: { active: true, x: -1.58, z: 7.62 },
+    hoang: { active: true, x: 0.0, z: 7.4 },
+  },
 };
+
+const TRUCK_SIDE_PAD = 0.26;
+const TRUCK_PLATFORM_HALF_W = 0.72;
+
+export function getDeliveryTruckObstacles(): ObstacleBox[] {
+  const truck = motionBridge.deliveryTruck;
+  if (!truck.active) return [];
+  const minZ = truck.z - 0.67 - TRUCK_SIDE_PAD;
+  const maxZ = truck.z + 0.67 + TRUCK_SIDE_PAD;
+  return [
+    {
+      id: 'delivery_truck_hood',
+      minX: truck.x - 1.66 - TRUCK_SIDE_PAD,
+      maxX: truck.x - 0.68 + 0.08,
+      minZ,
+      maxZ,
+      topY: 0.94,
+    },
+    {
+      id: 'delivery_truck_cab',
+      minX: truck.x - 0.68 - 0.08,
+      maxX: truck.x + 0.38 + 0.08,
+      minZ,
+      maxZ,
+      topY: 1.3,
+    },
+    {
+      id: 'delivery_truck_bed',
+      minX: truck.x + 0.38 - 0.08,
+      maxX: truck.x + 1.66 + TRUCK_SIDE_PAD,
+      minZ,
+      maxZ,
+      topY: 0.9,
+    },
+  ];
+}
+
+export function getDeliveryTruckPlatforms(): PlatformSurface[] {
+  const truck = motionBridge.deliveryTruck;
+  if (!truck.active) return [];
+  const minZ = truck.z - TRUCK_PLATFORM_HALF_W;
+  const maxZ = truck.z + TRUCK_PLATFORM_HALF_W;
+  return [
+    {
+      id: 'delivery_truck_hood_top',
+      minX: truck.x - 1.68,
+      maxX: truck.x - 0.68,
+      minZ,
+      maxZ,
+      topY: 0.94,
+    },
+    {
+      id: 'delivery_truck_cab_top',
+      minX: truck.x - 0.68,
+      maxX: truck.x + 0.38,
+      minZ,
+      maxZ,
+      topY: 1.3,
+    },
+    {
+      id: 'delivery_truck_bed_top',
+      minX: truck.x + 0.38,
+      maxX: truck.x + 1.68,
+      minZ,
+      maxZ,
+      topY: 0.9,
+    },
+  ];
+}
 
 export function getSupportHeight(
   x: number,
@@ -191,7 +270,10 @@ export function getSupportHeight(
   currentY: number,
   area: 'interior' | 'courtyard'
 ): number {
-  const platforms = area === 'interior' ? STUDIO_PLATFORMS : COURTYARD_PLATFORMS;
+  const platforms =
+    area === 'interior'
+      ? STUDIO_PLATFORMS
+      : [...COURTYARD_PLATFORMS, ...getDeliveryTruckPlatforms()];
   let maxSupport = 0;
   for (const p of platforms) {
     if (
@@ -309,7 +391,12 @@ export function isInsideObstacle(x: number, z: number, margin = 0): boolean {
 }
 
 export function isInsideCourtyardObstacle(x: number, z: number, margin = 0): boolean {
-  return isInsideBoxes(x, z, COURTYARD_OBSTACLES, margin);
+  return isInsideBoxes(
+    x,
+    z,
+    [...COURTYARD_OBSTACLES, ...getDeliveryTruckObstacles()],
+    margin
+  );
 }
 
 function resolveBoxCollisions(
@@ -372,7 +459,13 @@ export function resolveCourtyardCollision(
   z: number,
   playerY = 0
 ): [number, number] {
-  return resolveBoxCollisions(x, z, COURTYARD_BOUNDS, COURTYARD_OBSTACLES, playerY);
+  return resolveBoxCollisions(
+    x,
+    z,
+    COURTYARD_BOUNDS,
+    [...COURTYARD_OBSTACLES, ...getDeliveryTruckObstacles()],
+    playerY
+  );
 }
 
 function hasLineOfSight(

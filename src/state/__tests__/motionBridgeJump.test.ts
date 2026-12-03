@@ -16,6 +16,12 @@ describe('motionBridge jump & 3D platform physics', () => {
     motionBridge.playerJumpCount = 0;
     motionBridge.playerSeatedStoolId = null;
     motionBridge.pendingSeatStoolId = null;
+    motionBridge.deliveryTruck = {
+      active: true,
+      x: -3.95,
+      z: 13.05,
+      y: 0.055,
+    };
   });
 
   it('triggers a jump, clears seat state, and blocks mid-air double jump', () => {
@@ -130,16 +136,39 @@ describe('motionBridge jump & 3D platform physics', () => {
     // Jumping above stool height allows landing on top (0.48)
     expect(getSupportHeight(-0.7, 0.25, 0.65, 'interior')).toBeCloseTo(0.48, 5);
 
-    // Courtyard garden bench (0.47) & raised flower bed (0.38)
+    // Courtyard garden bench (0.47) & raised right flower bed (0.38), while left Koi pond blocks jumping onto it
     expect(getSupportHeight(-1.75, 5.69, 0.7, 'courtyard')).toBeCloseTo(0.47, 5);
-    expect(getSupportHeight(-3.2, 6.5, 0.6, 'courtyard')).toBeCloseTo(0.38, 5);
-    expect(resolveCourtyardCollision(-3.2, 6.5, 0.6)).toEqual([-3.2, 6.5]);
+    expect(getSupportHeight(3.2, 6.5, 0.6, 'courtyard')).toBeCloseTo(0.38, 5);
+    expect(resolveCourtyardCollision(3.2, 6.5, 0.6)).toEqual([3.2, 6.5]);
+
+    expect(getSupportHeight(-3.2, 6.5, 0.6, 'courtyard')).toBe(0);
+    const [pondBlockedX, pondBlockedZ] = resolveCourtyardCollision(-3.2, 6.5, 0.8);
+    expect(pondBlockedX === -3.2 && pondBlockedZ === 6.5).toBe(false);
 
     // Gate & facade walls remain solid horizontally even when airborne at 1.1m
     const [gx, gz] = resolveCourtyardCollision(-2.5, 11.4, 1.1);
     expect(gx === -2.5 && gz === 11.4).toBe(false);
     const [fx, fz] = resolveCourtyardCollision(3.0, 1.2, 1.1);
     expect(fx === 3.0 && fz === 1.2).toBe(false);
+  });
+
+  it('treats the orange delivery pickup truck as a solid obstacle that players can jump onto', () => {
+    // At ground level, cannot walk through the parked pickup truck at [-3.95, 13.05]
+    const [blockedX, blockedZ] = resolveCourtyardCollision(-3.0, 13.05, 0);
+    expect(blockedX === -3.0 && blockedZ === 13.05).toBe(false);
+
+    // Jumping onto the cargo bed (x = -3.0) or hood (x = -4.7) supports player at bed/hood height
+    expect(getSupportHeight(-3.0, 13.05, 1.0, 'courtyard')).toBeCloseTo(0.9, 5);
+    expect(resolveCourtyardCollision(-3.0, 13.05, 1.0)).toEqual([-3.0, 13.05]);
+    expect(getSupportHeight(-4.7, 13.05, 1.0, 'courtyard')).toBeCloseTo(0.94, 5);
+
+    // Multi-tier jump from cargo bed/hood onto cab roof (1.30)
+    expect(getSupportHeight(-4.1, 13.05, 1.45, 'courtyard')).toBeCloseTo(1.3, 5);
+
+    // When the truck drives away (active = false), parking spot clears cleanly
+    motionBridge.deliveryTruck.active = false;
+    expect(getSupportHeight(-3.0, 13.05, 1.0, 'courtyard')).toBe(0);
+    expect(resolveCourtyardCollision(-3.0, 13.05, 0)).toEqual([-3.0, 13.05]);
   });
 
   it('resets airborne and platform state cleanly via resetPlayerJump', () => {

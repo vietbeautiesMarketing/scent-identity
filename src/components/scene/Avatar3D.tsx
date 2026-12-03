@@ -301,9 +301,14 @@ function LocalPlayerKeyPrompts({
   const seatedGardenSeatId = useWorkshopStore((s) => s.seatedGardenSeatId);
   const isNearStudioDoor = useWorkshopStore((s) => s.isNearStudioDoor);
   const nearbyGardenSeatId = useWorkshopStore((s) => s.nearbyGardenSeatId);
+  const nearbyCourtyardMascotId = useWorkshopStore((s) => s.nearbyCourtyardMascotId);
+  const activeCourtyardMascotDialogue = useWorkshopStore(
+    (s) => s.activeCourtyardMascotDialogue
+  );
   const enterStudioInterior = useWorkshopStore((s) => s.enterStudioInterior);
   const sitOnGardenSeat = useWorkshopStore((s) => s.sitOnGardenSeat);
   const standUpFromGardenSeat = useWorkshopStore((s) => s.standUpFromGardenSeat);
+  const openCourtyardMascotDialogue = useWorkshopStore((s) => s.openCourtyardMascotDialogue);
 
   const seatedStoolId = useWorkshopStore((s) => s.seatedStoolId);
   const nearbyZone = useWorkshopStore((s) => s.nearbyZone);
@@ -320,6 +325,7 @@ function LocalPlayerKeyPrompts({
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
 
   if (sceneArea === 'interior' && isGuideDialogueOpen) return null;
+  if (sceneArea === 'courtyard' && activeCourtyardMascotDialogue) return null;
 
   let handleKeyE: (() => void) | null = null;
   if (sceneArea === 'courtyard') {
@@ -334,7 +340,11 @@ function LocalPlayerKeyPrompts({
   }
 
   let handleKeyF: (() => void) | null = null;
-  if (sceneArea === 'interior') {
+  if (sceneArea === 'courtyard') {
+    if (nearbyCourtyardMascotId) {
+      handleKeyF = () => openCourtyardMascotDialogue(nearbyCourtyardMascotId);
+    }
+  } else {
     if (isNearGuide) handleKeyF = () => setGuideDialogueOpen(true);
     else if (nearbyBotId) handleKeyF = () => openBotInspect(nearbyBotId);
   }
@@ -711,10 +721,16 @@ export const Avatar3D = memo(function Avatar3D({
           </group>
         )}
 
-        {/* Plain Black Overhead Nameplate */}
+        {/* Overhead Nameplate (Crisp white against twilight garden, dark ink inside sunlit Studio) */}
         {gamePhase === 'playing' && (sceneArea === 'courtyard' || activeZone === 'roam') && (
           <Html position={[0, 1.68, 0]} center zIndexRange={[10, 0]}>
-            <span className="pointer-events-none select-none whitespace-nowrap text-[11px] font-extrabold text-black">
+            <span
+              className={`pointer-events-none select-none whitespace-nowrap text-[11px] font-extrabold ${
+                sceneArea === 'courtyard'
+                  ? 'text-white drop-shadow-[0_1px_4px_rgba(15,12,28,0.95)]'
+                  : 'text-black'
+              }`}
+            >
               {displayName}
             </span>
           </Html>

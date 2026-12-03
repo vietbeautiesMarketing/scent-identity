@@ -105,17 +105,30 @@ export function WorkshopCanvas() {
           toneMappingExposure: cfg.toneMappingExposure,
         }}
       >
-        <color attach="background" args={['#FAF2E8']} />
-        <fog attach="fog" args={isCourtyard ? ['#FAF2E8', 28, 68] : ['#FAF2E8', 26, 56]} />
+        <color attach="background" args={[isCourtyard ? '#171C36' : '#FAF2E8']} />
+        <fog attach="fog" args={isCourtyard ? ['#1A203D', 24, 62] : ['#FAF2E8', 26, 56]} />
 
-        {/* Warm Sunlit Cozy Studio Lighting (brighter fill on Low / Ultra Low when shadows are off) */}
-        <ambientLight intensity={cfg.shadows ? 0.72 : 0.96} color="#FFF7ED" />
-        <hemisphereLight args={['#FFFDF9', '#F5D0FE', cfg.shadows ? 0.65 : 0.78]} />
+        {/* Cozy Twilight Moonlight in Courtyard vs Sunlit Warm Studio Lighting */}
+        <ambientLight
+          intensity={
+            isCourtyard ? (cfg.shadows ? 0.36 : 0.5) : cfg.shadows ? 0.72 : 0.96
+          }
+          color={isCourtyard ? '#A5B8FF' : '#FFF7ED'}
+        />
+        <hemisphereLight
+          args={
+            isCourtyard
+              ? ['#3F5291', '#2B1F2E', cfg.shadows ? 0.46 : 0.6]
+              : ['#FFFDF9', '#F5D0FE', cfg.shadows ? 0.65 : 0.78]
+          }
+        />
         <directionalLight
           key={`${cfg.shadowMapSize}_${sceneArea}`}
-          position={isCourtyard ? [-8, 13, 14] : [-6, 11, 7]}
-          intensity={cfg.shadows ? 1.32 : 1.05}
-          color="#FFF3D6"
+          position={isCourtyard ? [-10, 15, 11] : [-6, 11, 7]}
+          intensity={
+            isCourtyard ? (cfg.shadows ? 0.62 : 0.5) : cfg.shadows ? 1.32 : 1.05
+          }
+          color={isCourtyard ? '#C7DCFF' : '#FFF3D6'}
           castShadow={cfg.shadows}
           shadow-mapSize-width={cfg.shadowMapSize}
           shadow-mapSize-height={cfg.shadowMapSize}
@@ -137,63 +150,97 @@ export function WorkshopCanvas() {
 
         {/* Offline Procedural Studio IBL Reflections for Medium, High & Ultra tiers */}
         {cfg.envResolution > 0 && (
-          <Environment key={`env_${cfg.envResolution}`} resolution={cfg.envResolution} frames={1}>
-            {/* Golden French Window Softbox on Left */}
-            <Lightformer
-              form="rect"
-              intensity={2.4}
-              color="#FFFBEB"
-              position={[-8, 3, -0.5]}
-              rotation={[0, Math.PI / 2, 0]}
-              scale={[6, 4, 1]}
-            />
-            {/* Overhead Cream-Blush Studio Ceiling Bounce */}
-            <Lightformer
-              form="ring"
-              intensity={1.5}
-              color="#FFFDF9"
-              position={[0, 8, 0]}
-              rotation={[Math.PI / 2, 0, 0]}
-              scale={10}
-            />
-            {/* Soft Lavender Fill Strip */}
-            <Lightformer
-              form="rect"
-              intensity={1.1}
-              color="#EDE9FE"
-              position={[6, 4, 5]}
-              rotation={[0, -Math.PI / 3, 0]}
-              scale={[6, 3, 1]}
-            />
-            {(resolvedTier === 'high' || resolvedTier === 'ultra') && (
+          <Environment
+            key={`env_${cfg.envResolution}_${sceneArea}`}
+            resolution={cfg.envResolution}
+            frames={1}
+          >
+            {isCourtyard ? (
               <>
-                {/* Crisp Specular Rim for Crystal Glass & Gold Collars */}
                 <Lightformer
-                  form="rect"
-                  intensity={2.2}
-                  color="#FCE7F3"
-                  position={[2, 3.5, 6]}
-                  rotation={[0, Math.PI, 0]}
-                  scale={[5, 2, 1]}
+                  form="ring"
+                  intensity={0.95}
+                  color="#3F518F"
+                  position={[0, 9, 0]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  scale={12}
                 />
                 <Lightformer
                   form="rect"
-                  intensity={1.8}
-                  color="#FEF3C7"
-                  position={[0, 3.5, -5]}
-                  scale={[10, 1.8, 1]}
+                  intensity={1.9}
+                  color="#FDBA74"
+                  position={[0, 3.2, 2.5]}
+                  scale={[7, 3, 1]}
+                />
+                <Lightformer
+                  form="rect"
+                  intensity={0.9}
+                  color="#93C5FD"
+                  position={[-7, 6, 8]}
+                  rotation={[0, Math.PI / 3, 0]}
+                  scale={[6, 4, 1]}
                 />
               </>
-            )}
-            {resolvedTier === 'ultra' && (
-              <Lightformer
-                form="rect"
-                intensity={1.6}
-                color="#FFEDD5"
-                position={[0, 6.5, 2]}
-                rotation={[Math.PI / 2, 0, 0]}
-                scale={[8, 4, 1]}
-              />
+            ) : (
+              <>
+                {/* Golden French Window Softbox on Left */}
+                <Lightformer
+                  form="rect"
+                  intensity={2.4}
+                  color="#FFFBEB"
+                  position={[-8, 3, -0.5]}
+                  rotation={[0, Math.PI / 2, 0]}
+                  scale={[6, 4, 1]}
+                />
+                {/* Overhead Cream-Blush Studio Ceiling Bounce */}
+                <Lightformer
+                  form="ring"
+                  intensity={1.5}
+                  color="#FFFDF9"
+                  position={[0, 8, 0]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  scale={10}
+                />
+                {/* Soft Lavender Fill Strip */}
+                <Lightformer
+                  form="rect"
+                  intensity={1.1}
+                  color="#EDE9FE"
+                  position={[6, 4, 5]}
+                  rotation={[0, -Math.PI / 3, 0]}
+                  scale={[6, 3, 1]}
+                />
+                {(resolvedTier === 'high' || resolvedTier === 'ultra') && (
+                  <>
+                    {/* Crisp Specular Rim for Crystal Glass & Gold Collars */}
+                    <Lightformer
+                      form="rect"
+                      intensity={2.2}
+                      color="#FCE7F3"
+                      position={[2, 3.5, 6]}
+                      rotation={[0, Math.PI, 0]}
+                      scale={[5, 2, 1]}
+                    />
+                    <Lightformer
+                      form="rect"
+                      intensity={1.8}
+                      color="#FEF3C7"
+                      position={[0, 3.5, -5]}
+                      scale={[10, 1.8, 1]}
+                    />
+                  </>
+                )}
+                {resolvedTier === 'ultra' && (
+                  <Lightformer
+                    form="rect"
+                    intensity={1.6}
+                    color="#FFEDD5"
+                    position={[0, 6.5, 2]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    scale={[8, 4, 1]}
+                  />
+                )}
+              </>
             )}
           </Environment>
         )}
@@ -205,7 +252,7 @@ export function WorkshopCanvas() {
           {/* Space 1: Exterior Courtyard & Distant Gate <-> Space 2: Pure Studio Interior */}
           {isCourtyard ? (
             <>
-              {cfg.enableFullCityProps && <DriftingClouds />}
+              {cfg.enableFullCityProps && <DriftingClouds nightMode />}
               <StudioCourtyard3D />
               {cfg.enableSparkles && (
                 <Sparkles
@@ -214,8 +261,8 @@ export function WorkshopCanvas() {
                   position={[0, 1.6, 6.5]}
                   size={resolvedTier === 'ultra' ? 2.4 : resolvedTier === 'high' ? 2.1 : 1.6}
                   speed={0.22}
-                  opacity={0.42}
-                  color="#FDE68A"
+                  opacity={0.55}
+                  color="#FDBA74"
                 />
               )}
             </>

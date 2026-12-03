@@ -2,6 +2,10 @@ import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
 import { RANDOM_DIFFUSER_NAMES } from '../data/archetypes';
 import { WORKSHOP_CHALLENGES } from '../data/challenges';
+import {
+  MissionId,
+  STUDIO_MISSION_MAP,
+} from '../data/missions';
 import { SCENT_NOTE_MAP } from '../data/scentNotes';
 import {
   createDefaultDiffuserDesign,
@@ -62,6 +66,7 @@ export type StationZone = 'roam' | 'shelf' | 'bench' | 'showcase';
 export type GameMode = 'free' | 'challenge';
 export type GamePhase = 'title' | 'playing';
 export type SceneArea = 'courtyard' | 'interior';
+export type CourtyardMascotId = 'chi_nha' | 'hoang';
 
 const presenceService = new LocalBotPresenceService();
 const gardenBotService = new GardenBotService();
@@ -109,6 +114,11 @@ interface WorkshopState {
   gameMode: GameMode;
   activeChallengeId: string;
 
+  // Missions
+  completedMissionIds: MissionId[];
+  isMissionPanelOpen: boolean;
+  missionPanelTab: 'story' | 'orders';
+
   // Shelf filters
   selectedFamilyFilter: MainFamily | 'all';
   selectedSubfamilyFilter: WheelSubfamily | null;
@@ -137,6 +147,8 @@ interface WorkshopState {
   unreadGardenChatCount: number;
   seatedGardenSeatId: string | null;
   nearbyGardenSeatId: string | null;
+  nearbyCourtyardMascotId: CourtyardMascotId | null;
+  activeCourtyardMascotDialogue: CourtyardMascotId | null;
 
   // Audio, Graphics & UI flags
   isMusicEnabled: boolean;
@@ -187,11 +199,18 @@ interface WorkshopState {
   setNearbyGardenSeatId: (seatId: string | null) => void;
   sitOnGardenSeat: (seatId: string) => void;
   standUpFromGardenSeat: () => void;
+  setNearbyCourtyardMascotId: (mascotId: CourtyardMascotId | null) => void;
+  openCourtyardMascotDialogue: (mascotId: CourtyardMascotId | null) => void;
   openBotInspect: (botId: string | null) => void;
   cloneBotCurrentMix: (bot: WorkshopParticipant) => void;
   goToZone: (zone: StationZone) => void;
   setGameMode: (mode: GameMode) => void;
   setActiveChallengeId: (challengeId: string) => void;
+  toggleMissionPanel: () => void;
+  setMissionPanelOpen: (open: boolean) => void;
+  setMissionPanelTab: (tab: 'story' | 'orders') => void;
+  completeMission: (missionId: MissionId) => void;
+  triggerMissionAction: (missionId: MissionId) => void;
   setFamilyFilter: (family: MainFamily | 'all') => void;
   setSubfamilyFilter: (subfamily: WheelSubfamily | null) => void;
   setLayerFilter: (layer: PyramidLayer | 'all') => void;
@@ -237,6 +256,19 @@ const INITIAL_DROPS: FormulaDrop[] = [
 
 const INITIAL_DESIGN: DiffuserDesign = createDefaultDiffuserDesign();
 
+function appendCompletedMission(
+  completedMissionIds: MissionId[],
+  missionId: MissionId
+): { nextCompleted: MissionId[]; newlyCompleted: boolean } {
+  if (completedMissionIds.includes(missionId)) {
+    return { nextCompleted: completedMissionIds, newlyCompleted: false };
+  }
+  return {
+    nextCompleted: [...completedMissionIds, missionId],
+    newlyCompleted: true,
+  };
+}
+
 function recalculate(drops: FormulaDrop[], design: DiffuserDesign): BlendEvaluation {
   return evaluateBlend(drops, design);
 }
@@ -275,6 +307,10 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   gameMode: 'free',
   activeChallengeId: WORKSHOP_CHALLENGES[0].id,
 
+  completedMissionIds: [],
+  isMissionPanelOpen: true,
+  missionPanelTab: 'story',
+
   selectedFamilyFilter: 'all',
   selectedSubfamilyFilter: null,
   selectedLayerFilter: 'all',
@@ -299,6 +335,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   unreadGardenChatCount: 0,
   seatedGardenSeatId: null,
   nearbyGardenSeatId: null,
+  nearbyCourtyardMascotId: null,
+  activeCourtyardMascotDialogue: null,
 
   isMusicEnabled: true,
   isSfxEnabled: true,
@@ -343,6 +381,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         seatedStoolId: null,
         seatedGardenSeatId: null,
         nearbyGardenSeatId: null,
+        nearbyCourtyardMascotId: null,
+        activeCourtyardMascotDialogue: null,
       });
     }, 550);
 
@@ -420,12 +460,17 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       };
       const updatedProfile: VisitorProfile = { ...baseProfile, space };
       const rec = recommendZodiacForProfile(updatedProfile);
+      const { nextCompleted } = appendCompletedMission(
+        state.completedMissionIds,
+        'discover_zodiac'
+      );
       return {
         visitorProfile: updatedProfile,
         recommendedZodiacId: rec.primary.id,
         discoveryStage: 'revealed',
         isWhisperDismissed: false,
         isZodiacRevealOpen: true,
+        completedMissionIds: nextCompleted,
       };
     });
   },
@@ -451,12 +496,21 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         customName: `${zodiac.nameVi} • Miyako Zodiac`,
         tagline: zodiac.taglineVi,
       };
+      const { nextCompleted } = appendCompletedMission(
+        state.completedMissionIds,
+        'discover_zodiac'
+      );
+      const afterOilMission =
+        nextDrops.length >= 3
+          ? appendCompletedMission(nextCompleted, 'pick_three_oils').nextCompleted
+          : nextCompleted;
       return {
         drops: nextDrops,
         design: nextDesign,
         liveEvaluation: evaluateBlend(nextDrops, nextDesign),
         recommendedZodiacId: zodiac.id,
         isZodiacRevealOpen: false,
+        completedMissionIds: afterOilMission,
       };
     });
     if (targetZone) {
@@ -471,7 +525,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       : rec.primary;
     const cleanName = profile.name.trim() || get().playerName;
 
-    set({
+    set((state) => ({
       playerName: cleanName,
       visitorProfile: { ...profile, name: cleanName },
       recommendedZodiacId: targetZodiac.id,
@@ -479,7 +533,11 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       discoveryStage: 'revealed',
       isOnboardingOpen: false,
       isZodiacRevealOpen: false,
-    });
+      completedMissionIds: appendCompletedMission(
+        state.completedMissionIds,
+        'discover_zodiac'
+      ).nextCompleted,
+    }));
 
     if (nextAction === 'apply_bench') {
       get().applyZodiacPreset(targetZodiac.id, 'bench');
@@ -506,6 +564,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       isNearExitDoor: false,
       seatedGardenSeatId: null,
       nearbyGardenSeatId: null,
+      nearbyCourtyardMascotId: null,
+      activeCourtyardMascotDialogue: null,
     }));
 
     window.setTimeout(() => {
@@ -525,6 +585,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         seatedStoolId: null,
         seatedGardenSeatId: null,
         nearbyGardenSeatId: null,
+        nearbyCourtyardMascotId: null,
+        activeCourtyardMascotDialogue: null,
       });
     }, 550);
 
@@ -573,6 +635,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         activeZone: 'roam',
         seatedGardenSeatId: null,
         nearbyGardenSeatId: null,
+        nearbyCourtyardMascotId: null,
+        activeCourtyardMascotDialogue: null,
       });
     }, 550);
 
@@ -705,6 +769,16 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   setNearbyGardenSeatId: (nearbyGardenSeatId) => set({ nearbyGardenSeatId }),
 
+  setNearbyCourtyardMascotId: (nearbyCourtyardMascotId) =>
+    set({ nearbyCourtyardMascotId }),
+
+  openCourtyardMascotDialogue: (activeCourtyardMascotDialogue) => {
+    if (activeCourtyardMascotDialogue) {
+      soundEngine.playChatPop();
+    }
+    set({ activeCourtyardMascotDialogue });
+  },
+
   sitOnGardenSeat: (seatId) => {
     const requested = GARDEN_SEATS.find((s) => s.id === seatId);
     if (!requested) return;
@@ -781,14 +855,18 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     motionBridge.pendingSeatStoolId = null;
     setPlayerWalkTarget(-0.7, 1.1);
     motionBridge.benchSpinY = 0;
-    set({
+    set((state) => ({
       drops: nextDrops,
       design: nextDesign,
       liveEvaluation: recalculate(nextDrops, nextDesign),
       inspectedBotId: null,
       seatedStoolId: null,
       activeZone: 'bench',
-    });
+      completedMissionIds:
+        nextDrops.length >= 3
+          ? appendCompletedMission(state.completedMissionIds, 'pick_three_oils').nextCompleted
+          : state.completedMissionIds,
+    }));
   },
 
   goToZone: (zone) => {
@@ -819,6 +897,60 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   setActiveChallengeId: (activeChallengeId) => {
     soundEngine.playUiClick();
     set({ activeChallengeId });
+  },
+
+  toggleMissionPanel: () => {
+    soundEngine.playUiClick();
+    set((state) => ({ isMissionPanelOpen: !state.isMissionPanelOpen }));
+  },
+
+  setMissionPanelOpen: (isMissionPanelOpen) => set({ isMissionPanelOpen }),
+
+  setMissionPanelTab: (missionPanelTab) => {
+    soundEngine.playUiClick();
+    set({ missionPanelTab });
+  },
+
+  completeMission: (missionId) => {
+    const state = get();
+    const { nextCompleted, newlyCompleted } = appendCompletedMission(
+      state.completedMissionIds,
+      missionId
+    );
+    if (!newlyCompleted) return;
+    soundEngine.playHeartLike();
+    set({ completedMissionIds: nextCompleted });
+  },
+
+  triggerMissionAction: (missionId) => {
+    const mission = STUDIO_MISSION_MAP[missionId];
+    if (!mission) return;
+    const state = get();
+    soundEngine.playUiClick();
+    if (mission.actionType === 'open_zodiac') {
+      if (state.recommendedZodiacId) {
+        set({ isZodiacRevealOpen: true });
+      } else if (
+        state.discoveryStage === 'ask_style' ||
+        state.discoveryStage === 'ask_space'
+      ) {
+        set({ isWhisperDismissed: false });
+      } else {
+        state.openOnboarding();
+      }
+      return;
+    }
+    if (mission.actionType === 'go_shelf') {
+      state.goToZone('shelf');
+      return;
+    }
+    if (mission.actionType === 'go_bench') {
+      state.goToZone('bench');
+      return;
+    }
+    if (mission.actionType === 'go_showcase') {
+      state.goToZone('showcase');
+    }
   },
 
   setFamilyFilter: (selectedFamilyFilter) => {
@@ -864,6 +996,9 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
     });
+    if (nextDrops.length >= 3) {
+      get().completeMission('pick_three_oils');
+    }
   },
 
   removeNoteFromTray: (noteId) => {
@@ -894,6 +1029,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         drops: nextDrops,
         liveEvaluation: recalculate(nextDrops, state.design),
       });
+      if (nextDrops.length >= 3) {
+        get().completeMission('pick_three_oils');
+      }
+      if (nextDrops.reduce((sum, d) => sum + d.drops, 0) >= 5) {
+        get().completeMission('pour_drops');
+      }
       return;
     }
 
@@ -909,6 +1050,9 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
     });
+    if (nextDrops.reduce((sum, d) => sum + d.drops, 0) >= 5) {
+      get().completeMission('pour_drops');
+    }
   },
 
   setNoteDrops: (noteId, count) => {
@@ -923,6 +1067,9 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
     });
+    if (nextDrops.reduce((sum, d) => sum + d.drops, 0) >= 5) {
+      get().completeMission('pour_drops');
+    }
   },
 
   resetPouredDrops: () => {
@@ -938,18 +1085,20 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   updateDesign: (patch) => {
     const state = get();
     const nextDesign = { ...state.design, ...patch };
-    if (
+    const isStylingChange =
       patch.reedStyle !== undefined ||
       patch.reedCount !== undefined ||
-      patch.vesselShape !== undefined ||
-      patch.botanicalAccent !== undefined
-    ) {
+      patch.botanicalAccent !== undefined;
+    if (isStylingChange || patch.vesselShape !== undefined) {
       soundEngine.playInsertReeds();
     }
     set({
       design: nextDesign,
       liveEvaluation: recalculate(state.drops, nextDesign),
     });
+    if (isStylingChange) {
+      get().completeMission('style_reeds');
+    }
   },
 
   randomizeDiffuserName: () => {
@@ -1032,6 +1181,10 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       showcaseItems: [created, ...prev.showcaseItems].slice(0, 12),
       chatMessages: [...prev.chatMessages, playerAnnouncement].slice(-40),
       isIdentityModalOpen: true,
+      completedMissionIds: appendCompletedMission(
+        prev.completedMissionIds,
+        'craft_first_diffuser'
+      ).nextCompleted,
     }));
   },
 
@@ -1040,6 +1193,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   openShowcaseInspect: (inspectedDiffuserId) => {
     if (inspectedDiffuserId) {
       soundEngine.playBottlePick();
+      get().completeMission('explore_showcase');
     }
     set({ inspectedDiffuserId });
   },
@@ -1056,6 +1210,10 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
           likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)),
         };
       }),
+      completedMissionIds: appendCompletedMission(
+        state.completedMissionIds,
+        'explore_showcase'
+      ).nextCompleted,
     }));
   },
 
@@ -1074,14 +1232,18 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     motionBridge.pendingSeatStoolId = null;
     setPlayerWalkTarget(-0.7, 1.1);
     motionBridge.benchSpinY = 0;
-    set({
+    set((state) => ({
       drops: nextDrops,
       design: nextDesign,
       liveEvaluation: recalculate(nextDrops, nextDesign),
       inspectedDiffuserId: null,
       seatedStoolId: null,
       activeZone: 'bench',
-    });
+      completedMissionIds:
+        nextDrops.length >= 3
+          ? appendCompletedMission(state.completedMissionIds, 'pick_three_oils').nextCompleted
+          : state.completedMissionIds,
+    }));
   },
 
   toggleChatOpen: () =>

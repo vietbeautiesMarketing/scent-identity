@@ -71,10 +71,10 @@ function StreetLamp({ position }: { position: [number, number, number] }) {
       <mesh position={[0, 3.08, 0]}>
         <sphereGeometry args={[0.21, 14, 12]} />
         <meshStandardMaterial
-          color="#FFF7E2"
-          emissive="#FFE8B6"
-          emissiveIntensity={0.85}
-          roughness={0.25}
+          color="#FFF5D6"
+          emissive="#FFD27A"
+          emissiveIntensity={2.0}
+          roughness={0.22}
         />
       </mesh>
       {/* Vintage cap finial */}

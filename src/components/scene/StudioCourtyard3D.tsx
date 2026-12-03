@@ -18,10 +18,17 @@ import {
   stepPlayerJump,
   triggerPlayerJump,
 } from '../../state/motionBridge';
-import { useWorkshopStore } from '../../store/useWorkshopStore';
+import {
+  CourtyardMascotId,
+  useWorkshopStore,
+} from '../../store/useWorkshopStore';
 import { Avatar3D } from './Avatar3D';
+import { CourtyardDeliveryTruck3D } from './CourtyardDeliveryTruck3D';
+import { CourtyardKoiPond3D } from './CourtyardKoiPond3D';
+import { CourtyardNightAmbience3D } from './CourtyardNightAmbience3D';
 import { CourtyardSidewalk3D } from './CourtyardSidewalk3D';
 import { GardenEnvironment3D } from './GardenEnvironment3D';
+import { OrangeCat3D } from './OrangeCat3D';
 
 const EMPTY_HELD_NOTES: string[] = [];
 
@@ -173,6 +180,8 @@ export function StudioCourtyard3D() {
   );
   const setNearStudioDoor = useWorkshopStore((s) => s.setNearStudioDoor);
   const setNearbyGardenSeatId = useWorkshopStore((s) => s.setNearbyGardenSeatId);
+  const setNearbyCourtyardMascotId = useWorkshopStore((s) => s.setNearbyCourtyardMascotId);
+  const openCourtyardMascotDialogue = useWorkshopStore((s) => s.openCourtyardMascotDialogue);
   const sitOnGardenSeat = useWorkshopStore((s) => s.sitOnGardenSeat);
   const standUpFromGardenSeat = useWorkshopStore((s) => s.standUpFromGardenSeat);
   const enterStudioInterior = useWorkshopStore((s) => s.enterStudioInterior);
@@ -181,6 +190,7 @@ export function StudioCourtyard3D() {
   const targetRingRef = useRef<THREE.Mesh>(null);
   const lastNearDoorRef = useRef(false);
   const lastGardenSeatRef = useRef<string | null>(null);
+  const lastCourtyardMascotRef = useRef<CourtyardMascotId | null>(null);
 
   const clearMovementKeys = () => {
     keysPressed.current = {};
@@ -241,7 +251,21 @@ export function StudioCourtyard3D() {
         clearMovementKeys();
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
+        openCourtyardMascotDialogue(null);
         standUpFromGardenSeat();
+        return;
+      }
+
+      if (st.activeCourtyardMascotDialogue) {
+        clearMovementKeys();
+        return;
+      }
+
+      if (e.code === 'KeyF') {
+        if (st.nearbyCourtyardMascotId) {
+          clearMovementKeys();
+          openCourtyardMascotDialogue(st.nearbyCourtyardMascotId);
+        }
         return;
       }
 
@@ -259,12 +283,13 @@ export function StudioCourtyard3D() {
         return;
       }
 
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        keysPressed.current[e.code] = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift') {
+        keysPressed.current[e.code === 'ShiftRight' ? 'ShiftRight' : 'ShiftLeft'] = true;
         return;
       }
 
       if (MOVE_CODES.has(e.code)) {
+        e.preventDefault();
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
         if (motionBridge.playerSeatedStoolId) {
@@ -278,12 +303,18 @@ export function StudioCourtyard3D() {
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code) {
-        keysPressed.current[e.code] = false;
+      const code = e.code;
+      if (code === 'ShiftLeft' || code === 'ShiftRight') {
+        keysPressed.current[code] = false;
+        return;
       }
-      if (!e.shiftKey) {
+      if (e.key === 'Shift') {
         keysPressed.current['ShiftLeft'] = false;
         keysPressed.current['ShiftRight'] = false;
+        return;
+      }
+      if (MOVE_CODES.has(code)) {
+        keysPressed.current[code] = false;
       }
     };
 
@@ -310,14 +341,22 @@ export function StudioCourtyard3D() {
       window.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [enterStudioInterior, sitOnGardenSeat, standUpFromGardenSeat]);
+  }, [
+    enterStudioInterior,
+    openCourtyardMascotDialogue,
+    sitOnGardenSeat,
+    standUpFromGardenSeat,
+  ]);
 
   useFrame((state, delta) => {
     const dt = Math.min(0.05, delta);
     const t = state.clock.getElapsedTime();
     const st = useWorkshopStore.getState();
 
-    const blocked = st.gamePhase !== 'playing' || st.isTransitioningArea;
+    const blocked =
+      st.gamePhase !== 'playing' ||
+      st.isTransitioningArea ||
+      Boolean(st.activeCourtyardMascotDialogue);
     const k = keysPressed.current;
     const shiftHeld = !blocked && Boolean(k['ShiftLeft'] || k['ShiftRight']);
     const speed = shiftHeld ? COURTYARD_RUN_SPEED : COURTYARD_WALK_SPEED;
@@ -449,6 +488,27 @@ export function StudioCourtyard3D() {
       lastGardenSeatRef.current = detectedSeat;
       setNearbyGardenSeatId(detectedSeat);
     }
+
+    let detectedMascot: CourtyardMascotId | null = null;
+    if (!blocked) {
+      let bestDist = 2.25;
+      const entries: Array<[CourtyardMascotId, { active: boolean; x: number; z: number }]> = [
+        ['chi_nha', motionBridge.courtyardMascots.chi_nha],
+        ['hoang', motionBridge.courtyardMascots.hoang],
+      ];
+      for (const [id, m] of entries) {
+        if (!m.active) continue;
+        const d = Math.hypot(motionBridge.playerPos[0] - m.x, motionBridge.playerPos[2] - m.z);
+        if (d < bestDist) {
+          bestDist = d;
+          detectedMascot = id;
+        }
+      }
+    }
+    if (detectedMascot !== lastCourtyardMascotRef.current) {
+      lastCourtyardMascotRef.current = detectedMascot;
+      setNearbyCourtyardMascotId(detectedMascot);
+    }
   });
 
   const handleWalkClick = (e: ThreeEvent<MouseEvent>) => {
@@ -476,8 +536,20 @@ export function StudioCourtyard3D() {
       {/* Blender-authored Miyako garden: boutique facade, promenade, planters, lamps & city */}
       <GardenEnvironment3D />
 
+      {/* Left-side Japanese Koi pond, animated Koi fish & feeding Miyako mascot */}
+      <CourtyardKoiPond3D />
+
       {/* Exterior front sidewalk, curbstone, crosswalk & avenue outside the garden gate */}
       <CourtyardSidewalk3D />
+
+      {/* Red Miyako pickup truck & Hoang loading orange bags for left-side delivery */}
+      <CourtyardDeliveryTruck3D />
+
+      {/* Evening atmosphere: moon, stars, warm lamp glow halos, ground pools, festoon lights & fireflies */}
+      <CourtyardNightAmbience3D />
+
+      {/* Periodic orange tabby cat strolling through the garden & sidewalk */}
+      <OrangeCat3D />
 
       {/* Invisible walk surface over the imported terrain for click-to-walk */}
       <mesh
