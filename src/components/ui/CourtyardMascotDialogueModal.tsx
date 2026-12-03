@@ -25,7 +25,9 @@ type MascotNodeId =
   | 'hoang_bags'
   | 'hoang_scent'
   | 'momo_sontung'
-  | 'momo_pillow';
+  | 'momo_pillow'
+  | 'chi_nhi_chair'
+  | 'chi_nhi_studio';
 
 interface MascotDialogueChoice {
   label: string;
@@ -85,6 +87,39 @@ function getDialogueForMascot(
       },
     };
     return nodes[nodeId] ?? nodes.start!;
+  }
+
+  if (mascotId === 'chi_nhi') {
+    const chiNhiNodes: Partial<Record<MascotNodeId, MascotDialogueNode>> = {
+      start: {
+        message: `Chào ${playerName} nhé! Chị là Nhi, lúc rảnh chị hay ra chiếc ghế xích đu mây đen bên hồ cá Koi này ngồi đung đưa hóng gió cho thư giãn. Lúc nào cần tiếp nước hoặc kiểm tra mẫu mới thì chị ghé vào Studio một lát rồi lại ra chill tiếp ✨`,
+        choices: [
+          { label: 'Ghế xích đu này ngồi có êm không chị Nhi?', next: 'chi_nhi_chair' },
+          { label: 'Khi vào trong Studio chị thường làm gì thế?', next: 'chi_nhi_studio' },
+          { label: 'Vào Studio pha chế tinh dầu thử ngay!', action: 'enter_studio', highlight: true },
+          { label: 'Để chị Nhi ngồi chill tiếp nhé!', action: 'close' },
+        ],
+      },
+      chi_nhi_chair: {
+        message:
+          'Êm lắm luôn! Chiếc ghế xích đu hình quả trứng đan mây đen này đung đưa lên xuống nhẹ nhàng, ngồi đây nghe tiếng nước hồ cá Koi ngay bên cạnh với ngửi hương hoa vườn Miyako là quên hết mệt mỏi. Lát nữa lúc chị vào Studio thì bạn cũng có thể bấm E ngồi thử lên ghế đó nha!',
+        choices: [
+          { label: 'Trong Studio chị hay phụ việc gì vậy?', next: 'chi_nhi_studio' },
+          { label: 'Quay lại hỏi chuyện khác', next: 'start' },
+          { label: 'Cảm ơn chị Nhi nha!', action: 'close', highlight: true },
+        ],
+      },
+      chi_nhi_studio: {
+        message:
+          'Mỗi lần đứng dậy vào Studio là chị phụ kiểm tra các nốt hương hoa cỏ nhẹ nhàng như Trà Trắng, Ngọc Lan Tây với Hoa Nhài, nghỉ ngơi uống ly trà mát rồi lại thong thả đi ra vườn ngồi hít thở không khí trong lành tiếp!',
+        choices: [
+          { label: 'Vào Studio khám phá các nốt hương cùng chị!', action: 'enter_studio', highlight: true },
+          { label: 'Quay lại menu chính', next: 'start' },
+          { label: 'Chúc chị Nhi thư giãn vui vẻ!', action: 'close' },
+        ],
+      },
+    };
+    return chiNhiNodes[nodeId] ?? chiNhiNodes.start!;
   }
 
   if (mascotId === 'momo') {
@@ -265,9 +300,11 @@ function MascotPortrait3D({
   const bgGradient =
     mascotId === 'chi_nha'
       ? 'radial-gradient(circle at 50% 45%, #F0FDFB 0%, #D5F3EE 62%, #B4E5DE 100%)'
-      : mascotId === 'momo'
-        ? 'radial-gradient(circle at 50% 45%, #FFFDF2 0%, #FEF0BA 62%, #FDE07E 100%)'
-        : 'radial-gradient(circle at 50% 45%, #FFF8EE 0%, #FFE4C2 62%, #FDCF9B 100%)';
+      : mascotId === 'chi_nhi'
+        ? 'radial-gradient(circle at 50% 45%, #F8FAFC 0%, #E2E8F0 62%, #CBD5E1 100%)'
+        : mascotId === 'momo'
+          ? 'radial-gradient(circle at 50% 45%, #FFFDF2 0%, #FEF0BA 62%, #FDE07E 100%)'
+          : 'radial-gradient(circle at 50% 45%, #FFF8EE 0%, #FFE4C2 62%, #FDCF9B 100%)';
 
   return (
     <div
@@ -334,9 +371,11 @@ export function CourtyardMascotDialogueModal() {
   const badgeTitle =
     activeMascot === 'chi_nha'
       ? 'CHỊ NHÃ • CHĂM SÓC HỒ CÁ KOI'
-      : activeMascot === 'momo'
-        ? 'MO MO • CHÚ CHÓ SHIBA MIYAKO HOME'
-        : 'HOÀNG • GIAO HÀNG MIYAKO HOME';
+      : activeMascot === 'chi_nhi'
+        ? 'CHỊ NHI • THƯ GIÃN BÊN HỒ CÁ KOI'
+        : activeMascot === 'momo'
+          ? 'MO MO • CHÚ CHÓ SHIBA MIYAKO HOME'
+          : 'HOÀNG • GIAO HÀNG MIYAKO HOME';
 
   const currentNode = getDialogueForMascot(activeMascot, nodeId, playerName);
 
@@ -366,9 +405,11 @@ export function CourtyardMascotDialogueModal() {
       aria-label={`Trò chuyện cùng ${
         activeMascot === 'chi_nha'
           ? 'Chị Nhã'
-          : activeMascot === 'momo'
-            ? 'Mo Mo'
-            : 'Hoàng'
+          : activeMascot === 'chi_nhi'
+            ? 'Chị Nhi'
+            : activeMascot === 'momo'
+              ? 'Mo Mo'
+              : 'Hoàng'
       }`}
       onClick={() => {
         soundEngine.playUiClick();

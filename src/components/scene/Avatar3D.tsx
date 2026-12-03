@@ -23,6 +23,103 @@ const ENV_INTENSITY_BY_TIER: Record<GraphicsTier, number> = {
   ultra: 1.38,
 };
 
+export interface SeatedLegRig {
+  legL: THREE.Object3D | null;
+  legR: THREE.Object3D | null;
+  footL: THREE.Object3D | null;
+  footR: THREE.Object3D | null;
+  restLegL: THREE.Quaternion;
+  restLegR: THREE.Quaternion;
+  restFootL: THREE.Quaternion;
+  restFootR: THREE.Quaternion;
+}
+
+export interface SeatedLegScratch {
+  axisX: THREE.Vector3;
+  axisZ: THREE.Vector3;
+  qPitch: THREE.Quaternion;
+  qSplay: THREE.Quaternion;
+  qDelta: THREE.Quaternion;
+  qTarget: THREE.Quaternion;
+  qFoot: THREE.Quaternion;
+}
+
+/** Captures the skeleton's leg and foot bones plus rest-pose quaternions for seated blending. */
+export function createSeatedLegRig(root: THREE.Object3D): SeatedLegRig {
+  const legL = root.getObjectByName('Leg_L') ?? null;
+  const legR = root.getObjectByName('Leg_R') ?? null;
+  const footL = root.getObjectByName('Foot_L') ?? null;
+  const footR = root.getObjectByName('Foot_R') ?? null;
+  return {
+    legL,
+    legR,
+    footL,
+    footR,
+    restLegL: legL ? legL.quaternion.clone() : new THREE.Quaternion(),
+    restLegR: legR ? legR.quaternion.clone() : new THREE.Quaternion(),
+    restFootL: footL ? footL.quaternion.clone() : new THREE.Quaternion(),
+    restFootR: footR ? footR.quaternion.clone() : new THREE.Quaternion(),
+  };
+}
+
+/** Allocates reusable math temporaries for procedural seated leg posing inside useFrame. */
+export function createSeatedLegScratch(): SeatedLegScratch {
+  return {
+    axisX: new THREE.Vector3(1, 0, 0),
+    axisZ: new THREE.Vector3(0, 0, 1),
+    qPitch: new THREE.Quaternion(),
+    qSplay: new THREE.Quaternion(),
+    qDelta: new THREE.Quaternion(),
+    qTarget: new THREE.Quaternion(),
+    qFoot: new THREE.Quaternion(),
+  };
+}
+
+/** Bends legs forward/upward with relaxed ankles and gentle swing while seated on a chair. */
+export function applySeatedLegPose(
+  rig: SeatedLegRig,
+  scratch: SeatedLegScratch,
+  blend: number,
+  elapsedTime: number,
+  isEggChair: boolean
+): void {
+  if (blend <= 0.002) return;
+  const { legL, legR, footL, footR, restLegL, restLegR, restFootL, restFootR } = rig;
+  const { axisX, axisZ, qPitch, qSplay, qDelta, qTarget, qFoot } = scratch;
+
+  const basePitch = isEggChair ? -1.38 : -1.28;
+  const dangleAmp = isEggChair ? 0.08 : 0.03;
+  const dangleFreq = isEggChair ? 1.9 : 1.35;
+  const pitchL = basePitch + Math.sin(elapsedTime * dangleFreq) * dangleAmp;
+  const pitchR = basePitch + Math.sin(elapsedTime * dangleFreq + 1.1) * dangleAmp;
+
+  if (legL) {
+    qPitch.setFromAxisAngle(axisX, pitchL);
+    qSplay.setFromAxisAngle(axisZ, 0.14);
+    qDelta.copy(qSplay).multiply(qPitch);
+    qTarget.copy(qDelta).multiply(restLegL);
+    legL.quaternion.slerp(qTarget, blend);
+  }
+  if (legR) {
+    qPitch.setFromAxisAngle(axisX, pitchR);
+    qSplay.setFromAxisAngle(axisZ, -0.14);
+    qDelta.copy(qSplay).multiply(qPitch);
+    qTarget.copy(qDelta).multiply(restLegR);
+    legR.quaternion.slerp(qTarget, blend);
+  }
+  if (footL || footR) {
+    qFoot.setFromAxisAngle(axisX, 0.30);
+    if (footL) {
+      qTarget.copy(restFootL).multiply(qFoot);
+      footL.quaternion.slerp(qTarget, blend);
+    }
+    if (footR) {
+      qTarget.copy(restFootR).multiply(qFoot);
+      footR.quaternion.slerp(qTarget, blend);
+    }
+  }
+}
+
 function RiggedMascotGLB({
   isMoving,
   isRunning,
@@ -84,6 +181,10 @@ function RiggedMascotGLB({
       restForeR: foreR ? foreR.quaternion.clone() : new THREE.Quaternion(),
     };
   }, [clonedScene]);
+
+  const legRig = useMemo(() => createSeatedLegRig(clonedScene), [clonedScene]);
+  const legScratchRef = useRef<SeatedLegScratch>(createSeatedLegScratch());
+  const sitLegBlendRef = useRef(0);
 
   const { actions } = useAnimations(sanitizedAnimations, modelRef);
 
@@ -169,11 +270,27 @@ function RiggedMascotGLB({
   }, [actions, isMoving, isRunning, isSeated, isJumping, jumpCount]);
 
   useFrame((state, delta) => {
+    const dt = Math.min(0.05, delta);
+    const seatedNow = isLocalPlayer ? Boolean(motionBridge.playerSeatedStoolId) : isSeated;
+    sitLegBlendRef.current = THREE.MathUtils.lerp(
+      sitLegBlendRef.current,
+      seatedNow ? 1 : 0,
+      Math.min(1, dt * 10)
+    );
+    const isEggChair =
+      isLocalPlayer && motionBridge.playerSeatedStoolId === 'garden_egg_chair';
+    applySeatedLegPose(
+      legRig,
+      legScratchRef.current,
+      sitLegBlendRef.current,
+      state.clock.elapsedTime,
+      isEggChair
+    );
+
     if (!isLocalPlayer) return;
     const { upperL, upperR, foreL, foreR, restUpperL, restUpperR, restForeL, restForeR } = armRig;
     if (!upperL || !upperR) return;
 
-    const dt = Math.min(0.05, delta);
     const jumping = motionBridge.playerJumping;
     const velY = motionBridge.playerJumpVelY;
     const landingTimer = motionBridge.playerJumpLandingTimer;
@@ -516,7 +633,11 @@ export const Avatar3D = memo(function Avatar3D({
     if (isJumping) {
       bodyRef.current.position.y = jumpY;
     } else {
-      const targetBodyY = isSeated ? 0.24 : jumpY;
+      const targetBodyY = isSeated
+        ? isLocalPlayer && motionBridge.playerSeatedStoolId === 'garden_egg_chair'
+          ? 0.24 + motionBridge.eggChairBobY
+          : 0.24
+        : jumpY;
       bodyRef.current.position.y = THREE.MathUtils.lerp(
         bodyRef.current.position.y,
         targetBodyY,

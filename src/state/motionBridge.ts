@@ -200,7 +200,10 @@ export const motionBridge = {
     chi_nha: { active: true, x: -1.58, z: 7.62 },
     hoang: { active: true, x: 0.0, z: 7.4 },
     momo: { active: true, x: 0.85, z: 5.2 },
+    chi_nhi: { active: true, x: -5.88, z: 7.25 },
   },
+  eggChairOccupiedByChiNhi: true,
+  eggChairBobY: 0,
 };
 
 const TRUCK_SIDE_PAD = 0.26;
@@ -799,6 +802,9 @@ export function isNearStudioGuide(x: number, z: number): boolean {
 }
 
 export function isGardenSeatOccupiedByBot(seatId: string): boolean {
+  if (seatId === 'garden_egg_chair' && motionBridge.eggChairOccupiedByChiNhi) {
+    return true;
+  }
   return Object.values(motionBridge.gardenBots).some(
     (botState) => botState.seatedSeatId === seatId
   );

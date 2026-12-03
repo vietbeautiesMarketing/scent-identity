@@ -497,6 +497,7 @@ export function StudioCourtyard3D() {
         ['chi_nha', motionBridge.courtyardMascots.chi_nha],
         ['hoang', motionBridge.courtyardMascots.hoang],
         ['momo', motionBridge.courtyardMascots.momo],
+        ['chi_nhi', motionBridge.courtyardMascots.chi_nhi],
       ];
       for (const [id, m] of entries) {
         if (!m.active) continue;

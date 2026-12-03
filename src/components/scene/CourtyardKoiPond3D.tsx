@@ -5,9 +5,17 @@ import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { motionBridge } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import {
+  applySeatedLegPose,
+  createSeatedLegRig,
+  createSeatedLegScratch,
+  SeatedLegScratch,
+} from './Avatar3D';
 
 const MASCOT_MODEL_URL = '/models/miyako-mascot.glb';
+const GUIDE_MODEL_URL = '/models/Mascot_Guide.glb';
 useGLTF.preload(MASCOT_MODEL_URL);
+useGLTF.preload(GUIDE_MODEL_URL);
 
 const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => null;
 
@@ -823,6 +831,345 @@ function KoiFeederMascot({
   );
 }
 
+const CHI_NHI_SEAT_POS: [number, number] = [-5.88, 7.25];
+const CHI_NHI_WAIT_POS: [number, number] = [-5.32, 7.42];
+const CHI_NHI_SEAT_ROT_Y = 1.25;
+const CHI_NHI_SEAT_Y = 0.24;
+
+const CHI_NHI_TO_STUDIO_PATH: Array<[number, number]> = [
+  CHI_NHI_WAIT_POS,
+  [-5.32, 3.35],
+  [-1.45, 3.25],
+  [0.0, 2.35],
+  STUDIO_DOOR_WAYPOINT,
+];
+
+const CHI_NHI_TO_CHAIR_PATH: Array<[number, number]> = [
+  [0.0, 2.35],
+  [-1.45, 3.25],
+  [-5.32, 3.35],
+  CHI_NHI_WAIT_POS,
+];
+
+type ChiNhiPhase = 'chilling' | 'walking_to_studio' | 'inside_studio' | 'walking_to_chair' | 'waiting_chair';
+
+function ChiNhiChillMascot() {
+  const { scene, animations } = useGLTF(GUIDE_MODEL_URL);
+  const clonedScene = useMemo(() => cloneSkeleton(scene), [scene]);
+  const rootRef = useRef<THREE.Group>(null);
+  const modelRef = useRef<THREE.Group>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
+
+  const [animMode, setAnimMode] = useState<'idle' | 'walk'>('idle');
+  const [labelVisible, setLabelVisible] = useState(true);
+
+  const stateRef = useRef<{
+    phase: ChiNhiPhase;
+    phaseElapsed: number;
+    x: number;
+    y: number;
+    z: number;
+    rotY: number;
+    waypointIdx: number;
+    opacity: number;
+  }>({
+    phase: 'chilling',
+    phaseElapsed: 0,
+    x: CHI_NHI_SEAT_POS[0],
+    y: CHI_NHI_SEAT_Y,
+    z: CHI_NHI_SEAT_POS[1],
+    rotY: CHI_NHI_SEAT_ROT_Y,
+    waypointIdx: 0,
+    opacity: 1,
+  });
+
+  const legRig = useMemo(() => createSeatedLegRig(clonedScene), [clonedScene]);
+  const legScratchRef = useRef<SeatedLegScratch>(createSeatedLegScratch());
+  const sitLegBlendRef = useRef(1);
+
+  const { actions } = useAnimations(animations, modelRef);
+
+  const fadeMaterials = useMemo(() => {
+    const mats: THREE.Material[] = [];
+    clonedScene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.raycast = NOOP_RAYCAST;
+
+      if (Array.isArray(mesh.material)) {
+        const clonedMats = mesh.material.map((m) => m.clone());
+        mesh.material = clonedMats;
+        mats.push(...clonedMats);
+      } else if (mesh.material) {
+        const clonedMat = mesh.material.clone();
+        mesh.material = clonedMat;
+        mats.push(clonedMat);
+      }
+    });
+    return mats;
+  }, [clonedScene]);
+
+  useEffect(() => {
+    motionBridge.eggChairOccupiedByChiNhi = true;
+    motionBridge.courtyardMascots.chi_nhi = {
+      active: true,
+      x: CHI_NHI_SEAT_POS[0],
+      z: CHI_NHI_SEAT_POS[1],
+    };
+    return () => {
+      motionBridge.eggChairOccupiedByChiNhi = false;
+      motionBridge.courtyardMascots.chi_nhi.active = false;
+      for (const m of fadeMaterials) {
+        m.dispose();
+      }
+    };
+  }, [fadeMaterials]);
+
+  useEffect(() => {
+    const walkAction = actions['Guide_Walk'] ?? actions['Walk'];
+    const idleAction = actions['Guide_Idle'] ?? actions['Idle'];
+    const target = animMode === 'walk' ? (walkAction ?? idleAction) : (idleAction ?? walkAction);
+
+    for (const act of [idleAction, walkAction]) {
+      if (act && act !== target) {
+        act.fadeOut(0.18);
+      }
+    }
+    if (target) {
+      target.setLoop(THREE.LoopRepeat, Infinity);
+      target
+        .reset()
+        .setEffectiveTimeScale(animMode === 'walk' ? 0.95 : 1.0)
+        .fadeIn(0.18)
+        .play();
+    }
+    return () => {
+      target?.fadeOut(0.16);
+    };
+  }, [actions, animMode]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(0.05, delta);
+    const nav = stateRef.current;
+    const storeState = useWorkshopStore.getState();
+
+    const applyChillLegBlend = () => {
+      sitLegBlendRef.current = THREE.MathUtils.lerp(
+        sitLegBlendRef.current,
+        nav.phase === 'chilling' ? 1 : 0,
+        Math.min(1, dt * 9)
+      );
+      applySeatedLegPose(
+        legRig,
+        legScratchRef.current,
+        sitLegBlendRef.current,
+        state.clock.elapsedTime,
+        true
+      );
+    };
+
+    if (storeState.activeCourtyardMascotDialogue === 'chi_nhi') {
+      if (animMode !== 'idle') setAnimMode('idle');
+      if (nav.phase === 'chilling' && rootRef.current) {
+        nav.y = CHI_NHI_SEAT_Y + motionBridge.eggChairBobY;
+        rootRef.current.position.set(nav.x, nav.y, nav.z);
+      }
+      applyChillLegBlend();
+      return;
+    }
+
+    nav.phaseElapsed += dt;
+
+    if (nav.phase === 'chilling') {
+      motionBridge.eggChairOccupiedByChiNhi = true;
+      nav.x = CHI_NHI_SEAT_POS[0];
+      nav.z = CHI_NHI_SEAT_POS[1];
+      nav.y = CHI_NHI_SEAT_Y + motionBridge.eggChairBobY;
+      nav.rotY = CHI_NHI_SEAT_ROT_Y;
+      nav.opacity = 1;
+
+      if (nav.phaseElapsed >= 20.0) {
+        nav.phase = 'walking_to_studio';
+        nav.phaseElapsed = 0;
+        nav.waypointIdx = 0;
+        motionBridge.eggChairOccupiedByChiNhi = false;
+        setAnimMode('walk');
+      }
+    } else if (nav.phase === 'walking_to_studio') {
+      motionBridge.eggChairOccupiedByChiNhi = false;
+      const wp = CHI_NHI_TO_STUDIO_PATH[nav.waypointIdx];
+      if (!wp) {
+        nav.phase = 'inside_studio';
+        nav.phaseElapsed = 0;
+        nav.y = 0;
+        nav.opacity = 0;
+        setAnimMode('idle');
+        setLabelVisible(false);
+      } else {
+        const dx = wp[0] - nav.x;
+        const dz = wp[1] - nav.z;
+        const dist = Math.hypot(dx, dz);
+        const speed = 1.65;
+        if (dist <= 0.1) {
+          nav.x = wp[0];
+          nav.z = wp[1];
+          nav.waypointIdx += 1;
+        } else {
+          nav.x += (dx / dist) * Math.min(dist, speed * dt);
+          nav.z += (dz / dist) * Math.min(dist, speed * dt);
+          const desiredYaw = Math.atan2(dx, dz);
+          let diff = desiredYaw - nav.rotY;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          nav.rotY += diff * Math.min(1, dt * 7);
+        }
+        nav.y = THREE.MathUtils.lerp(nav.y, 0, Math.min(1, dt * 6));
+        nav.opacity =
+          nav.z < 1.72 ? THREE.MathUtils.clamp((nav.z - 0.94) / 0.78, 0, 1) : 1;
+      }
+    } else if (nav.phase === 'inside_studio') {
+      motionBridge.eggChairOccupiedByChiNhi = false;
+      nav.opacity = 0;
+      if (nav.phaseElapsed >= 16.0) {
+        nav.phase = 'walking_to_chair';
+        nav.phaseElapsed = 0;
+        nav.x = STUDIO_DOOR_WAYPOINT[0];
+        nav.y = 0;
+        nav.z = STUDIO_DOOR_WAYPOINT[1];
+        nav.rotY = 0;
+        nav.opacity = 0;
+        nav.waypointIdx = 0;
+        setAnimMode('walk');
+        setLabelVisible(true);
+      }
+    } else if (nav.phase === 'walking_to_chair') {
+      motionBridge.eggChairOccupiedByChiNhi = false;
+      const wp = CHI_NHI_TO_CHAIR_PATH[nav.waypointIdx];
+      if (!wp) {
+        if (storeState.seatedGardenSeatId === 'garden_egg_chair') {
+          nav.phase = 'waiting_chair';
+          nav.phaseElapsed = 0;
+          setAnimMode('idle');
+        } else {
+          // Final calm step onto the hanging egg chair
+          const dx = CHI_NHI_SEAT_POS[0] - nav.x;
+          const dz = CHI_NHI_SEAT_POS[1] - nav.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist <= 0.08) {
+            nav.x = CHI_NHI_SEAT_POS[0];
+            nav.z = CHI_NHI_SEAT_POS[1];
+            nav.y = CHI_NHI_SEAT_Y + motionBridge.eggChairBobY;
+            nav.rotY = CHI_NHI_SEAT_ROT_Y;
+            nav.phase = 'chilling';
+            nav.phaseElapsed = 0;
+            motionBridge.eggChairOccupiedByChiNhi = true;
+            setAnimMode('idle');
+          } else {
+            const speed = 1.4;
+            nav.x += (dx / dist) * Math.min(dist, speed * dt);
+            nav.z += (dz / dist) * Math.min(dist, speed * dt);
+            nav.y = THREE.MathUtils.lerp(nav.y, CHI_NHI_SEAT_Y, Math.min(1, dt * 6));
+            const desiredYaw = Math.atan2(dx, dz);
+            let diff = desiredYaw - nav.rotY;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            nav.rotY += diff * Math.min(1, dt * 7);
+          }
+        }
+      } else {
+        const dx = wp[0] - nav.x;
+        const dz = wp[1] - nav.z;
+        const dist = Math.hypot(dx, dz);
+        const speed = 1.65;
+        if (dist <= 0.1) {
+          nav.x = wp[0];
+          nav.z = wp[1];
+          nav.waypointIdx += 1;
+        } else {
+          nav.x += (dx / dist) * Math.min(dist, speed * dt);
+          nav.z += (dz / dist) * Math.min(dist, speed * dt);
+          const desiredYaw = Math.atan2(dx, dz);
+          let diff = desiredYaw - nav.rotY;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          nav.rotY += diff * Math.min(1, dt * 7);
+        }
+        nav.opacity =
+          nav.z < 1.72 ? THREE.MathUtils.clamp((nav.z - 0.94) / 0.78, 0, 1) : 1;
+      }
+    } else if (nav.phase === 'waiting_chair') {
+      motionBridge.eggChairOccupiedByChiNhi = false;
+      nav.opacity = 1;
+      nav.y = 0;
+      const dx = CHI_NHI_SEAT_POS[0] - nav.x;
+      const dz = CHI_NHI_SEAT_POS[1] - nav.z;
+      const desiredYaw = Math.atan2(dx, dz);
+      let diff = desiredYaw - nav.rotY;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      nav.rotY += diff * Math.min(1, dt * 5);
+      if (storeState.seatedGardenSeatId !== 'garden_egg_chair') {
+        nav.phase = 'walking_to_chair';
+        nav.waypointIdx = CHI_NHI_TO_CHAIR_PATH.length;
+        setAnimMode('walk');
+      }
+    }
+
+    const alpha = nav.phase === 'inside_studio' ? 0 : nav.opacity;
+    const isTrans = alpha < 0.995;
+    for (const mat of fadeMaterials) {
+      if (mat.transparent !== isTrans) {
+        mat.transparent = isTrans;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = alpha;
+      mat.depthWrite = alpha > 0.65;
+    }
+
+    if (labelRef.current) {
+      labelRef.current.style.opacity = alpha.toFixed(3);
+    }
+
+    if (rootRef.current) {
+      rootRef.current.visible = alpha > 0.02;
+      rootRef.current.position.set(nav.x, nav.y, nav.z);
+      rootRef.current.rotation.y = nav.rotY;
+    }
+
+    applyChillLegBlend();
+
+    motionBridge.courtyardMascots.chi_nhi.active = alpha > 0.25;
+    motionBridge.courtyardMascots.chi_nhi.x = nav.x;
+    motionBridge.courtyardMascots.chi_nhi.z = nav.z;
+  });
+
+  return (
+    <group
+      ref={rootRef}
+      position={[CHI_NHI_SEAT_POS[0], CHI_NHI_SEAT_Y, CHI_NHI_SEAT_POS[1]]}
+      rotation={[0, CHI_NHI_SEAT_ROT_Y, 0]}
+    >
+      <group ref={modelRef} scale={0.9}>
+        <primitive object={clonedScene} />
+      </group>
+
+      {labelVisible && (
+        <Html position={[0, 1.54, 0]} center zIndexRange={[2, 0]}>
+          <div
+            ref={labelRef}
+            className="pointer-events-none whitespace-nowrap rounded-full bg-[#1C1626]/85 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 border border-amber-300/35 shadow-sm"
+          >
+            Chị Nhi
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
 function getWovenRattanTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const size = 256;
@@ -889,7 +1236,12 @@ function HangingEggChair() {
   useFrame((state) => {
     if (!basketPivotRef.current) return;
     const t = state.clock.elapsedTime;
-    const swayAmp = isSeatedHere ? 0.045 : 0.022;
+    const isOccupied = isSeatedHere || motionBridge.eggChairOccupiedByChiNhi;
+    const swayAmp = isOccupied ? 0.048 : 0.02;
+    const bobAmp = isOccupied ? 0.032 : 0.014;
+    const bobY = Math.sin(t * 1.9) * bobAmp;
+    motionBridge.eggChairBobY = bobY;
+    basketPivotRef.current.position.y = 1.94 + bobY;
     basketPivotRef.current.rotation.z = Math.sin(t * 1.15) * swayAmp;
     basketPivotRef.current.rotation.x = Math.cos(t * 0.85) * (swayAmp * 0.45);
   });
@@ -1268,6 +1620,7 @@ export const CourtyardKoiPond3D = memo(function CourtyardKoiPond3D() {
       {/* Autonomous Miyako Mascot feeding the Koi & returning inside the Studio */}
       <Suspense fallback={null}>
         <KoiFeederMascot pondStateRef={pondStateRef} />
+        <ChiNhiChillMascot />
       </Suspense>
     </group>
   );
