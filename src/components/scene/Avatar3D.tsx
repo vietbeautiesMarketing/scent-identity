@@ -25,6 +25,7 @@ const ENV_INTENSITY_BY_TIER: Record<GraphicsTier, number> = {
 
 function RiggedMascotGLB({
   isMoving,
+  isRunning,
   isSeated,
   isJumping,
   jumpCount,
@@ -32,6 +33,7 @@ function RiggedMascotGLB({
   resolvedTier,
 }: {
   isMoving: boolean;
+  isRunning: boolean;
   isSeated: boolean;
   isJumping: boolean;
   jumpCount: number;
@@ -44,18 +46,23 @@ function RiggedMascotGLB({
   const sanitizedAnimations = useMemo(
     () =>
       animations.map((clip) => {
-        if (clip.name !== 'Jump') return clip;
+        if (clip.name !== 'Jump' && clip.name !== 'Run') return clip;
         const cloned = clip.clone();
-        // Remove baked Hips horizontal lunge & old twist-only arm tracks so jump physics & natural arm swing drive them
-        cloned.tracks = cloned.tracks.filter(
-          (track) =>
-            track.name !== 'Hips.position' &&
-            !track.name.endsWith('.Hips.position') &&
-            track.name !== 'UpperArm_L.quaternion' &&
-            !track.name.endsWith('.UpperArm_L.quaternion') &&
-            track.name !== 'UpperArm_R.quaternion' &&
-            !track.name.endsWith('.UpperArm_R.quaternion')
-        );
+        // Remove baked Hips horizontal lunge & old Jump twist-only arm tracks
+        cloned.tracks = cloned.tracks.filter((track) => {
+          const isHipsPos =
+            track.name === 'Hips.position' || track.name.endsWith('.Hips.position');
+          if (isHipsPos) return false;
+          if (clip.name === 'Jump') {
+            const isArmQuat =
+              track.name === 'UpperArm_L.quaternion' ||
+              track.name.endsWith('.UpperArm_L.quaternion') ||
+              track.name === 'UpperArm_R.quaternion' ||
+              track.name.endsWith('.UpperArm_R.quaternion');
+            if (isArmQuat) return false;
+          }
+          return true;
+        });
         return cloned;
       }),
     [animations]
@@ -81,6 +88,7 @@ function RiggedMascotGLB({
   const { actions } = useAnimations(sanitizedAnimations, modelRef);
 
   const armBlendRef = useRef(0);
+  const runElbowBlendRef = useRef(0);
   const smoothedPitchLRef = useRef(0);
   const smoothedPitchRRef = useRef(0);
   const smoothedRaiseLRef = useRef(0);
@@ -117,12 +125,13 @@ function RiggedMascotGLB({
 
   useEffect(() => {
     const walkAction = actions['Walk'] ?? actions['Run'];
+    const runAction = actions['Run'];
     const idleAction = actions['Idle'];
     const jumpAction = actions['Jump'];
 
     if (isJumping && !isSeated && jumpAction) {
       walkAction?.fadeOut(0.08);
-      actions['Run']?.fadeOut(0.08);
+      runAction?.fadeOut(0.08);
       idleAction?.fadeOut(0.08);
       jumpAction.reset();
       jumpAction.setLoop(THREE.LoopOnce, 1);
@@ -135,21 +144,29 @@ function RiggedMascotGLB({
 
     jumpAction?.fadeOut(0.12);
 
-    const targetAction = isMoving && !isSeated ? (walkAction ?? idleAction) : (idleAction ?? walkAction);
-    const prevAction = targetAction === walkAction ? idleAction : walkAction;
+    const targetAction =
+      isMoving && !isSeated
+        ? isRunning && runAction
+          ? runAction
+          : (walkAction ?? runAction ?? idleAction)
+        : (idleAction ?? walkAction);
+    const timeScale =
+      isMoving && !isSeated ? (isRunning && runAction ? 1.22 : 1.15) : 1;
 
-    if (prevAction) {
-      prevAction.fadeOut(0.2);
+    for (const action of [idleAction, walkAction, runAction]) {
+      if (action && action !== targetAction) {
+        action.fadeOut(0.15);
+      }
     }
     if (targetAction) {
       targetAction.setLoop(THREE.LoopRepeat, Infinity);
-      targetAction.reset().setEffectiveTimeScale(isMoving && !isSeated ? 1.15 : 1).fadeIn(0.2).play();
+      targetAction.reset().setEffectiveTimeScale(timeScale).fadeIn(0.15).play();
     }
 
     return () => {
       targetAction?.fadeOut(0.15);
     };
-  }, [actions, isMoving, isSeated, isJumping, jumpCount]);
+  }, [actions, isMoving, isRunning, isSeated, isJumping, jumpCount]);
 
   useFrame((state, delta) => {
     if (!isLocalPlayer) return;
@@ -164,9 +181,28 @@ function RiggedMascotGLB({
     const currentJumpCount = motionBridge.playerJumpCount;
     const seated = Boolean(motionBridge.playerSeatedStoolId);
 
+    const sprintingOnGround =
+      !seated && !jumping && landingTimer <= 0 && motionBridge.playerRunning && moving;
+    runElbowBlendRef.current = THREE.MathUtils.lerp(
+      runElbowBlendRef.current,
+      sprintingOnGround ? 1 : 0,
+      Math.min(1, dt * (sprintingOnGround ? 12 : 10))
+    );
+
     const active = !seated && (jumping || landingTimer > 0);
     const blendAlpha = Math.min(1, dt * (active ? 16 : 10));
     armBlendRef.current = THREE.MathUtils.lerp(armBlendRef.current, active ? 1 : 0, blendAlpha);
+
+    const { axisX, axisZ, qPitch, qRaise, qDelta, qTarget, qElbow } = scratchRef.current;
+
+    if (runElbowBlendRef.current > 0.002 && armBlendRef.current < 0.95 && foreL && foreR) {
+      const sprintWeight = runElbowBlendRef.current * (1 - armBlendRef.current);
+      qElbow.setFromAxisAngle(axisX, -0.66);
+      qTarget.copy(restForeL).multiply(qElbow);
+      foreL.quaternion.slerp(qTarget, sprintWeight);
+      qTarget.copy(restForeR).multiply(qElbow);
+      foreR.quaternion.slerp(qTarget, sprintWeight);
+    }
 
     if (armBlendRef.current < 0.002) {
       armBlendRef.current = 0;
@@ -213,8 +249,6 @@ function RiggedMascotGLB({
     smoothedRaiseLRef.current = THREE.MathUtils.lerp(smoothedRaiseLRef.current, targetRaiseL, poseAlpha);
     smoothedRaiseRRef.current = THREE.MathUtils.lerp(smoothedRaiseRRef.current, targetRaiseR, poseAlpha);
     smoothedElbowRef.current = THREE.MathUtils.lerp(smoothedElbowRef.current, targetElbow, poseAlpha);
-
-    const { axisX, axisZ, qPitch, qRaise, qDelta, qTarget, qElbow } = scratchRef.current;
 
     qPitch.setFromAxisAngle(axisX, smoothedPitchLRef.current);
     qRaise.setFromAxisAngle(axisZ, smoothedRaiseLRef.current);
@@ -371,11 +405,20 @@ export const Avatar3D = memo(function Avatar3D({
   const targetSquashRef = useRef(new THREE.Vector3(1, 1, 1));
   const smoothRot = useRef(initialRotationY);
   const lastMovingRef = useRef(false);
+  const lastRunningRef = useRef(false);
   const lastSeatedRef = useRef(false);
   const lastJumpingRef = useRef(false);
   const lastJumpCountRef = useRef(0);
+  const dustRefs = useRef<(THREE.Mesh | null)[]>([null, null, null]);
+  const dustMatRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([null, null, null]);
+  const dustPoolRef = useRef(
+    Array.from({ length: 3 }, () => ({ age: 1, maxAge: 0.34, x: 0, y: 0, z: 0 }))
+  );
+  const dustSpawnTimerRef = useRef(0);
+  const dustNextIdxRef = useRef(0);
 
   const [isMovingState, setIsMovingState] = useState(false);
+  const [isRunningState, setIsRunningState] = useState(false);
   const [isSeatedState, setIsSeatedState] = useState(false);
   const [isJumpingState, setIsJumpingState] = useState(false);
   const [jumpCountState, setJumpCountState] = useState(0);
@@ -387,8 +430,9 @@ export const Avatar3D = memo(function Avatar3D({
     }
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (!groupRef.current || !bodyRef.current) return;
+    const dt = Math.min(0.05, delta);
 
     let livePos = initialPosition;
     let liveTarget = initialPosition;
@@ -436,10 +480,15 @@ export const Avatar3D = memo(function Avatar3D({
       (isLocalPlayer
         ? motionBridge.playerMoving
         : Math.hypot(liveTarget[0] - livePos[0], liveTarget[2] - livePos[2]) > 0.12);
+    const isRunning = isLocalPlayer && !isSeated && !isJumping && motionBridge.playerRunning && moving;
 
     if (moving !== lastMovingRef.current) {
       lastMovingRef.current = moving;
       setIsMovingState(moving);
+    }
+    if (isRunning !== lastRunningRef.current) {
+      lastRunningRef.current = isRunning;
+      setIsRunningState(isRunning);
     }
     if (isSeated !== lastSeatedRef.current) {
       lastSeatedRef.current = isSeated;
@@ -474,6 +523,55 @@ export const Avatar3D = memo(function Avatar3D({
         targetSquashRef.current.set(1, 1, 1);
       }
       squashRef.current.scale.lerp(targetSquashRef.current, Math.min(1, delta * 18));
+
+      const targetLeanX = isRunning ? 0.16 : 0;
+      squashRef.current.rotation.x = THREE.MathUtils.lerp(
+        squashRef.current.rotation.x,
+        targetLeanX,
+        Math.min(1, dt * 12)
+      );
+      const targetBounceY = isRunning
+        ? Math.abs(Math.sin(state.clock.getElapsedTime() * 14.5)) * 0.065
+        : 0;
+      squashRef.current.position.y = THREE.MathUtils.lerp(
+        squashRef.current.position.y,
+        targetBounceY,
+        Math.min(1, dt * 18)
+      );
+    }
+
+    if (isLocalPlayer) {
+      if (isRunning) {
+        dustSpawnTimerRef.current += dt;
+        if (dustSpawnTimerRef.current >= 0.11) {
+          dustSpawnTimerRef.current = 0;
+          const slot = dustPoolRef.current[dustNextIdxRef.current];
+          dustNextIdxRef.current = (dustNextIdxRef.current + 1) % 3;
+          slot.age = 0;
+          slot.x = smoothPos.current.x - Math.sin(smoothRot.current) * 0.24;
+          slot.y = groundY + 0.08;
+          slot.z = smoothPos.current.z - Math.cos(smoothRot.current) * 0.24;
+        }
+      } else {
+        dustSpawnTimerRef.current = 0.09;
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const p = dustPoolRef.current[i];
+        const mesh = dustRefs.current[i];
+        const mat = dustMatRefs.current[i];
+        if (!mesh || !mat) continue;
+        if (p.age >= p.maxAge) {
+          mesh.visible = false;
+          continue;
+        }
+        p.age += dt;
+        const progress = Math.min(1, p.age / p.maxAge);
+        mesh.visible = true;
+        mesh.position.set(p.x, p.y + progress * 0.14, p.z);
+        mesh.scale.setScalar(0.45 + progress * 0.7);
+        mat.opacity = (1 - progress) * 0.55;
+      }
     }
 
     if (shadowRef.current && shadowMatRef.current) {
@@ -494,7 +592,30 @@ export const Avatar3D = memo(function Avatar3D({
   const ringColor = isLocalPlayer ? '#F97316' : avatar.outfitHex;
 
   return (
-    <group ref={groupRef}>
+    <>
+      {isLocalPlayer &&
+        [0, 1, 2].map((i) => (
+          <mesh
+            key={`sprint-dust-${i}`}
+            visible={false}
+            ref={(el) => {
+              dustRefs.current[i] = el;
+            }}
+            raycast={NOOP_RAYCAST}
+          >
+            <sphereGeometry args={[0.11, 8, 6]} />
+            <meshBasicMaterial
+              ref={(el) => {
+                dustMatRefs.current[i] = el;
+              }}
+              color="#FFF7ED"
+              transparent
+              opacity={0}
+              depthWrite={false}
+            />
+          </mesh>
+        ))}
+      <group ref={groupRef}>
       {/* Lightweight Low-Poly Hitbox Only for Interactive Avatars */}
       {onClick && (
         <mesh
@@ -554,6 +675,7 @@ export const Avatar3D = memo(function Avatar3D({
           <Suspense fallback={null}>
             <RiggedMascotGLB
               isMoving={isMovingState}
+              isRunning={isRunningState}
               isSeated={isSeatedState}
               isJumping={isJumpingState}
               jumpCount={jumpCountState}
@@ -606,5 +728,6 @@ export const Avatar3D = memo(function Avatar3D({
           <LocalPlayerKeyPrompts sceneArea={sceneArea} />
         )}
     </group>
+    </>
   );
 });

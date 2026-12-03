@@ -52,7 +52,6 @@ import {
   detectDeviceGraphicsPreset,
   getHigherGraphicsTier,
   getLowerGraphicsTier,
-  GRAPHICS_PRESETS,
   GraphicsMode,
   GraphicsTier,
   loadSavedGraphicsMode,
@@ -150,7 +149,6 @@ interface WorkshopState {
   autoUpgradeCeiling: GraphicsTier | null;
   graphicsReasonVi: string;
   liveFps: number;
-  toastMessage: string | null;
 
   // Actions
   startGame: () => void;
@@ -229,7 +227,6 @@ interface WorkshopState {
   autoDowngradeGraphicsTier: () => void;
   autoUpgradeGraphicsTier: () => void;
   setLiveFps: (fps: number) => void;
-  clearToast: () => void;
 }
 
 const INITIAL_DROPS: FormulaDrop[] = [
@@ -313,7 +310,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   autoUpgradeCeiling: null,
   graphicsReasonVi: initialGraphicsDetection.reasonVi,
   liveFps: 60,
-  toastMessage: null,
 
   startGame: () => {
     if (get().isTransitioningArea) return;
@@ -333,6 +329,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerPath = [];
       motionBridge.playerRotY = Math.PI;
       motionBridge.playerMoving = false;
+      motionBridge.playerRunning = false;
       motionBridge.playerSeatedStoolId = null;
       motionBridge.pendingSeatStoolId = null;
       resetPlayerJump();
@@ -346,8 +343,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         seatedStoolId: null,
         seatedGardenSeatId: null,
         nearbyGardenSeatId: null,
-        toastMessage:
-          'Bạn đang ở sân vườn Miyako Home • Ngồi ghế chill hoặc tới cửa bấm E để vào Studio 🌿',
       });
     }, 550);
 
@@ -393,7 +388,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       isOnboardingOpen: false,
       discoveryStage: 'ask_style',
       isWhisperDismissed: false,
-      toastMessage: `Chào ${cleanName}! Hãy dạo quanh Studio, ngắm 48 lọ tinh dầu hoặc nói chuyện cùng Hướng Dẫn Viên nhé ✨`,
     });
   },
 
@@ -463,7 +457,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         liveEvaluation: evaluateBlend(nextDrops, nextDesign),
         recommendedZodiacId: zodiac.id,
         isZodiacRevealOpen: false,
-        toastMessage: `Đã đặt 3 lọ BST ${zodiac.symbol} ${zodiac.nameVi} lên khay — hãy tự tay nhỏ từng giọt vào bình nhé!`,
       };
     });
     if (targetZone) {
@@ -495,13 +488,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         selectedFamilyFilter: targetZodiac.primaryFamily,
         selectedSubfamilyFilter: null,
         selectedLayerFilter: 'all',
-        toastMessage: `Đã mở Kệ 48 Tinh Dầu theo bản mệnh ${targetZodiac.symbol} ${targetZodiac.nameVi}!`,
       });
       get().goToZone('shelf');
-    } else {
-      set({
-        toastMessage: `Dấu hương bản mệnh gợi ý cho ${cleanName} là ${targetZodiac.symbol} ${targetZodiac.nameVi}`,
-      });
     }
   },
 
@@ -526,6 +514,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerPath = [];
       motionBridge.playerRotY = Math.PI;
       motionBridge.playerMoving = false;
+      motionBridge.playerRunning = false;
       motionBridge.playerSeatedStoolId = null;
       motionBridge.pendingSeatStoolId = null;
       resetPlayerJump();
@@ -536,7 +525,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         seatedStoolId: null,
         seatedGardenSeatId: null,
         nearbyGardenSeatId: null,
-        toastMessage: 'Chào mừng vào Miyako Home Studio! Khám phá kệ hương & bàn pha chế nhé ✨',
       });
     }, 550);
 
@@ -576,6 +564,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerPath = [];
       motionBridge.playerRotY = 0;
       motionBridge.playerMoving = false;
+      motionBridge.playerRunning = false;
       motionBridge.playerSeatedStoolId = null;
       motionBridge.pendingSeatStoolId = null;
       resetPlayerJump();
@@ -584,7 +573,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         activeZone: 'roam',
         seatedGardenSeatId: null,
         nearbyGardenSeatId: null,
-        toastMessage: 'Bạn đã mở cửa ra sân vườn trước Miyako Home Studio 🌿',
       });
     }, 550);
 
@@ -689,13 +677,13 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerPath = [];
       motionBridge.playerRotY = stool.facingRotY;
       motionBridge.playerMoving = false;
+      motionBridge.playerRunning = false;
       motionBridge.playerSeatedStoolId = stool.id;
       motionBridge.pendingSeatStoolId = null;
       resetPlayerJump();
       set({
         activeZone: 'roam',
         seatedStoolId: stool.id,
-        toastMessage: `Đã ngồi thư giãn tại ${stool.label} ✨`,
       });
     } else {
       setPlayerWalkTarget(stool.position[0], stool.position[2]);
@@ -730,9 +718,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       if (sameBenchAlt) {
         seat = sameBenchAlt;
       } else {
-        set({
-          toastMessage: `${requested.label} đang có bạn ngồi hết rồi, bạn thử ghế bên kia nhé! 🪑`,
-        });
         return;
       }
     }
@@ -750,12 +735,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerPath = [];
       motionBridge.playerRotY = seat.facingRotY;
       motionBridge.playerMoving = false;
+      motionBridge.playerRunning = false;
       motionBridge.playerSeatedStoolId = seat.id;
       motionBridge.pendingSeatStoolId = null;
       resetPlayerJump();
       set({
         seatedGardenSeatId: seat.id,
-        toastMessage: `Đã ngồi thư giãn tại ${seat.label} 🌿`,
       });
     } else {
       setCourtyardWalkTarget(seat.position[0], seat.position[2]);
@@ -803,7 +788,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       inspectedBotId: null,
       seatedStoolId: null,
       activeZone: 'bench',
-      toastMessage: `Đã lấy 3 lọ tinh dầu của ${bot.displayName} — hãy nhỏ giọt và khuấy nhé!`,
     });
   },
 
@@ -871,16 +855,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   addNoteToTray: (noteId) => {
     const state = get();
     const existing = state.drops.find((d) => d.noteId === noteId);
-    if (existing) {
-      set({
-        toastMessage: `${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'Tinh dầu'} đã nằm trên khay rồi!`,
-      });
-      return;
-    }
-    if (state.drops.length >= 3) {
-      set({
-        toastMessage: 'Khay chỉ giữ tối đa 3 lọ tinh dầu (Đầu – Giữa – Cuối) để mùi hài hòa nhất!',
-      });
+    if (existing || state.drops.length >= 3) {
       return;
     }
     const nextDrops = [...state.drops, { noteId, drops: 0 }];
@@ -888,7 +863,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     set({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
-      toastMessage: `Đã đặt ${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'tinh dầu'} vào khay`,
     });
   },
 
@@ -900,7 +874,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     set({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
-      toastMessage: `Đã nhấc ${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'tinh dầu'} khỏi khay`,
     });
   },
 
@@ -909,9 +882,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     const existing = state.drops.find((d) => d.noteId === noteId);
     if (!existing) {
       if (state.drops.length >= 3) {
-        set({
-          toastMessage: 'Khay chỉ giữ tối đa 3 lọ tinh dầu!',
-        });
         return;
       }
       const nextCount = Math.max(1, Math.min(6, amount));
@@ -929,9 +899,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
     const nextCount = Math.max(0, Math.min(6, existing.drops + amount));
     if (nextCount === existing.drops) {
-      set({
-        toastMessage: `${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'Nốt hương'} đã đạt tối đa 6 giọt!`,
-      });
       return;
     }
     const nextDrops = state.drops.map((d) =>
@@ -965,7 +932,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     set({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
-      toastMessage: 'Đã làm rỗng bình — hãy tự tay nhỏ lại từng giọt nhé!',
     });
   },
 
@@ -1007,9 +973,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     const state = get();
     const pouredDrops = state.drops.filter((d) => d.drops > 0);
     if (pouredDrops.length === 0) {
-      set({
-        toastMessage: 'Hãy nhỏ ít nhất 1 giọt tinh dầu vào bình trước khi hoàn tất nhé!',
-      });
       return;
     }
 
@@ -1118,7 +1081,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       inspectedDiffuserId: null,
       seatedStoolId: null,
       activeZone: 'bench',
-      toastMessage: `Đã đặt 3 lọ công thức của ${diffuser.creatorName} lên khay — tự tay nhỏ giọt nhé!`,
     });
   },
 
@@ -1215,10 +1177,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       graphicsMode: mode,
       resolvedGraphicsTier: resolved,
       autoUpgradeCeiling: null,
-      toastMessage:
-        mode === 'auto'
-          ? `Đồ họa Tự động: đang dùng mức ${GRAPHICS_PRESETS[resolved].shortLabelVi}`
-          : `Đã chuyển đồ họa sang mức ${GRAPHICS_PRESETS[resolved].labelVi}`,
     });
   },
 
@@ -1230,7 +1188,6 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     set({
       resolvedGraphicsTier: nextTier,
       autoUpgradeCeiling: nextTier,
-      toastMessage: `FPS giảm — tự động hạ đồ họa xuống ${GRAPHICS_PRESETS[nextTier].shortLabelVi} để mượt hơn`,
     });
   },
 
@@ -1245,11 +1202,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     }
     set({
       resolvedGraphicsTier: nextTier,
-      toastMessage: `Máy chạy mượt — tự động nâng đồ họa lên ${GRAPHICS_PRESETS[nextTier].shortLabelVi}`,
     });
   },
 
   setLiveFps: (liveFps) => set({ liveFps }),
-
-  clearToast: () => set({ toastMessage: null }),
 }));

@@ -357,13 +357,16 @@ class SoundEngine {
     this.playTone(620, 0.055, 'triangle', 0.045, 0, 440);
   }
 
-  /** Subtle oak-floor tap while walking */
-  playFootstep() {
+  /** Subtle oak-floor tap while walking or sprinting */
+  playFootstep(isRunning = false) {
     const now = Date.now();
-    if (now - this.lastFootstepMs < 340) return;
+    const minIntervalMs = isRunning ? 215 : 340;
+    if (now - this.lastFootstepMs < minIntervalMs) return;
     this.lastFootstepMs = now;
-    const pitch = 155 + Math.random() * 25;
-    this.playTone(pitch, 0.045, 'triangle', 0.025, 0, pitch * 0.72);
+    const basePitch = isRunning ? 185 : 155;
+    const pitch = basePitch + Math.random() * 25;
+    const gain = isRunning ? 0.032 : 0.025;
+    this.playTone(pitch, 0.045, 'triangle', gain, 0, pitch * 0.72);
   }
 
   /** Buoyant rising pitch glide when jumping */

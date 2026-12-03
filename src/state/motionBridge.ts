@@ -155,6 +155,11 @@ export const COURTYARD_PLATFORMS: PlatformSurface[] = [
   { id: 'garden_bed_right_top', minX: 2.02, maxX: 4.8, minZ: 4.05, maxZ: 9.25, topY: 0.38 },
 ];
 
+export const STUDIO_WALK_SPEED = 3.5;
+export const STUDIO_RUN_SPEED = 6.0;
+export const COURTYARD_WALK_SPEED = 3.8;
+export const COURTYARD_RUN_SPEED = 6.5;
+
 export const PLAYER_JUMP_VELOCITY = 6.3;
 export const PLAYER_JUMP_GRAVITY = 18.0;
 export const STEP_UP_TOLERANCE = 0.16;
@@ -165,6 +170,7 @@ export const motionBridge = {
   playerPath: [] as [number, number][],
   playerRotY: Math.PI,
   playerMoving: false,
+  playerRunning: false,
   playerJumpY: 0,
   playerGroundY: 0,
   playerJumpVelY: 0,

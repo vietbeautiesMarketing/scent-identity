@@ -17,8 +17,8 @@ export function CourtyardHUD() {
 
   return (
     <>
-      {/* Bottom-Center Interactive Door, Garden Bench Sit/Stand, or Walk Guide */}
-      <div className="pointer-events-auto fixed bottom-16 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-2 max-w-[92vw]">
+      {/* Bottom-Right Interactive Door, Garden Bench Sit/Stand, or Walk Guide */}
+      <div className="pointer-events-auto fixed bottom-16 sm:bottom-4 right-3 sm:right-4 z-30 flex flex-wrap items-center justify-end gap-2 max-w-[min(520px,calc(100vw-24px))]">
         {seatedGardenSeatId ? (
           <button
             type="button"
@@ -61,7 +61,7 @@ export function CourtyardHUD() {
             ) : (
               <div className="hidden md:flex glass-card rounded-full px-4 py-2 items-center gap-2 text-xs font-bold text-studio-ink shadow-lg border border-white/80">
                 <Footprints className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
-                <span>Dùng WASD hoặc chạm lối đi • Space để nhảy • Ngồi ghế chill cùng bạn</span>
+                <span>Dùng WASD di chuyển • Giữ Shift chạy nhanh • Space để nhảy</span>
               </div>
             )}
             <button

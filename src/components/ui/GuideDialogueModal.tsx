@@ -66,7 +66,7 @@ const DIALOGUE_NODES: Record<DialogueNodeId, DialogueNode> = {
   },
   how_to_play: {
     message:
-      'Bạn dùng WASD hoặc click xuống sàn để di chuyển, bấm Space để nhảy. Khi đứng gần Kệ Tinh Dầu, Bàn Pha Chế, Bàn Trưng Bày, ghế ngồi hay cửa ra vào, phím E sẽ hiện ngay bên cạnh để bạn tương tác. Gặp mình hoặc các bạn pha chế thì bấm F để trò chuyện nhé!',
+      'Bạn dùng WASD hoặc click xuống sàn để di chuyển, giữ Shift để chạy nhanh, bấm Space để nhảy. Khi đứng gần Kệ Tinh Dầu, Bàn Pha Chế, Bàn Trưng Bày, ghế ngồi hay cửa ra vào, phím E sẽ hiện ngay bên cạnh để bạn tương tác. Gặp mình hoặc các bạn pha chế thì bấm F để trò chuyện nhé!',
     choices: [
       { label: 'Đưa mình tới Kệ Tinh Dầu ngay', action: 'go_shelf', highlight: true },
       { label: 'Cách pha một bình hương chuẩn?', next: 'how_to_craft' },

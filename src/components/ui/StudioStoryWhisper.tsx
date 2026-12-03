@@ -218,12 +218,17 @@ export function StudioStoryWhisper() {
 
   if (discoveryStage === 'ask_style') {
     return (
-      <div className="pointer-events-auto fixed top-[64px] left-1/2 -translate-x-1/2 z-30 w-[560px] max-w-[calc(100vw-24px)] rounded-3xl bg-[#FFFDF9] border-2 border-orange-200 shadow-lg px-4 py-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-extrabold text-[#1E1726] flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#F97316]" />
-            Gợi ý từ Miyako: Trong 48 mùi hương, gu mùi nào hợp với {playerName} nhất?
-          </p>
+      <div className="pointer-events-auto fixed top-[60px] right-3 sm:right-4 z-30 w-[316px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#C2410C]">
+              <Sparkles className="w-3 h-3 text-[#F97316]" />
+              Gợi ý Miyako • 1/2
+            </span>
+            <p className="text-[13px] font-extrabold text-[#1E1726] leading-snug mt-0.5">
+              Gu mùi nào hợp với {playerName}?
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -231,22 +236,28 @@ export function StudioStoryWhisper() {
               dismissWhisper();
             }}
             aria-label="Ẩn gợi ý"
-            className="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500"
+            className="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {VISITOR_STYLE_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => answerDiscoveryStyle(opt.id)}
-              className="rounded-full bg-white hover:bg-orange-50 border border-stone-200 hover:border-orange-300 px-3 py-1 text-[11px] font-extrabold text-[#1E1726] transition"
-            >
-              {opt.emoji} {opt.labelVi}
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-1.5">
+          {VISITOR_STYLE_OPTIONS.map((opt, idx) => {
+            const isFullWidth = idx === VISITOR_STYLE_OPTIONS.length - 1;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => answerDiscoveryStyle(opt.id)}
+                className={`rounded-xl bg-white hover:bg-orange-50 border border-stone-200 hover:border-orange-300 px-2.5 py-2 text-[11px] font-extrabold text-[#1E1726] flex items-center gap-1.5 transition ${
+                  isFullWidth ? 'col-span-2 justify-center' : 'justify-start'
+                }`}
+              >
+                <span className="shrink-0">{opt.emoji}</span>
+                <span className="truncate">{opt.labelVi}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     );
@@ -254,12 +265,17 @@ export function StudioStoryWhisper() {
 
   if (discoveryStage === 'ask_space') {
     return (
-      <div className="pointer-events-auto fixed top-[64px] left-1/2 -translate-x-1/2 z-30 w-[560px] max-w-[calc(100vw-24px)] rounded-3xl bg-[#FFFDF9] border-2 border-orange-200 shadow-lg px-4 py-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-extrabold text-[#1E1726] flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#F97316]" />
-            Một bước nữa thôi: Bình tinh dầu hôm nay bạn muốn đặt ở không gian nào?
-          </p>
+      <div className="pointer-events-auto fixed top-[60px] right-3 sm:right-4 z-30 w-[316px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#C2410C]">
+              <Sparkles className="w-3 h-3 text-[#F97316]" />
+              Gợi ý Miyako • 2/2
+            </span>
+            <p className="text-[13px] font-extrabold text-[#1E1726] leading-snug mt-0.5">
+              Bạn đặt bình ở không gian nào?
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -267,18 +283,18 @@ export function StudioStoryWhisper() {
               dismissWhisper();
             }}
             aria-label="Ẩn gợi ý"
-            className="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500"
+            className="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {VISITOR_SPACE_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => answerDiscoverySpace(opt.id)}
-              className="rounded-full bg-white hover:bg-[#1C1626] hover:text-white border border-stone-200 px-3 py-1 text-[11px] font-extrabold text-[#1E1726] transition"
+              className="rounded-xl bg-white hover:bg-[#1C1626] hover:text-white border border-stone-200 px-2.5 py-2 text-[11px] font-extrabold text-[#1E1726] text-center transition"
             >
               {opt.labelVi}
             </button>

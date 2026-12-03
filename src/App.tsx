@@ -81,29 +81,6 @@ function ShowcaseSidebar() {
   );
 }
 
-function ToastBanner() {
-  const toastMessage = useWorkshopStore((s) => s.toastMessage);
-  const clearToast = useWorkshopStore((s) => s.clearToast);
-
-  useEffect(() => {
-    if (!toastMessage) return;
-    const t = setTimeout(clearToast, 3000);
-    return () => clearTimeout(t);
-  }, [toastMessage, clearToast]);
-
-  if (!toastMessage) return null;
-
-  return (
-    <div className="pointer-events-none fixed top-[68px] left-1/2 -translate-x-1/2 z-40 max-w-[92vw]">
-      <div className="miyako-banner flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold">
-        <span className="miyako-title text-[10px] shrink-0">MIYAKO HOME</span>
-        <span className="text-white/40">|</span>
-        <span className="text-white font-semibold">{toastMessage}</span>
-      </div>
-    </div>
-  );
-}
-
 export function App() {
   const initPresence = useWorkshopStore((s) => s.initPresence);
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
@@ -135,12 +112,7 @@ export function App() {
       <WorkshopCanvas />
       <StartScreenOverlay />
 
-      {gamePhase === 'playing' && (
-        <>
-          <TopHUD />
-          <ToastBanner />
-        </>
-      )}
+      {gamePhase === 'playing' && <TopHUD />}
 
       {gamePhase === 'playing' && sceneArea === 'courtyard' && (
         <WorkshopChatPanel channel="garden" />

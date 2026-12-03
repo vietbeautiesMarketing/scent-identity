@@ -16,7 +16,9 @@ import {
   resolveObstacleCollision,
   setPlayerWalkTarget,
   stepPlayerJump,
+  STUDIO_RUN_SPEED,
   STUDIO_STOOLS,
+  STUDIO_WALK_SPEED,
   triggerPlayerJump,
 } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
@@ -92,6 +94,7 @@ export function WorkshopRoom() {
 
   const clearMovementKeys = () => {
     keysPressed.current = {};
+    motionBridge.playerRunning = false;
   };
 
   useEffect(() => {
@@ -224,6 +227,11 @@ export function WorkshopRoom() {
         return;
       }
 
+      if (code === 'ShiftLeft' || code === 'ShiftRight') {
+        keysPressed.current[code] = true;
+        return;
+      }
+
       if (MOVE_CODES.has(code)) {
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
@@ -235,12 +243,19 @@ export function WorkshopRoom() {
           goToZone('roam');
         }
         keysPressed.current[code] = true;
+        if (e.shiftKey) {
+          keysPressed.current['ShiftLeft'] = true;
+        }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code) {
         keysPressed.current[e.code] = false;
+      }
+      if (!e.shiftKey) {
+        keysPressed.current['ShiftLeft'] = false;
+        keysPressed.current['ShiftRight'] = false;
       }
     };
 
@@ -282,7 +297,6 @@ export function WorkshopRoom() {
 
   useFrame((state, delta) => {
     const dt = Math.min(0.05, delta);
-    const speed = 3.5;
     const st = useWorkshopStore.getState();
     const movementBlocked =
       st.gamePhase !== 'playing' ||
@@ -296,6 +310,8 @@ export function WorkshopRoom() {
       st.isZodiacRevealOpen;
 
     const k = keysPressed.current;
+    const shiftHeld = !movementBlocked && Boolean(k['ShiftLeft'] || k['ShiftRight']);
+    const speed = shiftHeld ? STUDIO_RUN_SPEED : STUDIO_WALK_SPEED;
     let mx = 0;
     let mz = 0;
     if (!movementBlocked) {
@@ -344,7 +360,6 @@ export function WorkshopRoom() {
               motionBridge.playerSeatedStoolId = stool.id;
               useWorkshopStore.setState({
                 seatedStoolId: stool.id,
-                toastMessage: `Đã ngồi thư giãn tại ${stool.label} ✨`,
               });
             }
           }
@@ -383,8 +398,10 @@ export function WorkshopRoom() {
       motionBridge.playerMoving = false;
     }
 
+    motionBridge.playerRunning = motionBridge.playerMoving && shiftHeld;
+
     if (motionBridge.playerMoving && !motionBridge.playerJumping && activeZone === 'roam') {
-      soundEngine.playFootstep();
+      soundEngine.playFootstep(motionBridge.playerRunning);
     }
 
     if (movementBlocked) {

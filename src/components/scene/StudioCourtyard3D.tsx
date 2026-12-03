@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { soundEngine } from '../../audio/soundEngine';
 import {
+  COURTYARD_RUN_SPEED,
+  COURTYARD_WALK_SPEED,
   detectNearbyGardenSeat,
   GARDEN_SEATS,
   getSupportHeight,
@@ -182,6 +184,7 @@ export function StudioCourtyard3D() {
 
   const clearMovementKeys = () => {
     keysPressed.current = {};
+    motionBridge.playerRunning = false;
   };
 
   useEffect(() => {
@@ -256,6 +259,11 @@ export function StudioCourtyard3D() {
         return;
       }
 
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysPressed.current[e.code] = true;
+        return;
+      }
+
       if (MOVE_CODES.has(e.code)) {
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
@@ -263,12 +271,19 @@ export function StudioCourtyard3D() {
           standUpFromGardenSeat();
         }
         keysPressed.current[e.code] = true;
+        if (e.shiftKey) {
+          keysPressed.current['ShiftLeft'] = true;
+        }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code) {
         keysPressed.current[e.code] = false;
+      }
+      if (!e.shiftKey) {
+        keysPressed.current['ShiftLeft'] = false;
+        keysPressed.current['ShiftRight'] = false;
       }
     };
 
@@ -303,8 +318,9 @@ export function StudioCourtyard3D() {
     const st = useWorkshopStore.getState();
 
     const blocked = st.gamePhase !== 'playing' || st.isTransitioningArea;
-    const speed = 3.8;
     const k = keysPressed.current;
+    const shiftHeld = !blocked && Boolean(k['ShiftLeft'] || k['ShiftRight']);
+    const speed = shiftHeld ? COURTYARD_RUN_SPEED : COURTYARD_WALK_SPEED;
     let mx = 0;
     let mz = 0;
     if (!blocked) {
@@ -350,7 +366,6 @@ export function StudioCourtyard3D() {
               motionBridge.playerSeatedStoolId = seat.id;
               useWorkshopStore.setState({
                 seatedGardenSeatId: seat.id,
-                toastMessage: `Đã ngồi thư giãn tại ${seat.label} 🌿`,
               });
             }
           }
@@ -369,8 +384,10 @@ export function StudioCourtyard3D() {
       motionBridge.playerMoving = false;
     }
 
+    motionBridge.playerRunning = motionBridge.playerMoving && shiftHeld;
+
     if (motionBridge.playerMoving && !motionBridge.playerJumping && !blocked) {
-      soundEngine.playFootstep();
+      soundEngine.playFootstep(motionBridge.playerRunning);
     }
 
     if (blocked) {
