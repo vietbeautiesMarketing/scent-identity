@@ -1,7 +1,8 @@
 import { useGLTF } from '@react-three/drei';
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import * as THREE from 'three';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { GRAPHICS_PRESETS } from '../../utils/graphicsQuality';
 
 const ENVIRONMENT_URL = '/models/Miyako_Environment.glb';
 useGLTF.preload(ENVIRONMENT_URL);
@@ -260,7 +261,7 @@ function DoorGlassLeaf({ x }: { x: number }) {
   );
 }
 
-export function GardenEnvironment3D() {
+export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
   const { scene } = useGLTF(ENVIRONMENT_URL);
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
 
@@ -274,7 +275,7 @@ export function GardenEnvironment3D() {
       object.castShadow = SHADOW_CASTER_NAMES.has(object.name);
       // The 70k-triangle wildflower carpet is the first thing to drop on weak devices.
       if (object.name.startsWith('Env_Lush_')) {
-        object.visible = resolvedTier !== 'low';
+        object.visible = GRAPHICS_PRESETS[resolvedTier].enableWildflowers;
       }
 
       if (object.name === 'Env_Glass_Warm') {
@@ -313,4 +314,4 @@ export function GardenEnvironment3D() {
       <DoorGlassLeaf x={0.52} />
     </group>
   );
-}
+});

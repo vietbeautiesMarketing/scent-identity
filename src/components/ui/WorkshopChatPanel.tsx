@@ -57,10 +57,10 @@ export function WorkshopChatPanel({
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
           </span>
-          <MessageCircle className="w-4 h-4 text-pink-500" />
+          <MessageCircle className="w-4 h-4 text-[#F97316]" />
           <span>{isGarden ? 'Chat Khu Vườn' : 'Chat Phòng Workshop'}</span>
           {unreadChatCount > 0 && (
-            <span className="rounded-full bg-pink-500 text-white px-1.5 py-0.5 text-[10px] leading-none">
+            <span className="rounded-full bg-[#F97316] text-white px-1.5 py-0.5 text-[10px] leading-none">
               {unreadChatCount}
             </span>
           )}
@@ -72,7 +72,7 @@ export function WorkshopChatPanel({
   return (
     <section
       aria-label={isGarden ? 'Khung chat khu vườn' : 'Khung chat phòng workshop'}
-      className="pointer-events-auto fixed left-3 sm:left-4 bottom-3 sm:bottom-4 z-30 w-[280px] sm:w-[310px] max-h-[290px] sm:max-h-[320px] flex flex-col rounded-3xl bg-white/75 backdrop-blur-xl border border-white/85 shadow-soft overflow-hidden"
+      className="pointer-events-auto fixed left-3 sm:left-4 bottom-3 sm:bottom-4 z-30 w-[280px] sm:w-[310px] max-h-[290px] sm:max-h-[320px] flex flex-col rounded-3xl bg-white/95 border border-stone-200/80 shadow-soft overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-3.5 py-2 border-b border-stone-200/60 bg-white/50">
@@ -119,7 +119,7 @@ export function WorkshopChatPanel({
               <div
                 className={`rounded-2xl px-2.5 py-1.5 leading-snug border ${
                   isLocal
-                    ? 'bg-pink-50/90 border-pink-200/80 text-studio-ink'
+                    ? 'bg-orange-50/90 border-orange-200/80 text-studio-ink'
                     : 'bg-white/85 border-stone-200/70 text-studio-ink'
                 }`}
               >
@@ -137,7 +137,7 @@ export function WorkshopChatPanel({
                   <button
                     type="button"
                     onClick={() => openShowcaseInspect(msg.linkedDiffuserId!)}
-                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-100/90 hover:bg-violet-200 text-violet-800 px-2 py-0.5 text-[10px] font-extrabold transition"
+                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-orange-100/90 hover:bg-orange-200 text-[#C2410C] px-2 py-0.5 text-[10px] font-extrabold transition"
                   >
                     <Sparkles className="w-2.5 h-2.5" />
                     Xem bình: {msg.linkedDiffuserName ?? 'Tác phẩm mới'}
@@ -158,13 +158,13 @@ export function WorkshopChatPanel({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={isGarden ? 'Nhắn với mọi người ở vườn...' : 'Nhắn với mọi người...'}
-            className="flex-1 min-w-0 rounded-full border border-stone-200 bg-white/95 px-3 py-1.5 text-[11.5px] font-semibold text-studio-ink placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-pink-300"
+            className="flex-1 min-w-0 rounded-full border border-stone-200 bg-white/95 px-3 py-1.5 text-[11.5px] font-semibold text-studio-ink placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-300"
           />
           <button
             type="submit"
             aria-label="Gửi tin nhắn"
             disabled={!draft.trim()}
-            className="w-7 h-7 rounded-full bg-studio-ink text-white flex items-center justify-center shrink-0 hover:bg-pink-500 disabled:opacity-40 transition"
+            className="w-7 h-7 rounded-full bg-gradient-to-br from-[#FB923C] to-[#F97316] text-white flex items-center justify-center shrink-0 hover:brightness-105 disabled:from-orange-200 disabled:to-orange-200 disabled:text-white/95 transition"
           >
             <Send className="w-3.5 h-3.5" />
           </button>

@@ -27,8 +27,8 @@ export function RightStationRail() {
             aria-label={item.label}
             className={`group relative w-10 h-10 rounded-full flex items-center justify-center transition ${
               isActive
-                ? 'bg-pink-500 text-white shadow-sm'
-                : 'text-studio-ink hover:bg-stone-100'
+                ? 'bg-gradient-to-br from-[#FB923C] to-[#F97316] text-white shadow-sm'
+                : 'text-studio-ink hover:bg-orange-50'
             }`}
           >
             {item.icon}

@@ -115,7 +115,8 @@ export function analyzeHarmony(drops: FormulaDrop[]): HarmonyAnalysis {
       harmonyType: 'monochromatic',
       harmonyScore: 0,
       harmonyLabelVi: 'Chưa Có Nốt Hương',
-      harmonyDescVi: 'Hãy chọn từ 1 đến 4 lọ tinh dầu trên kệ để bắt đầu phối hương.',
+      harmonyDescVi:
+        'Hãy chọn tối đa 3 lọ tinh dầu và nhỏ từng giọt vào bình để bắt đầu phối hương.',
     };
   }
 

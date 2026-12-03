@@ -1,6 +1,11 @@
-import { Download, Music, Sparkles, Trophy, X } from 'lucide-react';
+import { Download, ExternalLink, Music, Sparkles, Trophy, X } from 'lucide-react';
 import { WORKSHOP_CHALLENGES } from '../../data/challenges';
 import { SCENT_NOTE_MAP } from '../../data/scentNotes';
+import {
+  matchFormulaToZodiac,
+  ZODIAC_COLLECTION_URL,
+  ZODIAC_ELEMENT_META,
+} from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { exportIdentityCardPng } from '../../utils/exportIdentityCard';
 import { FragranceWheelSVG } from './FragranceWheelSVG';
@@ -16,6 +21,8 @@ export function ScentIdentityModal() {
 
   const { evaluation, design, drops, challengeId, challengeScore } = latestCreatedDiffuser;
   const { archetype } = evaluation;
+  const zodiacMatch = matchFormulaToZodiac(drops, evaluation.vibeVector);
+  const zodiacElementMeta = ZODIAC_ELEMENT_META[zodiacMatch.zodiac.element];
 
   const challenge = challengeId
     ? WORKSHOP_CHALLENGES.find((c) => c.id === challengeId)
@@ -61,7 +68,7 @@ export function ScentIdentityModal() {
 
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-center">
             <div>
-              <p className="text-xs font-extrabold text-pink-600">
+              <p className="text-xs font-extrabold text-[#C2410C]">
                 {archetype.badgeEmoji} {archetype.titleEn}
               </p>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-studio-ink leading-tight mt-0.5">
@@ -137,17 +144,79 @@ export function ScentIdentityModal() {
           </div>
         </div>
 
+        {/* Authentic Miyako Zodiac Sign Match Card */}
+        <div
+          className="mt-4 rounded-2xl border border-orange-200 p-4 space-y-2"
+          style={{ backgroundColor: zodiacMatch.zodiac.pastelHex }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">{zodiacMatch.zodiac.symbol}</span>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wide text-[#C2410C]">
+                  BST Miyako Zodiac Sign Tương Đồng Nhất
+                </p>
+                <h3 className="text-sm font-black text-studio-ink">
+                  Tinh Dầu Khuếch Tán {zodiacMatch.zodiac.nameVi} ({zodiacMatch.zodiac.nameEn})
+                </h3>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${zodiacElementMeta.badgeClass}`}
+              >
+                {zodiacMatch.zodiac.elementVi}
+              </span>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold text-[#C2410C] shadow-sm">
+                Hợp {zodiacMatch.matchPct}%
+              </span>
+            </div>
+          </div>
+
+          <p className="text-[11.5px] text-studio-ink/85 leading-relaxed bg-white/85 rounded-xl p-2.5">
+            {zodiacMatch.zodiac.storyVi}
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10.5px] bg-white/80 rounded-xl p-2.5">
+            <div>
+              <b className="text-amber-700">Đầu:</b>{' '}
+              {zodiacMatch.zodiac.authenticNotes.top.join(', ')}
+            </div>
+            <div>
+              <b className="text-pink-700">Giữa:</b>{' '}
+              {zodiacMatch.zodiac.authenticNotes.heart.join(', ')}
+            </div>
+            <div>
+              <b className="text-violet-700">Cuối:</b>{' '}
+              {zodiacMatch.zodiac.authenticNotes.base.join(', ')}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-studio-ink pt-0.5">
+            <span>Giá BST gốc: {zodiacMatch.zodiac.priceRangeVi}</span>
+            <a
+              href={ZODIAC_COLLECTION_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[#C2410C] font-extrabold hover:underline"
+            >
+              Xem sản phẩm thật tại VietBeauties
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+
         {/* Challenge Leaderboard if in Challenge Mode */}
         {challenge && typeof challengeScore === 'number' && (
-          <div className="mt-4 rounded-2xl bg-violet-50/90 border border-violet-200 p-4">
+          <div className="mt-4 rounded-2xl bg-orange-50/90 border border-orange-200 p-4">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-violet-600" />
+                <Trophy className="w-4 h-4 text-[#F97316]" />
                 <span className="text-xs font-extrabold text-studio-ink">
                   Bảng Xếp Hạng Chủ Đề: {challenge.emoji} {challenge.titleVi}
                 </span>
               </div>
-              <span className="rounded-full bg-violet-600 text-white px-2.5 py-0.5 text-xs font-extrabold">
+              <span className="rounded-full bg-[#F97316] text-white px-2.5 py-0.5 text-xs font-extrabold">
                 Bạn đạt {challengeScore} điểm!
               </span>
             </div>
@@ -157,7 +226,7 @@ export function ScentIdentityModal() {
                   key={entry.id}
                   className={`flex items-center justify-between rounded-xl px-3 py-1.5 text-xs ${
                     entry.id === latestCreatedDiffuser.id
-                      ? 'bg-white font-extrabold text-pink-600 shadow-sm'
+                      ? 'bg-white font-extrabold text-[#C2410C] shadow-sm'
                       : 'bg-white/60 font-semibold text-studio-ink'
                   }`}
                 >
@@ -180,16 +249,16 @@ export function ScentIdentityModal() {
               closeIdentityModal();
               goToZone('showcase');
             }}
-            className="flex items-center gap-1.5 rounded-full bg-stone-100 px-4 py-2.5 text-xs font-extrabold text-studio-ink hover:bg-stone-200 transition"
+            className="flex items-center gap-1.5 rounded-full bg-stone-100 px-4 py-2.5 text-xs font-extrabold text-studio-ink hover:bg-orange-50 transition"
           >
-            <Sparkles className="w-4 h-4 text-pink-500" />
+            <Sparkles className="w-4 h-4 text-[#F97316]" />
             Xem Trên Bàn Trưng Bày
           </button>
 
           <button
             type="button"
             onClick={() => exportIdentityCardPng(latestCreatedDiffuser)}
-            className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 px-5 py-2.5 text-xs font-extrabold text-white shadow-md hover:brightness-105 transition"
+            className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 text-xs font-extrabold text-white shadow-md hover:brightness-105 transition"
           >
             <Download className="w-4 h-4" />
             Tải Thẻ Scent Identity (.PNG)

@@ -1,21 +1,27 @@
 import { Html } from '@react-three/drei';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { soundEngine } from '../../audio/soundEngine';
 import {
   detectNearbyGardenSeat,
   GARDEN_SEATS,
+  getSupportHeight,
   isGardenSeatOccupiedByBot,
   isNearCourtyardDoor,
   motionBridge,
+  resetPlayerJump,
   resolveCourtyardCollision,
   setCourtyardWalkTarget,
+  stepPlayerJump,
+  triggerPlayerJump,
 } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { Avatar3D } from './Avatar3D';
 import { CourtyardSidewalk3D } from './CourtyardSidewalk3D';
 import { GardenEnvironment3D } from './GardenEnvironment3D';
+
+const EMPTY_HELD_NOTES: string[] = [];
 
 function GardenSeatHotspot({
   position,
@@ -68,7 +74,7 @@ function GardenSeatHotspot({
         <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
       </mesh>
       {hovered && gamePhase === 'playing' && !isPlayerOnThisBench && (
-        <Html position={[0, 1.02, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
+        <Html position={[0, 1.02, 0]} center zIndexRange={[10, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-extrabold text-studio-ink shadow-md border border-pink-200">
             🪑 Ngồi nghỉ ngoài vườn
           </div>
@@ -136,7 +142,7 @@ function DoorwayEntranceBeacon({
 
       {/* Compact glowing hint pill only when player stands near the entrance */}
       {gamePhase === 'playing' && isNearStudioDoor && (
-        <Html position={[0, 0.96, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
+        <Html position={[0, 0.96, 0]} center zIndexRange={[10, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded-full bg-orange-500/95 px-3 py-1 text-[11px] font-extrabold text-white shadow-[0_0_14px_rgba(251,146,60,0.65)] border border-orange-200/80">
             Vào Studio
           </div>
@@ -153,6 +159,16 @@ export function StudioCourtyard3D() {
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
   const gardenBots = useWorkshopStore((s) => s.gardenBots);
+  const localAvatar = useMemo(
+    () => ({
+      skinHex: '#FDE4CF',
+      outfitHex: playerOutfitHex,
+      hairHex: '#2C253E',
+      accessory: playerAccessory,
+      badgeEmoji: '✨',
+    }),
+    [playerOutfitHex, playerAccessory]
+  );
   const setNearStudioDoor = useWorkshopStore((s) => s.setNearStudioDoor);
   const setNearbyGardenSeatId = useWorkshopStore((s) => s.setNearbyGardenSeatId);
   const sitOnGardenSeat = useWorkshopStore((s) => s.sitOnGardenSeat);
@@ -200,6 +216,21 @@ export function StudioCourtyard3D() {
       const st = useWorkshopStore.getState();
       if (st.gamePhase !== 'playing' || st.sceneArea !== 'courtyard' || st.isTransitioningArea) {
         clearMovementKeys();
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (document.activeElement instanceof HTMLButtonElement) {
+          document.activeElement.blur();
+        }
+        if (e.repeat) return;
+        if (motionBridge.playerSeatedStoolId || st.seatedGardenSeatId) {
+          standUpFromGardenSeat();
+        }
+        if (triggerPlayerJump()) {
+          soundEngine.playJump();
+        }
         return;
       }
 
@@ -289,7 +320,7 @@ export function StudioCourtyard3D() {
       mz /= len;
       const rawX = motionBridge.playerPos[0] + mx * speed * dt;
       const rawZ = motionBridge.playerPos[2] + mz * speed * dt;
-      const [nx, nz] = resolveCourtyardCollision(rawX, rawZ);
+      const [nx, nz] = resolveCourtyardCollision(rawX, rawZ, motionBridge.playerJumpY);
 
       motionBridge.playerPos[0] = nx;
       motionBridge.playerPos[2] = nz;
@@ -328,7 +359,7 @@ export function StudioCourtyard3D() {
         const step = Math.min(dist, speed * dt);
         const rawX = motionBridge.playerPos[0] + (dx / dist) * step;
         const rawZ = motionBridge.playerPos[2] + (dz / dist) * step;
-        const [nx, nz] = resolveCourtyardCollision(rawX, rawZ);
+        const [nx, nz] = resolveCourtyardCollision(rawX, rawZ, motionBridge.playerJumpY);
         motionBridge.playerPos[0] = nx;
         motionBridge.playerPos[2] = nz;
         motionBridge.playerRotY = Math.atan2(dx, dz);
@@ -338,8 +369,32 @@ export function StudioCourtyard3D() {
       motionBridge.playerMoving = false;
     }
 
-    if (motionBridge.playerMoving && !blocked) {
+    if (motionBridge.playerMoving && !motionBridge.playerJumping && !blocked) {
       soundEngine.playFootstep();
+    }
+
+    if (blocked) {
+      resetPlayerJump();
+    } else {
+      const supportY = getSupportHeight(
+        motionBridge.playerPos[0],
+        motionBridge.playerPos[2],
+        motionBridge.playerJumpY,
+        'courtyard'
+      );
+      const { landed } = stepPlayerJump(dt, supportY);
+      if (landed) {
+        soundEngine.playLand();
+      }
+      if (!motionBridge.playerSeatedStoolId) {
+        const [safeX, safeZ] = resolveCourtyardCollision(
+          motionBridge.playerPos[0],
+          motionBridge.playerPos[2],
+          motionBridge.playerJumpY
+        );
+        motionBridge.playerPos[0] = safeX;
+        motionBridge.playerPos[2] = safeZ;
+      }
     }
 
     if (targetRingRef.current) {
@@ -464,16 +519,10 @@ export function StudioCourtyard3D() {
       <Avatar3D
         participantId="local_player"
         displayName={playerName}
-        avatar={{
-          skinHex: '#FDE4CF',
-          outfitHex: playerOutfitHex,
-          hairHex: '#2C253E',
-          accessory: playerAccessory,
-          badgeEmoji: '✨',
-        }}
+        avatar={localAvatar}
         initialPosition={motionBridge.playerPos}
         initialRotationY={motionBridge.playerRotY}
-        heldNoteIds={[]}
+        heldNoteIds={EMPTY_HELD_NOTES}
         isLocalPlayer={true}
         motionSource="garden"
       />
@@ -487,7 +536,7 @@ export function StudioCourtyard3D() {
           avatar={bot.avatar}
           initialPosition={bot.position}
           initialRotationY={bot.rotationY}
-          heldNoteIds={[]}
+          heldNoteIds={EMPTY_HELD_NOTES}
           motionSource="garden"
         />
       ))}

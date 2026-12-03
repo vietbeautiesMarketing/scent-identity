@@ -65,7 +65,7 @@ export function ShowcaseTable3D() {
       </group>
 
       {activeZone === 'roam' && nearbyZone === 'showcase' && (
-        <Html position={[0, 1.95, -1.2]} center distanceFactor={11} zIndexRange={[5, 0]}>
+        <Html position={[0, 1.95, -1.2]} center zIndexRange={[5, 0]}>
           <button
             type="button"
             onClick={() => goToZone('showcase')}

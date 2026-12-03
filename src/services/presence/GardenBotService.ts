@@ -368,15 +368,23 @@ export class GardenBotService {
     };
   }
 
-  start(onUpdate: (snapshot: GardenSnapshot) => void): void {
+  start(onUpdate: (snapshot: GardenSnapshot) => void, shouldTick?: () => boolean): void {
     this.stop();
     let lastMs = Date.now();
     this.tickTimer = setInterval(() => {
       const nowMs = Date.now();
+      if (shouldTick && !shouldTick()) {
+        lastMs = nowMs;
+        return;
+      }
       const dtSec = Math.min(0.25, Math.max(0.05, (nowMs - lastMs) / 1000));
       lastMs = nowMs;
+      const prevSeated = this.agents.map((a) => a.seatedSeatId);
       const snap = this.step(dtSec);
-      onUpdate(snap);
+      const seatChanged = this.agents.some((a, idx) => a.seatedSeatId !== prevSeated[idx]);
+      if (snap.newChatMessages.length > 0 || seatChanged) {
+        onUpdate(snap);
+      }
     }, 100);
   }
 

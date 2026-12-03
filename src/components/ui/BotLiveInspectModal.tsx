@@ -90,7 +90,7 @@ export function BotLiveInspectModal() {
 
         <div className="flex flex-wrap items-center gap-2 mb-2.5 pr-8">
           <span className="rounded-full bg-studio-ink text-white px-2.5 py-0.5 text-[11px] font-extrabold flex items-center gap-1">
-            <Eye className="w-3 h-3 text-pink-300" />
+            <Eye className="w-3 h-3 text-[#FB923C]" />
             {bot.displayName}
           </span>
           <span
@@ -113,7 +113,7 @@ export function BotLiveInspectModal() {
         <div className="mt-3.5 flex items-center gap-4 rounded-2xl bg-studio-cream p-3 border border-stone-200/70">
           <FragranceWheelSVG drops={drops} size={126} interactive={false} />
           <div className="flex-1 space-y-1.5 min-w-0">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-pink-600">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#C2410C]">
               Lọ tinh dầu trên khay ({drops.length})
             </p>
             {drops.map((d) => {
@@ -140,7 +140,7 @@ export function BotLiveInspectModal() {
         </div>
 
         {/* Sniff Test */}
-        <div className="mt-3 rounded-2xl bg-pink-50/75 border border-pink-200/70 p-3">
+        <div className="mt-3 rounded-2xl bg-orange-50/80 border border-orange-200/80 p-3">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-extrabold text-studio-ink">
               Ngửi thử mùi {bot.displayName} đang phối
@@ -148,7 +148,7 @@ export function BotLiveInspectModal() {
             <button
               type="button"
               onClick={handleSniff}
-              className="flex items-center gap-1 rounded-full bg-pink-500 text-white px-3 py-1 text-[11px] font-extrabold shadow-sm hover:brightness-105 transition"
+              className="flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white px-3 py-1 text-[11px] font-extrabold shadow-sm hover:brightness-105 transition"
             >
               <Wind className="w-3.5 h-3.5" />
               Ngửi Thử
@@ -205,7 +205,7 @@ export function BotLiveInspectModal() {
           <button
             type="button"
             onClick={() => cloneBotCurrentMix(bot)}
-            className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 text-white px-4 py-2 text-xs font-extrabold shadow-md hover:brightness-105 transition"
+            className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white px-4 py-2 text-xs font-extrabold shadow-md hover:brightness-105 transition"
           >
             <FlaskConical className="w-4 h-4" />
             Pha Thử Công Thức Này

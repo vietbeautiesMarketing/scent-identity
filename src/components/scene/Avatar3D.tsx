@@ -1,6 +1,6 @@
 import { Html, RoundedBox, useAnimations, useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { SCENT_NOTE_MAP } from '../../data/scentNotes';
@@ -8,38 +8,103 @@ import { motionBridge } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { AvatarAppearance } from '../../types/participant';
 import { GraphicsTier } from '../../utils/graphicsQuality';
+import { getSoftShadowTexture } from '../../utils/studioTextures';
 
 const MASCOT_MODEL_URL = '/models/miyako-mascot.glb';
 useGLTF.preload(MASCOT_MODEL_URL);
 
+const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => null;
+
 const ENV_INTENSITY_BY_TIER: Record<GraphicsTier, number> = {
+  ultra_low: 0.5,
   low: 0.65,
   medium: 1.0,
-  high: 1.25,
+  high: 1.22,
+  ultra: 1.38,
 };
 
 function RiggedMascotGLB({
   isMoving,
   isSeated,
+  isJumping,
+  jumpCount,
+  isLocalPlayer,
   resolvedTier,
 }: {
   isMoving: boolean;
   isSeated: boolean;
+  isJumping: boolean;
+  jumpCount: number;
+  isLocalPlayer: boolean;
   resolvedTier: GraphicsTier;
 }) {
   const { scene, animations } = useGLTF(MASCOT_MODEL_URL);
   const modelRef = useRef<THREE.Group>(null);
   const clonedScene = useMemo(() => cloneSkeleton(scene), [scene]);
-  const { actions } = useAnimations(animations, modelRef);
+  const sanitizedAnimations = useMemo(
+    () =>
+      animations.map((clip) => {
+        if (clip.name !== 'Jump') return clip;
+        const cloned = clip.clone();
+        // Remove baked Hips horizontal lunge & old twist-only arm tracks so jump physics & natural arm swing drive them
+        cloned.tracks = cloned.tracks.filter(
+          (track) =>
+            track.name !== 'Hips.position' &&
+            !track.name.endsWith('.Hips.position') &&
+            track.name !== 'UpperArm_L.quaternion' &&
+            !track.name.endsWith('.UpperArm_L.quaternion') &&
+            track.name !== 'UpperArm_R.quaternion' &&
+            !track.name.endsWith('.UpperArm_R.quaternion')
+        );
+        return cloned;
+      }),
+    [animations]
+  );
+
+  const armRig = useMemo(() => {
+    const upperL = clonedScene.getObjectByName('UpperArm_L') ?? null;
+    const upperR = clonedScene.getObjectByName('UpperArm_R') ?? null;
+    const foreL = clonedScene.getObjectByName('ForeArm_L') ?? null;
+    const foreR = clonedScene.getObjectByName('ForeArm_R') ?? null;
+    return {
+      upperL,
+      upperR,
+      foreL,
+      foreR,
+      restUpperL: upperL ? upperL.quaternion.clone() : new THREE.Quaternion(),
+      restUpperR: upperR ? upperR.quaternion.clone() : new THREE.Quaternion(),
+      restForeL: foreL ? foreL.quaternion.clone() : new THREE.Quaternion(),
+      restForeR: foreR ? foreR.quaternion.clone() : new THREE.Quaternion(),
+    };
+  }, [clonedScene]);
+
+  const { actions } = useAnimations(sanitizedAnimations, modelRef);
+
+  const armBlendRef = useRef(0);
+  const smoothedPitchLRef = useRef(0);
+  const smoothedPitchRRef = useRef(0);
+  const smoothedRaiseLRef = useRef(0);
+  const smoothedRaiseRRef = useRef(0);
+  const smoothedElbowRef = useRef(0);
+  const scratchRef = useRef({
+    axisX: new THREE.Vector3(1, 0, 0),
+    axisZ: new THREE.Vector3(0, 0, 1),
+    qPitch: new THREE.Quaternion(),
+    qRaise: new THREE.Quaternion(),
+    qDelta: new THREE.Quaternion(),
+    qTarget: new THREE.Quaternion(),
+    qElbow: new THREE.Quaternion(),
+  });
 
   useEffect(() => {
     const envIntensity = ENV_INTENSITY_BY_TIER[resolvedTier];
     clonedScene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
+      mesh.raycast = NOOP_RAYCAST;
 
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) {
@@ -53,6 +118,23 @@ function RiggedMascotGLB({
   useEffect(() => {
     const walkAction = actions['Walk'] ?? actions['Run'];
     const idleAction = actions['Idle'];
+    const jumpAction = actions['Jump'];
+
+    if (isJumping && !isSeated && jumpAction) {
+      walkAction?.fadeOut(0.08);
+      actions['Run']?.fadeOut(0.08);
+      idleAction?.fadeOut(0.08);
+      jumpAction.reset();
+      jumpAction.setLoop(THREE.LoopOnce, 1);
+      jumpAction.clampWhenFinished = true;
+      jumpAction.setEffectiveTimeScale(1.75).fadeIn(0.08).play();
+      return () => {
+        jumpAction.fadeOut(0.1);
+      };
+    }
+
+    jumpAction?.fadeOut(0.12);
+
     const targetAction = isMoving && !isSeated ? (walkAction ?? idleAction) : (idleAction ?? walkAction);
     const prevAction = targetAction === walkAction ? idleAction : walkAction;
 
@@ -60,13 +142,100 @@ function RiggedMascotGLB({
       prevAction.fadeOut(0.2);
     }
     if (targetAction) {
+      targetAction.setLoop(THREE.LoopRepeat, Infinity);
       targetAction.reset().setEffectiveTimeScale(isMoving && !isSeated ? 1.15 : 1).fadeIn(0.2).play();
     }
 
     return () => {
       targetAction?.fadeOut(0.15);
     };
-  }, [actions, isMoving, isSeated]);
+  }, [actions, isMoving, isSeated, isJumping, jumpCount]);
+
+  useFrame((state, delta) => {
+    if (!isLocalPlayer) return;
+    const { upperL, upperR, foreL, foreR, restUpperL, restUpperR, restForeL, restForeR } = armRig;
+    if (!upperL || !upperR) return;
+
+    const dt = Math.min(0.05, delta);
+    const jumping = motionBridge.playerJumping;
+    const velY = motionBridge.playerJumpVelY;
+    const landingTimer = motionBridge.playerJumpLandingTimer;
+    const moving = motionBridge.playerMoving;
+    const currentJumpCount = motionBridge.playerJumpCount;
+    const seated = Boolean(motionBridge.playerSeatedStoolId);
+
+    const active = !seated && (jumping || landingTimer > 0);
+    const blendAlpha = Math.min(1, dt * (active ? 16 : 10));
+    armBlendRef.current = THREE.MathUtils.lerp(armBlendRef.current, active ? 1 : 0, blendAlpha);
+
+    if (armBlendRef.current < 0.002) {
+      armBlendRef.current = 0;
+      return;
+    }
+
+    let targetPitchL = 0;
+    let targetPitchR = 0;
+    let targetRaiseL = 0;
+    let targetRaiseR = 0;
+    let targetElbow = 0;
+
+    if (jumping && velY > 0.4) {
+      // Takeoff & Rising: energetic forward-upward arm swing + subtle running-leap asymmetry
+      const u = THREE.MathUtils.clamp(velY / 6.3, 0, 1);
+      const basePitch = THREE.MathUtils.lerp(-0.42, -0.92, u);
+      const baseRaise = THREE.MathUtils.lerp(1.52, 1.18, u);
+      const strideBias = moving ? (currentJumpCount % 2 === 0 ? 1 : -1) * 0.24 * u : 0;
+      targetPitchL = basePitch + strideBias;
+      targetPitchR = basePitch - strideBias;
+      targetRaiseL = baseRaise;
+      targetRaiseR = baseRaise;
+      targetElbow = -0.48;
+    } else if (jumping) {
+      // Apex & Falling: arms spread wide with gentle air-balance flutter
+      const flutter = Math.sin(state.clock.getElapsedTime() * 14) * 0.07;
+      targetPitchL = -0.24;
+      targetPitchR = -0.24;
+      targetRaiseL = 1.42 + flutter;
+      targetRaiseR = 1.42 - flutter;
+      targetElbow = -0.34;
+    } else {
+      // Landing follow-through: arms swing down and back to absorb impact
+      targetPitchL = 0.42;
+      targetPitchR = 0.42;
+      targetRaiseL = 0.24;
+      targetRaiseR = 0.24;
+      targetElbow = -0.16;
+    }
+
+    const poseAlpha = Math.min(1, dt * 15);
+    smoothedPitchLRef.current = THREE.MathUtils.lerp(smoothedPitchLRef.current, targetPitchL, poseAlpha);
+    smoothedPitchRRef.current = THREE.MathUtils.lerp(smoothedPitchRRef.current, targetPitchR, poseAlpha);
+    smoothedRaiseLRef.current = THREE.MathUtils.lerp(smoothedRaiseLRef.current, targetRaiseL, poseAlpha);
+    smoothedRaiseRRef.current = THREE.MathUtils.lerp(smoothedRaiseRRef.current, targetRaiseR, poseAlpha);
+    smoothedElbowRef.current = THREE.MathUtils.lerp(smoothedElbowRef.current, targetElbow, poseAlpha);
+
+    const { axisX, axisZ, qPitch, qRaise, qDelta, qTarget, qElbow } = scratchRef.current;
+
+    qPitch.setFromAxisAngle(axisX, smoothedPitchLRef.current);
+    qRaise.setFromAxisAngle(axisZ, smoothedRaiseLRef.current);
+    qDelta.copy(qRaise).multiply(qPitch);
+    qTarget.copy(qDelta).multiply(restUpperL);
+    upperL.quaternion.slerp(qTarget, armBlendRef.current);
+
+    qPitch.setFromAxisAngle(axisX, smoothedPitchRRef.current);
+    qRaise.setFromAxisAngle(axisZ, -smoothedRaiseRRef.current);
+    qDelta.copy(qRaise).multiply(qPitch);
+    qTarget.copy(qDelta).multiply(restUpperR);
+    upperR.quaternion.slerp(qTarget, armBlendRef.current);
+
+    if (foreL && foreR) {
+      qElbow.setFromAxisAngle(axisX, smoothedElbowRef.current);
+      qTarget.copy(restForeL).multiply(qElbow);
+      foreL.quaternion.slerp(qTarget, armBlendRef.current);
+      qTarget.copy(restForeR).multiply(qElbow);
+      foreR.quaternion.slerp(qTarget, armBlendRef.current);
+    }
+  });
 
   return (
     <group ref={modelRef} scale={0.9}>
@@ -139,7 +308,7 @@ function LocalPlayerKeyPrompts({
   if (!handleKeyE && !handleKeyF) return null;
 
   return (
-    <Html position={[0, 1.05, 0]} center distanceFactor={11} zIndexRange={[12, 0]}>
+    <Html position={[0, 1.05, 0]} center zIndexRange={[12, 0]}>
       <div className="pointer-events-none select-none translate-x-10 flex items-center gap-1.5 animate-float-slow">
         {handleKeyE && (
           <button
@@ -172,7 +341,7 @@ function LocalPlayerKeyPrompts({
   );
 }
 
-export function Avatar3D({
+export const Avatar3D = memo(function Avatar3D({
   participantId,
   displayName,
   avatar,
@@ -190,15 +359,26 @@ export function Avatar3D({
   const seatedStoolId = useWorkshopStore((s) => s.seatedStoolId);
   const seatedGardenSeatId = useWorkshopStore((s) => s.seatedGardenSeatId);
 
+  const softShadowTex = useMemo(() => getSoftShadowTexture(), []);
   const groupRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
+  const squashRef = useRef<THREE.Group>(null);
+  const shadowRef = useRef<THREE.Mesh>(null);
+  const shadowMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const ringRef = useRef<THREE.Mesh>(null);
   const smoothPos = useRef(new THREE.Vector3(...initialPosition));
+  const targetPosRef = useRef(new THREE.Vector3(...initialPosition));
+  const targetSquashRef = useRef(new THREE.Vector3(1, 1, 1));
   const smoothRot = useRef(initialRotationY);
   const lastMovingRef = useRef(false);
   const lastSeatedRef = useRef(false);
+  const lastJumpingRef = useRef(false);
+  const lastJumpCountRef = useRef(0);
 
   const [isMovingState, setIsMovingState] = useState(false);
   const [isSeatedState, setIsSeatedState] = useState(false);
+  const [isJumpingState, setIsJumpingState] = useState(false);
+  const [jumpCountState, setJumpCountState] = useState(0);
 
   useLayoutEffect(() => {
     if (groupRef.current) {
@@ -232,7 +412,8 @@ export function Avatar3D({
       }
     }
 
-    smoothPos.current.lerp(new THREE.Vector3(...livePos), Math.min(1, delta * 14));
+    targetPosRef.current.set(livePos[0], livePos[1], livePos[2]);
+    smoothPos.current.lerp(targetPosRef.current, Math.min(1, delta * 14));
     groupRef.current.position.copy(smoothPos.current);
 
     let diff = liveRot - smoothRot.current;
@@ -242,6 +423,14 @@ export function Avatar3D({
     groupRef.current.rotation.y = smoothRot.current;
 
     const isSeated = isLocalPlayer ? Boolean(motionBridge.playerSeatedStoolId) : botSeated;
+    const jumpY = isLocalPlayer ? motionBridge.playerJumpY : 0;
+    const groundY = isLocalPlayer ? motionBridge.playerGroundY : 0;
+    const airHeight = Math.max(0, jumpY - groundY);
+    const isJumping = isLocalPlayer ? motionBridge.playerJumping : false;
+    const jumpVelY = isLocalPlayer ? motionBridge.playerJumpVelY : 0;
+    const landingTimer = isLocalPlayer ? motionBridge.playerJumpLandingTimer : 0;
+    const jumpCount = isLocalPlayer ? motionBridge.playerJumpCount : 0;
+
     const moving =
       !isSeated &&
       (isLocalPlayer
@@ -256,13 +445,48 @@ export function Avatar3D({
       lastSeatedRef.current = isSeated;
       setIsSeatedState(isSeated);
     }
+    if (isJumping !== lastJumpingRef.current) {
+      lastJumpingRef.current = isJumping;
+      setIsJumpingState(isJumping);
+    }
+    if (jumpCount !== lastJumpCountRef.current) {
+      lastJumpCountRef.current = jumpCount;
+      setJumpCountState(jumpCount);
+    }
 
-    const targetBodyY = isSeated ? 0.24 : 0;
-    bodyRef.current.position.y = THREE.MathUtils.lerp(
-      bodyRef.current.position.y,
-      targetBodyY,
-      Math.min(1, delta * 14)
-    );
+    if (isJumping) {
+      bodyRef.current.position.y = jumpY;
+    } else {
+      const targetBodyY = isSeated ? 0.24 : jumpY;
+      bodyRef.current.position.y = THREE.MathUtils.lerp(
+        bodyRef.current.position.y,
+        targetBodyY,
+        Math.min(1, delta * 18)
+      );
+    }
+
+    if (squashRef.current) {
+      if (isJumping && jumpVelY > 0.6) {
+        targetSquashRef.current.set(0.94, 1.09, 0.94);
+      } else if (!isJumping && landingTimer > 0) {
+        targetSquashRef.current.set(1.09, 0.89, 1.09);
+      } else {
+        targetSquashRef.current.set(1, 1, 1);
+      }
+      squashRef.current.scale.lerp(targetSquashRef.current, Math.min(1, delta * 18));
+    }
+
+    if (shadowRef.current && shadowMatRef.current) {
+      shadowRef.current.position.y = groundY + 0.015;
+      const s = Math.max(0.62, 1 - airHeight * 0.34);
+      shadowRef.current.scale.set(s, s, 1);
+      const baseOpacity = isLocalPlayer && Boolean(motionBridge.playerSeatedStoolId) ? 0.45 : 0.88;
+      shadowMatRef.current.opacity = baseOpacity * Math.max(0.45, 1 - airHeight * 0.45);
+    }
+
+    if (ringRef.current) {
+      ringRef.current.position.y = groundY + 0.02;
+    }
   });
 
   const hideGroundHalo =
@@ -270,29 +494,50 @@ export function Avatar3D({
   const ringColor = isLocalPlayer ? '#F97316' : avatar.outfitHex;
 
   return (
-    <group
-      ref={groupRef}
-      onPointerOver={(e) => {
-        if (onClick) {
-          e.stopPropagation();
-          document.body.style.cursor = 'pointer';
-        }
-      }}
-      onPointerOut={() => {
-        if (onClick) {
-          document.body.style.cursor = 'auto';
-        }
-      }}
-      onClick={(e) => {
-        if (onClick) {
-          e.stopPropagation();
-          onClick();
-        }
-      }}
-    >
+    <group ref={groupRef}>
+      {/* Lightweight Low-Poly Hitbox Only for Interactive Avatars */}
+      {onClick && (
+        <mesh
+          position={[0, 0.78, 0]}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            document.body.style.cursor = 'pointer';
+          }}
+          onPointerOut={() => {
+            document.body.style.cursor = 'auto';
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClick();
+          }}
+        >
+          <cylinderGeometry args={[0.44, 0.44, 1.56, 8]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+        </mesh>
+      )}
+
+      {/* Lightweight Soft Blob Ground Shadow */}
+      {softShadowTex && (
+        <mesh
+          ref={shadowRef}
+          position={[0, 0.015, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={NOOP_RAYCAST}
+        >
+          <planeGeometry args={[1.05, 1.05]} />
+          <meshBasicMaterial
+            ref={shadowMatRef}
+            map={softShadowTex}
+            transparent
+            opacity={hideGroundHalo ? 0.45 : 0.88}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+
       {/* Subtle Ground Identity Ring */}
       {!hideGroundHalo && (
-        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh ref={ringRef} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NOOP_RAYCAST}>
           <ringGeometry args={[isLocalPlayer ? 0.38 : 0.34, isLocalPlayer ? 0.46 : 0.39, 32]} />
           <meshBasicMaterial
             color={ringColor}
@@ -305,13 +550,18 @@ export function Avatar3D({
 
       {/* Full 3D Rigged & Animated Mascot */}
       <group ref={bodyRef}>
-        <Suspense fallback={null}>
-          <RiggedMascotGLB
-            isMoving={isMovingState}
-            isSeated={isSeatedState}
-            resolvedTier={resolvedTier}
-          />
-        </Suspense>
+        <group ref={squashRef}>
+          <Suspense fallback={null}>
+            <RiggedMascotGLB
+              isMoving={isMovingState}
+              isSeated={isSeatedState}
+              isJumping={isJumpingState}
+              jumpCount={jumpCountState}
+              isLocalPlayer={isLocalPlayer}
+              resolvedTier={resolvedTier}
+            />
+          </Suspense>
+        </group>
 
         {/* Side Wooden Tasting Tray with Selected Oils (Studio Only) */}
         {heldNoteIds.length > 0 && (
@@ -319,10 +569,10 @@ export function Avatar3D({
             <RoundedBox args={[0.32, 0.03, 0.18]} radius={0.01} castShadow>
               <meshStandardMaterial color="#DEB887" roughness={0.72} />
             </RoundedBox>
-            {heldNoteIds.slice(0, 4).map((noteId, idx) => {
+            {heldNoteIds.slice(0, 3).map((noteId, idx) => {
               const note = SCENT_NOTE_MAP[noteId];
               if (!note) return null;
-              const offsetX = (idx - (Math.min(heldNoteIds.length, 4) - 1) / 2) * 0.068;
+              const offsetX = (idx - (Math.min(heldNoteIds.length, 3) - 1) / 2) * 0.082;
               return (
                 <group key={noteId} position={[offsetX, 0.052, 0]}>
                   <mesh castShadow>
@@ -338,16 +588,16 @@ export function Avatar3D({
             })}
           </group>
         )}
-      </group>
 
-      {/* Plain Black Overhead Nameplate */}
-      {gamePhase === 'playing' && (sceneArea === 'courtyard' || activeZone === 'roam') && (
-        <Html position={[0, 1.68, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
-          <span className="pointer-events-none select-none whitespace-nowrap text-[11px] font-extrabold text-black">
-            {displayName}
-          </span>
-        </Html>
-      )}
+        {/* Plain Black Overhead Nameplate */}
+        {gamePhase === 'playing' && (sceneArea === 'courtyard' || activeZone === 'roam') && (
+          <Html position={[0, 1.68, 0]} center zIndexRange={[10, 0]}>
+            <span className="pointer-events-none select-none whitespace-nowrap text-[11px] font-extrabold text-black">
+              {displayName}
+            </span>
+          </Html>
+        )}
+      </group>
 
       {/* Floating Keycap Prompt (E / F) Beside the Local Player */}
       {isLocalPlayer &&
@@ -357,4 +607,4 @@ export function Avatar3D({
         )}
     </group>
   );
-}
+});

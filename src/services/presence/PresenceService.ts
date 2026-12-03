@@ -17,7 +17,7 @@ export interface PresenceSnapshot {
  * a WebSocket / Supabase Realtime / PartyKit adapter can implement the exact same contract later.
  */
 export interface IPresenceService {
-  start(onSnapshot: (snapshot: PresenceSnapshot) => void): void;
+  start(onSnapshot: (snapshot: PresenceSnapshot) => void, shouldTick?: () => boolean): void;
   stop(): void;
   getParticipants(): WorkshopParticipant[];
   getInitialShowcaseItems(): CraftedDiffuser[];

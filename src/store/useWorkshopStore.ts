@@ -18,6 +18,7 @@ import {
   isGardenSeatOccupiedByBot,
   motionBridge,
   NearbyStationZone,
+  resetPlayerJump,
   setCourtyardWalkTarget,
   setPlayerWalkTarget,
   STUDIO_STOOLS,
@@ -37,7 +38,20 @@ import {
   WorkshopParticipant,
 } from '../types/participant';
 import {
+  recommendZodiacForProfile,
+  VisitorAgeGroup,
+  VisitorGender,
+  VisitorProfile,
+  VisitorSpace,
+  VisitorStyle,
+  ZODIAC_PRODUCT_MAP,
+  ZodiacId,
+} from '../data/zodiacCollection';
+import {
+  compareGraphicsTier,
   detectDeviceGraphicsPreset,
+  getHigherGraphicsTier,
+  getLowerGraphicsTier,
   GRAPHICS_PRESETS,
   GraphicsMode,
   GraphicsTier,
@@ -73,6 +87,13 @@ interface WorkshopState {
   isNearGuide: boolean;
   isGuideDialogueOpen: boolean;
   hasEnteredStudio: boolean;
+  visitorProfile: VisitorProfile | null;
+  recommendedZodiacId: ZodiacId | null;
+  hasCompletedOnboarding: boolean;
+  isOnboardingOpen: boolean;
+  discoveryStage: 'not_started' | 'ask_style' | 'ask_space' | 'revealed';
+  isWhisperDismissed: boolean;
+  isZodiacRevealOpen: boolean;
 
   // Player & room navigation
   playerName: string;
@@ -125,6 +146,8 @@ interface WorkshopState {
   graphicsMode: GraphicsMode;
   resolvedGraphicsTier: GraphicsTier;
   autoDetectedTier: GraphicsTier;
+  isMobileDevice: boolean;
+  autoUpgradeCeiling: GraphicsTier | null;
   graphicsReasonVi: string;
   liveFps: number;
   toastMessage: string | null;
@@ -135,6 +158,24 @@ interface WorkshopState {
   setNearExitDoor: (near: boolean) => void;
   setNearGuide: (near: boolean) => void;
   setGuideDialogueOpen: (open: boolean) => void;
+  openOnboarding: () => void;
+  closeOnboarding: (markCompleted?: boolean) => void;
+  completeStep1CheckIn: (input: {
+    name: string;
+    gender: VisitorGender;
+    ageGroup: VisitorAgeGroup;
+    zodiacId: ZodiacId | 'auto';
+  }) => void;
+  answerDiscoveryStyle: (style: VisitorStyle) => void;
+  answerDiscoverySpace: (space: VisitorSpace) => void;
+  setZodiacRevealOpen: (open: boolean) => void;
+  dismissWhisper: () => void;
+  applyZodiacPreset: (zodiacId: ZodiacId, targetZone?: StationZone) => void;
+  completeOnboarding: (
+    profile: VisitorProfile,
+    nextAction: 'apply_bench' | 'browse_shelf' | 'roam',
+    chosenZodiacId?: ZodiacId
+  ) => void;
   enterStudioInterior: () => void;
   exitStudioToCourtyard: () => void;
   markEnteredStudio: () => void;
@@ -159,7 +200,11 @@ interface WorkshopState {
   setHoveredNoteId: (noteId: string | null) => void;
 
   toggleNoteOnTray: (noteId: string) => void;
+  addNoteToTray: (noteId: string) => void;
+  removeNoteFromTray: (noteId: string) => void;
+  pourDrop: (noteId: string, amount?: number) => void;
   setNoteDrops: (noteId: string, drops: number) => void;
+  resetPouredDrops: () => void;
   updateDesign: (patch: Partial<DiffuserDesign>) => void;
   randomizeDiffuserName: () => void;
   clearFormula: () => void;
@@ -182,14 +227,15 @@ interface WorkshopState {
   setMusicVolume: (volume: number) => void;
   setGraphicsMode: (mode: GraphicsMode) => void;
   autoDowngradeGraphicsTier: () => void;
+  autoUpgradeGraphicsTier: () => void;
   setLiveFps: (fps: number) => void;
   clearToast: () => void;
 }
 
 const INITIAL_DROPS: FormulaDrop[] = [
-  { noteId: 'bergamot', drops: 2 },
-  { noteId: 'white_tea', drops: 3 },
-  { noteId: 'sandalwood', drops: 3 },
+  { noteId: 'bergamot', drops: 0 },
+  { noteId: 'white_tea', drops: 0 },
+  { noteId: 'sandalwood', drops: 0 },
 ];
 
 const INITIAL_DESIGN: DiffuserDesign = createDefaultDiffuserDesign();
@@ -211,6 +257,13 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   isNearGuide: false,
   isGuideDialogueOpen: false,
   hasEnteredStudio: false,
+  visitorProfile: null,
+  recommendedZodiacId: null,
+  hasCompletedOnboarding: false,
+  isOnboardingOpen: false,
+  discoveryStage: 'not_started',
+  isWhisperDismissed: false,
+  isZodiacRevealOpen: false,
 
   playerName: 'Bạn',
   playerOutfitHex: '#F97316',
@@ -256,6 +309,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   graphicsMode: initialSavedGraphicsMode,
   resolvedGraphicsTier: initialResolvedTier,
   autoDetectedTier: initialGraphicsDetection.tier,
+  isMobileDevice: initialGraphicsDetection.isMobile,
+  autoUpgradeCeiling: null,
   graphicsReasonVi: initialGraphicsDetection.reasonVi,
   liveFps: 60,
   toastMessage: null,
@@ -280,6 +335,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerMoving = false;
       motionBridge.playerSeatedStoolId = null;
       motionBridge.pendingSeatStoolId = null;
+      resetPlayerJump();
       set({
         gamePhase: 'playing',
         sceneArea: 'courtyard',
@@ -305,6 +361,150 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   setNearGuide: (isNearGuide) => set({ isNearGuide }),
   setGuideDialogueOpen: (isGuideDialogueOpen) => set({ isGuideDialogueOpen }),
 
+  openOnboarding: () =>
+    set({
+      isOnboardingOpen: true,
+      isGuideDialogueOpen: false,
+      isZodiacRevealOpen: false,
+    }),
+
+  closeOnboarding: (markCompleted = true) =>
+    set((state) => ({
+      isOnboardingOpen: false,
+      hasCompletedOnboarding: markCompleted ? true : state.hasCompletedOnboarding,
+      discoveryStage:
+        markCompleted && state.discoveryStage === 'not_started'
+          ? 'ask_style'
+          : state.discoveryStage,
+    })),
+
+  completeStep1CheckIn: (input) => {
+    const cleanName = input.name.trim() || get().playerName;
+    soundEngine.playUiClick();
+    set({
+      playerName: cleanName,
+      visitorProfile: {
+        name: cleanName,
+        gender: input.gender,
+        ageGroup: input.ageGroup,
+        zodiacId: input.zodiacId,
+      },
+      hasCompletedOnboarding: true,
+      isOnboardingOpen: false,
+      discoveryStage: 'ask_style',
+      isWhisperDismissed: false,
+      toastMessage: `Chào ${cleanName}! Hãy dạo quanh Studio, ngắm 48 lọ tinh dầu hoặc nói chuyện cùng Hướng Dẫn Viên nhé ✨`,
+    });
+  },
+
+  answerDiscoveryStyle: (style) => {
+    soundEngine.playUiClick();
+    set((state) => {
+      const baseProfile: VisitorProfile = state.visitorProfile ?? {
+        name: state.playerName,
+        gender: 'female',
+        ageGroup: '20_28',
+        zodiacId: 'auto',
+      };
+      return {
+        visitorProfile: { ...baseProfile, style },
+        discoveryStage: 'ask_space',
+        isWhisperDismissed: false,
+      };
+    });
+  },
+
+  answerDiscoverySpace: (space) => {
+    soundEngine.playSniffChime();
+    set((state) => {
+      const baseProfile: VisitorProfile = state.visitorProfile ?? {
+        name: state.playerName,
+        gender: 'female',
+        ageGroup: '20_28',
+        zodiacId: 'auto',
+        style: 'cozy_warm',
+      };
+      const updatedProfile: VisitorProfile = { ...baseProfile, space };
+      const rec = recommendZodiacForProfile(updatedProfile);
+      return {
+        visitorProfile: updatedProfile,
+        recommendedZodiacId: rec.primary.id,
+        discoveryStage: 'revealed',
+        isWhisperDismissed: false,
+        isZodiacRevealOpen: true,
+      };
+    });
+  },
+
+  setZodiacRevealOpen: (isZodiacRevealOpen) => set({ isZodiacRevealOpen }),
+
+  dismissWhisper: () => set({ isWhisperDismissed: true }),
+
+  applyZodiacPreset: (zodiacId, targetZone) => {
+    const zodiac = ZODIAC_PRODUCT_MAP[zodiacId];
+    if (!zodiac) return;
+    soundEngine.playBottlePick();
+    set((state) => {
+      const nextDrops = zodiac.studioDrops
+        .slice(0, 3)
+        .map((d) => ({ noteId: d.noteId, drops: 0 }));
+      const nextDesign = {
+        ...state.design,
+        reedStyle: zodiac.recommendedDesign.reedStyle ?? state.design.reedStyle,
+        reedCount: zodiac.recommendedDesign.reedCount ?? state.design.reedCount,
+        botanicalAccent:
+          zodiac.recommendedDesign.botanicalAccent ?? state.design.botanicalAccent,
+        customName: `${zodiac.nameVi} • Miyako Zodiac`,
+        tagline: zodiac.taglineVi,
+      };
+      return {
+        drops: nextDrops,
+        design: nextDesign,
+        liveEvaluation: evaluateBlend(nextDrops, nextDesign),
+        recommendedZodiacId: zodiac.id,
+        isZodiacRevealOpen: false,
+        toastMessage: `Đã đặt 3 lọ BST ${zodiac.symbol} ${zodiac.nameVi} lên khay — hãy tự tay nhỏ từng giọt vào bình nhé!`,
+      };
+    });
+    if (targetZone) {
+      get().goToZone(targetZone);
+    }
+  },
+
+  completeOnboarding: (profile, nextAction, chosenZodiacId) => {
+    const rec = recommendZodiacForProfile(profile);
+    const targetZodiac = chosenZodiacId
+      ? ZODIAC_PRODUCT_MAP[chosenZodiacId]
+      : rec.primary;
+    const cleanName = profile.name.trim() || get().playerName;
+
+    set({
+      playerName: cleanName,
+      visitorProfile: { ...profile, name: cleanName },
+      recommendedZodiacId: targetZodiac.id,
+      hasCompletedOnboarding: true,
+      discoveryStage: 'revealed',
+      isOnboardingOpen: false,
+      isZodiacRevealOpen: false,
+    });
+
+    if (nextAction === 'apply_bench') {
+      get().applyZodiacPreset(targetZodiac.id, 'bench');
+    } else if (nextAction === 'browse_shelf') {
+      set({
+        selectedFamilyFilter: targetZodiac.primaryFamily,
+        selectedSubfamilyFilter: null,
+        selectedLayerFilter: 'all',
+        toastMessage: `Đã mở Kệ 48 Tinh Dầu theo bản mệnh ${targetZodiac.symbol} ${targetZodiac.nameVi}!`,
+      });
+      get().goToZone('shelf');
+    } else {
+      set({
+        toastMessage: `Dấu hương bản mệnh gợi ý cho ${cleanName} là ${targetZodiac.symbol} ${targetZodiac.nameVi}`,
+      });
+    }
+  },
+
   enterStudioInterior: () => {
     if (get().sceneArea === 'interior' || get().isTransitioningArea) return;
     soundEngine.playSniffChime();
@@ -328,6 +528,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerMoving = false;
       motionBridge.playerSeatedStoolId = null;
       motionBridge.pendingSeatStoolId = null;
+      resetPlayerJump();
       set({
         sceneArea: 'interior',
         hasEnteredStudio: true,
@@ -340,7 +541,11 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     }, 550);
 
     window.setTimeout(() => {
-      set({ isTransitioningArea: false, loadingDestination: null });
+      set({
+        isTransitioningArea: false,
+        loadingDestination: null,
+        isOnboardingOpen: !get().hasCompletedOnboarding,
+      });
     }, 1250);
   },
 
@@ -357,6 +562,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       isNearExitDoor: false,
       isNearGuide: false,
       isGuideDialogueOpen: false,
+      isOnboardingOpen: false,
       seatedStoolId: null,
       seatedGardenSeatId: null,
       nearbyGardenSeatId: null,
@@ -372,6 +578,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerMoving = false;
       motionBridge.playerSeatedStoolId = null;
       motionBridge.pendingSeatStoolId = null;
+      resetPlayerJump();
       set({
         sceneArea: 'courtyard',
         activeZone: 'roam',
@@ -391,59 +598,65 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   },
 
   initPresence: () => {
-    presenceService.start(({ participants, newCreations, newChatMessages }) => {
-      const cur = get();
-      if (newChatMessages.length > 0 && cur.gamePhase === 'playing' && cur.sceneArea === 'interior') {
-        soundEngine.playChatPop();
-      }
-      set((state) => {
-        const mergedShowcase =
-          newCreations.length > 0
-            ? [...newCreations, ...state.showcaseItems].slice(0, 12)
-            : state.showcaseItems;
+    presenceService.start(
+      ({ participants, newCreations, newChatMessages }) => {
+        const cur = get();
+        if (newChatMessages.length > 0 && cur.gamePhase === 'playing' && cur.sceneArea === 'interior') {
+          soundEngine.playChatPop();
+        }
+        set((state) => {
+          const mergedShowcase =
+            newCreations.length > 0
+              ? [...newCreations, ...state.showcaseItems].slice(0, 12)
+              : state.showcaseItems;
 
-        const mergedChat =
-          newChatMessages.length > 0
-            ? [...state.chatMessages, ...newChatMessages].slice(-40)
-            : state.chatMessages;
+          const mergedChat =
+            newChatMessages.length > 0
+              ? [...state.chatMessages, ...newChatMessages].slice(-40)
+              : state.chatMessages;
 
-        const addedUnread =
-          !state.isChatOpen && newChatMessages.length > 0
-            ? newChatMessages.length
-            : 0;
+          const addedUnread =
+            !state.isChatOpen && newChatMessages.length > 0
+              ? newChatMessages.length
+              : 0;
 
-        return {
-          bots: participants,
-          showcaseItems: mergedShowcase,
-          chatMessages: mergedChat,
-          unreadChatCount: state.unreadChatCount + addedUnread,
-        };
-      });
-    });
+          return {
+            bots: participants,
+            showcaseItems: mergedShowcase,
+            chatMessages: mergedChat,
+            unreadChatCount: state.unreadChatCount + addedUnread,
+          };
+        });
+      },
+      () => get().sceneArea === 'interior' && !get().isTransitioningArea
+    );
 
-    gardenBotService.start(({ participants, newChatMessages }) => {
-      const cur = get();
-      if (newChatMessages.length > 0 && cur.gamePhase === 'playing' && cur.sceneArea === 'courtyard') {
-        soundEngine.playChatPop();
-      }
-      set((state) => {
-        const mergedGardenChat =
-          newChatMessages.length > 0
-            ? [...state.gardenChatMessages, ...newChatMessages].slice(-40)
-            : state.gardenChatMessages;
+    gardenBotService.start(
+      ({ participants, newChatMessages }) => {
+        const cur = get();
+        if (newChatMessages.length > 0 && cur.gamePhase === 'playing' && cur.sceneArea === 'courtyard') {
+          soundEngine.playChatPop();
+        }
+        set((state) => {
+          const mergedGardenChat =
+            newChatMessages.length > 0
+              ? [...state.gardenChatMessages, ...newChatMessages].slice(-40)
+              : state.gardenChatMessages;
 
-        const addedGardenUnread =
-          !state.isGardenChatOpen && newChatMessages.length > 0
-            ? newChatMessages.length
-            : 0;
+          const addedGardenUnread =
+            !state.isGardenChatOpen && newChatMessages.length > 0
+              ? newChatMessages.length
+              : 0;
 
-        return {
-          gardenBots: participants,
-          gardenChatMessages: mergedGardenChat,
-          unreadGardenChatCount: state.unreadGardenChatCount + addedGardenUnread,
-        };
-      });
-    });
+          return {
+            gardenBots: participants,
+            gardenChatMessages: mergedGardenChat,
+            unreadGardenChatCount: state.unreadGardenChatCount + addedGardenUnread,
+          };
+        });
+      },
+      () => get().sceneArea === 'courtyard' && !get().isTransitioningArea
+    );
 
     return () => {
       presenceService.stop();
@@ -478,6 +691,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerMoving = false;
       motionBridge.playerSeatedStoolId = stool.id;
       motionBridge.pendingSeatStoolId = null;
+      resetPlayerJump();
       set({
         activeZone: 'roam',
         seatedStoolId: stool.id,
@@ -538,6 +752,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       motionBridge.playerMoving = false;
       motionBridge.playerSeatedStoolId = seat.id;
       motionBridge.pendingSeatStoolId = null;
+      resetPlayerJump();
       set({
         seatedGardenSeatId: seat.id,
         toastMessage: `Đã ngồi thư giãn tại ${seat.label} 🌿`,
@@ -565,13 +780,15 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   },
 
   cloneBotCurrentMix: (bot) => {
-    const validIds = bot.heldNoteIds.filter((id) => Boolean(SCENT_NOTE_MAP[id])).slice(0, 4);
+    const validIds = bot.heldNoteIds.filter((id) => Boolean(SCENT_NOTE_MAP[id])).slice(0, 3);
     const nextDrops: FormulaDrop[] =
       validIds.length > 0
-        ? validIds.map((noteId, idx) => ({ noteId, drops: idx === 0 ? 3 : 2 }))
-        : get().drops;
+        ? validIds.map((noteId) => ({ noteId, drops: 0 }))
+        : get().drops.slice(0, 3).map((d) => ({ ...d, drops: 0 }));
     const nextDesign: DiffuserDesign = {
       ...bot.activeDesign,
+      vesselShape: get().design.vesselShape,
+      collarStyle: get().design.collarStyle,
       customName: `${bot.activeDesign.customName || 'Công Thức Studio'} (Remix)`,
     };
     soundEngine.playInsertReeds();
@@ -586,7 +803,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       inspectedBotId: null,
       seatedStoolId: null,
       activeZone: 'bench',
-      toastMessage: `Đã lấy công thức đang pha của ${bot.displayName} lên bàn!`,
+      toastMessage: `Đã lấy 3 lọ tinh dầu của ${bot.displayName} — hãy nhỏ giọt và khuấy nhé!`,
     });
   },
 
@@ -594,6 +811,9 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     soundEngine.playUiClick();
     motionBridge.playerSeatedStoolId = null;
     motionBridge.pendingSeatStoolId = null;
+    if (zone !== 'roam') {
+      resetPlayerJump();
+    }
     if (zone === 'shelf') setPlayerWalkTarget(-0.6, -1.9);
     else if (zone === 'bench') {
       setPlayerWalkTarget(-0.7, 1.1);
@@ -641,45 +861,111 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   toggleNoteOnTray: (noteId) => {
     const state = get();
     const existing = state.drops.find((d) => d.noteId === noteId);
-    let nextDrops: FormulaDrop[];
-
     if (existing) {
-      nextDrops = state.drops.filter((d) => d.noteId !== noteId);
-      soundEngine.playBottlePick();
+      get().removeNoteFromTray(noteId);
+      return;
+    }
+    get().addNoteToTray(noteId);
+  },
+
+  addNoteToTray: (noteId) => {
+    const state = get();
+    const existing = state.drops.find((d) => d.noteId === noteId);
+    if (existing) {
       set({
-        drops: nextDrops,
-        liveEvaluation: recalculate(nextDrops, state.design),
-        toastMessage: `Đã bỏ ${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'tinh dầu'} khỏi khay`,
+        toastMessage: `${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'Tinh dầu'} đã nằm trên khay rồi!`,
       });
       return;
     }
-
-    if (state.drops.length >= 4) {
+    if (state.drops.length >= 3) {
       set({
-        toastMessage: 'Khay chỉ giữ tối đa 4 lọ tinh dầu để mùi không bị rối nhé!',
+        toastMessage: 'Khay chỉ giữ tối đa 3 lọ tinh dầu (Đầu – Giữa – Cuối) để mùi hài hòa nhất!',
       });
       return;
     }
-
-    nextDrops = [...state.drops, { noteId, drops: 2 }];
+    const nextDrops = [...state.drops, { noteId, drops: 0 }];
     soundEngine.playBottlePick();
     set({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
-      toastMessage: `Đã thêm ${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'tinh dầu'} vào khay`,
+      toastMessage: `Đã đặt ${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'tinh dầu'} vào khay`,
+    });
+  },
+
+  removeNoteFromTray: (noteId) => {
+    const state = get();
+    if (!state.drops.some((d) => d.noteId === noteId)) return;
+    const nextDrops = state.drops.filter((d) => d.noteId !== noteId);
+    soundEngine.playBottlePick();
+    set({
+      drops: nextDrops,
+      liveEvaluation: recalculate(nextDrops, state.design),
+      toastMessage: `Đã nhấc ${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'tinh dầu'} khỏi khay`,
+    });
+  },
+
+  pourDrop: (noteId, amount = 1) => {
+    const state = get();
+    const existing = state.drops.find((d) => d.noteId === noteId);
+    if (!existing) {
+      if (state.drops.length >= 3) {
+        set({
+          toastMessage: 'Khay chỉ giữ tối đa 3 lọ tinh dầu!',
+        });
+        return;
+      }
+      const nextCount = Math.max(1, Math.min(6, amount));
+      const nextDrops = [
+        ...state.drops,
+        { noteId, drops: nextCount },
+      ];
+      soundEngine.playDropLiquid(nextCount);
+      set({
+        drops: nextDrops,
+        liveEvaluation: recalculate(nextDrops, state.design),
+      });
+      return;
+    }
+
+    const nextCount = Math.max(0, Math.min(6, existing.drops + amount));
+    if (nextCount === existing.drops) {
+      set({
+        toastMessage: `${SCENT_NOTE_MAP[noteId]?.nameVi ?? 'Nốt hương'} đã đạt tối đa 6 giọt!`,
+      });
+      return;
+    }
+    const nextDrops = state.drops.map((d) =>
+      d.noteId === noteId ? { ...d, drops: nextCount } : d
+    );
+    soundEngine.playDropLiquid(nextCount);
+    set({
+      drops: nextDrops,
+      liveEvaluation: recalculate(nextDrops, state.design),
     });
   },
 
   setNoteDrops: (noteId, count) => {
     const state = get();
-    const clamped = Math.max(1, Math.min(6, count));
+    const clamped = Math.max(0, Math.min(6, count));
     const nextDrops = state.drops.map((d) =>
       d.noteId === noteId ? { ...d, drops: clamped } : d
     );
-    soundEngine.playDropLiquid(clamped);
+    if (clamped > 0) soundEngine.playDropLiquid(clamped);
+    else soundEngine.playUiClick();
     set({
       drops: nextDrops,
       liveEvaluation: recalculate(nextDrops, state.design),
+    });
+  },
+
+  resetPouredDrops: () => {
+    const state = get();
+    soundEngine.playUiClick();
+    const nextDrops = state.drops.map((d) => ({ ...d, drops: 0 }));
+    set({
+      drops: nextDrops,
+      liveEvaluation: recalculate(nextDrops, state.design),
+      toastMessage: 'Đã làm rỗng bình — hãy tự tay nhỏ lại từng giọt nhé!',
     });
   },
 
@@ -719,14 +1005,15 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   completeDiffuserCreation: () => {
     const state = get();
-    if (state.drops.length === 0) {
+    const pouredDrops = state.drops.filter((d) => d.drops > 0);
+    if (pouredDrops.length === 0) {
       set({
-        toastMessage: 'Hãy chọn ít nhất 1 lọ tinh dầu trên kệ trước khi cắm que nhé!',
+        toastMessage: 'Hãy nhỏ ít nhất 1 giọt tinh dầu vào bình trước khi hoàn tất nhé!',
       });
       return;
     }
 
-    const evaluation = evaluateBlend(state.drops, state.design);
+    const evaluation = evaluateBlend(pouredDrops, state.design);
     const finalName =
       state.design.customName.trim() || evaluation.archetype.titleVi;
     const finalDesign: DiffuserDesign = {
@@ -740,7 +1027,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         : undefined;
 
     const challengeResult = challenge
-      ? scoreChallengeSubmission(evaluation, state.drops, finalDesign, challenge)
+      ? scoreChallengeSubmission(evaluation, pouredDrops, finalDesign, challenge)
       : undefined;
 
     const created: CraftedDiffuser = {
@@ -750,7 +1037,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       creatorKind: 'local',
       creatorEmoji: '✨',
       createdAt: Date.now(),
-      drops: [...state.drops],
+      drops: [...pouredDrops],
       design: finalDesign,
       evaluation,
       challengeId: challenge?.id,
@@ -810,9 +1097,13 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   },
 
   cloneDiffuserFormula: (diffuser) => {
-    const nextDrops = diffuser.drops.map((d) => ({ ...d }));
+    const nextDrops = diffuser.drops
+      .slice(0, 3)
+      .map((d) => ({ noteId: d.noteId, drops: 0 }));
     const nextDesign: DiffuserDesign = {
       ...diffuser.design,
+      vesselShape: get().design.vesselShape,
+      collarStyle: get().design.collarStyle,
       customName: `${diffuser.design.customName} (Remix)`,
     };
     soundEngine.playInsertReeds();
@@ -827,7 +1118,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       inspectedDiffuserId: null,
       seatedStoolId: null,
       activeZone: 'bench',
-      toastMessage: `Đã nạp công thức của ${diffuser.creatorName} lên bàn điều chế!`,
+      toastMessage: `Đã đặt 3 lọ công thức của ${diffuser.creatorName} lên khay — tự tay nhỏ giọt nhé!`,
     });
   },
 
@@ -923,6 +1214,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     set({
       graphicsMode: mode,
       resolvedGraphicsTier: resolved,
+      autoUpgradeCeiling: null,
       toastMessage:
         mode === 'auto'
           ? `Đồ họa Tự động: đang dùng mức ${GRAPHICS_PRESETS[resolved].shortLabelVi}`
@@ -933,17 +1225,28 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   autoDowngradeGraphicsTier: () => {
     const st = get();
     if (st.graphicsMode !== 'auto') return;
-    if (st.resolvedGraphicsTier === 'high') {
-      set({
-        resolvedGraphicsTier: 'medium',
-        toastMessage: 'FPS giảm nhẹ — tự động hạ đồ họa xuống Trung Bình để mượt hơn ✨',
-      });
-    } else if (st.resolvedGraphicsTier === 'medium') {
-      set({
-        resolvedGraphicsTier: 'low',
-        toastMessage: 'Máy hơi tải nặng — tự động chuyển sang đồ họa Thấp để giữ mượt mà!',
-      });
+    const nextTier = getLowerGraphicsTier(st.resolvedGraphicsTier);
+    if (!nextTier) return;
+    set({
+      resolvedGraphicsTier: nextTier,
+      autoUpgradeCeiling: nextTier,
+      toastMessage: `FPS giảm — tự động hạ đồ họa xuống ${GRAPHICS_PRESETS[nextTier].shortLabelVi} để mượt hơn`,
+    });
+  },
+
+  autoUpgradeGraphicsTier: () => {
+    const st = get();
+    if (st.graphicsMode !== 'auto') return;
+    const nextTier = getHigherGraphicsTier(st.resolvedGraphicsTier);
+    if (!nextTier) return;
+    if (st.isMobileDevice && nextTier === 'ultra') return;
+    if (st.autoUpgradeCeiling && compareGraphicsTier(nextTier, st.autoUpgradeCeiling) > 0) {
+      return;
     }
+    set({
+      resolvedGraphicsTier: nextTier,
+      toastMessage: `Máy chạy mượt — tự động nâng đồ họa lên ${GRAPHICS_PRESETS[nextTier].shortLabelVi}`,
+    });
   },
 
   setLiveFps: (liveFps) => set({ liveFps }),

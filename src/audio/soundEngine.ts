@@ -366,6 +366,17 @@ class SoundEngine {
     this.playTone(pitch, 0.045, 'triangle', 0.025, 0, pitch * 0.72);
   }
 
+  /** Buoyant rising pitch glide when jumping */
+  playJump() {
+    this.playTone(280, 0.13, 'sine', 0.055, 0, 560);
+    this.playTone(420, 0.09, 'triangle', 0.025, 0.02, 680);
+  }
+
+  /** Subtle warm floor cushion thud upon landing */
+  playLand() {
+    this.playTone(145, 0.06, 'triangle', 0.032, 0, 82);
+  }
+
   /** Delicate glass apothecary bottle clink when picking an essential oil */
   playBottlePick() {
     this.playTone(1046.5, 0.14, 'sine', 0.065, 0);

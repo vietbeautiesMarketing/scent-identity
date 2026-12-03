@@ -1,5 +1,5 @@
 import { Html, RoundedBox } from '@react-three/drei';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { STUDIO_STOOLS, StudioStoolSpec } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { getPosterTexture } from '../../utils/studioTextures';
@@ -72,7 +72,7 @@ function CushionedStool({ stool }: { stool: StudioStoolSpec }) {
         </mesh>
       )}
       {hovered && activeZone === 'roam' && !isSeated && (
-        <Html position={[0, 0.82, 0]} center distanceFactor={10} zIndexRange={[10, 0]}>
+        <Html position={[0, 0.82, 0]} center zIndexRange={[10, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded-full bg-studio-ink/90 text-white px-2.5 py-0.5 text-[10px] font-bold shadow-md">
             🪑 Ngồi xuống
           </div>
@@ -196,7 +196,7 @@ function WallMirrorAndSconces({ position }: { position: [number, number, number]
   );
 }
 
-export function StudioDecor3D() {
+export const StudioDecor3D = memo(function StudioDecor3D() {
   const fairyLights = useMemo(() => {
     return Array.from({ length: 17 }).map((_, i) => {
       const t = i / 16;
@@ -404,4 +404,4 @@ export function StudioDecor3D() {
       {false && <FramedPoster variant="ritual" position={[0, 0, 0]} />}
     </group>
   );
-}
+});

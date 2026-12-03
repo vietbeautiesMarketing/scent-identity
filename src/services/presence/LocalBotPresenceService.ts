@@ -521,12 +521,16 @@ export class LocalBotPresenceService implements IPresenceService {
     return seeded;
   }
 
-  start(onSnapshot: (snapshot: PresenceSnapshot) => void) {
+  start(onSnapshot: (snapshot: PresenceSnapshot) => void, shouldTick?: () => boolean) {
     this.onSnapshot = onSnapshot;
     this.lastTickMs = Date.now();
     if (this.timer) clearInterval(this.timer);
     this.timer = setInterval(() => {
       const now = Date.now();
+      if (shouldTick && !shouldTick()) {
+        this.lastTickMs = now;
+        return;
+      }
       const dt = Math.min(0.25, (now - this.lastTickMs) / 1000);
       this.lastTickMs = now;
 

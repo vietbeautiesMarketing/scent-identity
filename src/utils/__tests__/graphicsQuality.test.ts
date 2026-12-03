@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyHardwareToTier,
+  compareGraphicsTier,
+  getHigherGraphicsTier,
+  getLowerGraphicsTier,
   GRAPHICS_PRESETS,
+  GRAPHICS_TIER_ORDER,
 } from '../graphicsQuality';
 
 describe('graphicsQuality presets and auto-detection', () => {
-  it('classifies software or low-spec GPUs as low', () => {
+  it('classifies software or ultra-weak GPUs as ultra_low and weak integrated GPUs as low', () => {
     expect(
       classifyHardwareToTier({
         rendererString: 'Google SwiftShader WebGL',
@@ -14,7 +18,7 @@ describe('graphicsQuality presets and auto-detection', () => {
         isMobile: false,
         maxTextureSize: 8192,
       }).tier
-    ).toBe('low');
+    ).toBe('ultra_low');
 
     expect(
       classifyHardwareToTier({
@@ -25,18 +29,6 @@ describe('graphicsQuality presets and auto-detection', () => {
         maxTextureSize: 8192,
       }).tier
     ).toBe('low');
-  });
-
-  it('caps mobile devices safely to medium (or low if weak)', () => {
-    expect(
-      classifyHardwareToTier({
-        rendererString: 'Apple GPU',
-        cores: 6,
-        deviceMemoryGb: 6,
-        isMobile: true,
-        maxTextureSize: 8192,
-      }).tier
-    ).toBe('medium');
 
     expect(
       classifyHardwareToTier({
@@ -49,7 +41,19 @@ describe('graphicsQuality presets and auto-detection', () => {
     ).toBe('low');
   });
 
-  it('selects high tier for Apple Silicon and discrete desktop GPUs', () => {
+  it('caps mobile devices safely to medium', () => {
+    expect(
+      classifyHardwareToTier({
+        rendererString: 'Apple GPU',
+        cores: 6,
+        deviceMemoryGb: 6,
+        isMobile: true,
+        maxTextureSize: 8192,
+      }).tier
+    ).toBe('medium');
+  });
+
+  it('selects high tier for strong GPUs and ultra tier for flagship desktop GPUs', () => {
     expect(
       classifyHardwareToTier({
         rendererString: 'Apple M3 Pro',
@@ -69,23 +73,55 @@ describe('graphicsQuality presets and auto-detection', () => {
         maxTextureSize: 16384,
       }).tier
     ).toBe('high');
+
+    expect(
+      classifyHardwareToTier({
+        rendererString: 'Apple M4 Max',
+        cores: 16,
+        deviceMemoryGb: 32,
+        isMobile: false,
+        maxTextureSize: 16384,
+      }).tier
+    ).toBe('ultra');
+
+    expect(
+      classifyHardwareToTier({
+        rendererString: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 Direct3D11)',
+        cores: 16,
+        deviceMemoryGb: 32,
+        isMobile: false,
+        maxTextureSize: 16384,
+      }).tier
+    ).toBe('ultra');
   });
 
-  it('maintains strictly increasing fidelity from low -> medium -> high', () => {
+  it('maintains strictly increasing fidelity across all 5 tiers and tier-step helpers', () => {
+    expect(GRAPHICS_PRESETS.ultra_low.shadows).toBe(false);
     expect(GRAPHICS_PRESETS.low.shadows).toBe(false);
     expect(GRAPHICS_PRESETS.medium.shadows).toBe(true);
     expect(GRAPHICS_PRESETS.high.shadows).toBe(true);
+    expect(GRAPHICS_PRESETS.ultra.shadows).toBe(true);
 
-    expect(GRAPHICS_PRESETS.low.shadowMapSize).toBeLessThan(
-      GRAPHICS_PRESETS.medium.shadowMapSize
-    );
-    expect(GRAPHICS_PRESETS.medium.shadowMapSize).toBeLessThan(
-      GRAPHICS_PRESETS.high.shadowMapSize
-    );
-
-    expect(GRAPHICS_PRESETS.low.envResolution).toBe(0);
-    expect(GRAPHICS_PRESETS.medium.envResolution).toBe(128);
-    expect(GRAPHICS_PRESETS.high.envResolution).toBe(256);
+    expect(GRAPHICS_PRESETS.ultra_low.enableWildflowers).toBe(false);
+    expect(GRAPHICS_PRESETS.low.enableWildflowers).toBe(false);
+    expect(GRAPHICS_PRESETS.medium.enableWildflowers).toBe(true);
     expect(GRAPHICS_PRESETS.high.usePhysicalGlass).toBe(true);
+    expect(GRAPHICS_PRESETS.ultra.usePhysicalGlass).toBe(true);
+
+    for (let i = 1; i < GRAPHICS_TIER_ORDER.length; i++) {
+      const prev = GRAPHICS_PRESETS[GRAPHICS_TIER_ORDER[i - 1]];
+      const curr = GRAPHICS_PRESETS[GRAPHICS_TIER_ORDER[i]];
+      expect(prev.dpr[1]).toBeLessThan(curr.dpr[1]);
+      expect(prev.shadowMapSize).toBeLessThan(curr.shadowMapSize);
+      expect(prev.envResolution).toBeLessThanOrEqual(curr.envResolution);
+      expect(prev.sparkleCount).toBeLessThanOrEqual(curr.sparkleCount);
+    }
+
+    expect(getLowerGraphicsTier('ultra_low')).toBeNull();
+    expect(getLowerGraphicsTier('low')).toBe('ultra_low');
+    expect(getHigherGraphicsTier('ultra')).toBeNull();
+    expect(getHigherGraphicsTier('high')).toBe('ultra');
+    expect(compareGraphicsTier('ultra_low', 'ultra')).toBeLessThan(0);
+    expect(compareGraphicsTier('high', 'medium')).toBeGreaterThan(0);
   });
 });

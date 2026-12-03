@@ -15,7 +15,17 @@ function TabletopProps({ liquidColorHex }: { liquidColorHex: string }) {
       <group position={[-0.78, 0.84, 0.28]}>
         <mesh position={[0, 0.09, 0]} castShadow>
           <cylinderGeometry args={[0.07, 0.07, 0.18, 16]} />
-          <meshPhysicalMaterial color="#FFFFFF" transmission={0.72} roughness={0.12} transparent opacity={0.5} />
+          <meshPhysicalMaterial
+            color="#FFFFFF"
+            roughness={0.08}
+            clearcoat={1}
+            clearcoatRoughness={0.05}
+            reflectivity={1}
+            envMapIntensity={1.5}
+            transparent
+            opacity={0.38}
+            depthWrite={false}
+          />
         </mesh>
         <mesh position={[0, 0.05, 0]}>
           <cylinderGeometry args={[0.06, 0.06, 0.08, 14]} />
@@ -176,10 +186,10 @@ export function Workbenches3D() {
         />
 
         {/* Selected Dropper Oil Bottles next to Diffuser */}
-        {drops.slice(0, 4).map((drop, idx) => {
+        {drops.slice(0, 3).map((drop, idx) => {
           const note = SCENT_NOTE_MAP[drop.noteId];
           if (!note) return null;
-          const x = idx < 2 ? -0.58 - idx * 0.16 : 0.56 + (idx - 2) * 0.16;
+          const x = idx === 0 ? -0.58 : idx === 1 ? -0.74 : 0.58;
           const z = idx % 2 === 0 ? -0.15 : 0.16;
           return (
             <group key={drop.noteId} position={[x, 0.85, z]}>
@@ -196,7 +206,7 @@ export function Workbenches3D() {
         })}
 
         {activeZone === 'roam' && nearbyZone === 'bench' && (
-          <Html position={[0, 1.58, 0]} center distanceFactor={11} zIndexRange={[5, 0]}>
+          <Html position={[0, 1.58, 0]} center zIndexRange={[5, 0]}>
             <button
               type="button"
               onClick={() => goToZone('bench')}

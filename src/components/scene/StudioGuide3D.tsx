@@ -1,6 +1,6 @@
 import { Html, useAnimations, useGLTF } from '@react-three/drei';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { soundEngine } from '../../audio/soundEngine';
@@ -11,14 +11,19 @@ import {
 } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { GraphicsTier } from '../../utils/graphicsQuality';
+import { getSoftShadowTexture } from '../../utils/studioTextures';
 
 const GUIDE_MODEL_URL = '/models/Mascot_Guide.glb';
 useGLTF.preload(GUIDE_MODEL_URL);
 
+const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => null;
+
 const ENV_INTENSITY_BY_TIER: Record<GraphicsTier, number> = {
+  ultra_low: 0.5,
   low: 0.65,
   medium: 1.0,
-  high: 1.25,
+  high: 1.22,
+  ultra: 1.38,
 };
 
 type GuideState = 'walk' | 'wave' | 'explain' | 'idle';
@@ -102,9 +107,10 @@ function GuideModelGLB({
     clonedScene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
+      mesh.raycast = NOOP_RAYCAST;
 
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) {
@@ -152,13 +158,14 @@ function GuideModelGLB({
   );
 }
 
-export function StudioGuide3D() {
+export const StudioGuide3D = memo(function StudioGuide3D() {
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
 
+  const softShadowTex = useMemo(() => getSoftShadowTexture(), []);
   const groupRef = useRef<THREE.Group>(null);
   const posRef = useRef<[number, number, number]>([1.8, 0, 3.6]);
   const rotRef = useRef(0);
@@ -211,7 +218,9 @@ export function StudioGuide3D() {
       setFsmState('explain');
       timerRef.current = 2.0;
 
-      motionBridge.guidePos = [...posRef.current];
+      motionBridge.guidePos[0] = posRef.current[0];
+      motionBridge.guidePos[1] = posRef.current[1];
+      motionBridge.guidePos[2] = posRef.current[2];
       groupRef.current.position.set(posRef.current[0], 0, posRef.current[2]);
       let diff = rotRef.current - groupRef.current.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -293,7 +302,9 @@ export function StudioGuide3D() {
       }
     }
 
-    motionBridge.guidePos = [...posRef.current];
+    motionBridge.guidePos[0] = posRef.current[0];
+    motionBridge.guidePos[1] = posRef.current[1];
+    motionBridge.guidePos[2] = posRef.current[2];
     groupRef.current.position.set(posRef.current[0], 0, posRef.current[2]);
     let diff = rotRef.current - groupRef.current.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -315,21 +326,34 @@ export function StudioGuide3D() {
     (guideState === 'wave' || guideState === 'explain');
 
   return (
-    <group
-      ref={groupRef}
-      position={[1.8, 0, 3.6]}
-      onClick={handleGuideClick}
-      onPointerOver={(e) => {
-        if (gamePhase !== 'playing' || activeZone !== 'roam') return;
-        e.stopPropagation();
-        document.body.style.cursor = 'pointer';
-      }}
-      onPointerOut={() => {
-        document.body.style.cursor = 'auto';
-      }}
-    >
+    <group ref={groupRef} position={[1.8, 0, 3.6]}>
+      {/* Lightweight Low-Poly Cylinder Hitbox Instead of Raycasting 105k Skinned Tris */}
+      <mesh
+        position={[0, 0.78, 0]}
+        onClick={handleGuideClick}
+        onPointerOver={(e) => {
+          if (gamePhase !== 'playing' || activeZone !== 'roam') return;
+          e.stopPropagation();
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
+        }}
+      >
+        <cylinderGeometry args={[0.44, 0.44, 1.56, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
+
+      {/* Lightweight Soft Blob Ground Shadow */}
+      {softShadowTex && (
+        <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NOOP_RAYCAST}>
+          <planeGeometry args={[1.05, 1.05]} />
+          <meshBasicMaterial map={softShadowTex} transparent opacity={0.88} depthWrite={false} />
+        </mesh>
+      )}
+
       {/* Subtle Miyako-Orange Ground Ring */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NOOP_RAYCAST}>
         <ringGeometry args={[0.36, 0.43, 32]} />
         <meshBasicMaterial color="#F97316" transparent opacity={0.55} depthWrite={false} />
       </mesh>
@@ -340,7 +364,7 @@ export function StudioGuide3D() {
 
       {/* Horizontal Guidance Speech Pill (shown only when greeting/explaining; nameplate hidden) */}
       {showBubble && (
-        <Html position={[0, 1.82, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
+        <Html position={[0, 1.82, 0]} center zIndexRange={[10, 0]}>
           <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-white/95 border border-orange-200/90 px-3 py-1 text-[10.5px] font-bold text-[#1E1726] shadow-md">
             {bubbleText}
           </div>
@@ -348,4 +372,4 @@ export function StudioGuide3D() {
       )}
     </group>
   );
-}
+});

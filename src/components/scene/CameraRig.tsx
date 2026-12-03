@@ -36,12 +36,19 @@ export function CameraRig() {
   const { camera, gl } = useThree();
 
   const currentLook = useRef(new THREE.Vector3(0, 1.85, 5.4));
+  const targetPosRef = useRef(new THREE.Vector3());
+  const targetLookRef = useRef(new THREE.Vector3());
   const roamZoomRef = useRef(1.0);
   const prevAreaRef = useRef<SceneArea>(sceneArea);
 
   useEffect(() => {
     const dom = gl.domElement;
+    const target = dom.parentElement ?? dom;
     const onWheel = (e: WheelEvent) => {
+      if (e.target !== dom) return;
+      // Prevent R3F's internal onWheel handler from raycasting the entire scene on every wheel tick.
+      e.stopImmediatePropagation();
+      e.stopPropagation();
       const st = useWorkshopStore.getState();
       if (st.gamePhase !== 'playing' || st.activeZone !== 'roam') return;
       roamZoomRef.current = THREE.MathUtils.clamp(
@@ -50,8 +57,8 @@ export function CameraRig() {
         1.22
       );
     };
-    dom.addEventListener('wheel', onWheel, { passive: true });
-    return () => dom.removeEventListener('wheel', onWheel);
+    target.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    return () => target.removeEventListener('wheel', onWheel, { capture: true });
   }, [gl]);
 
   useEffect(() => {
@@ -96,14 +103,14 @@ export function CameraRig() {
 
     if (gamePhase === 'title') {
       const t = state.clock.getElapsedTime();
-      const targetPos = new THREE.Vector3(
+      targetPosRef.current.set(
         Math.sin(t * 0.16) * 4.2,
         5.4 + Math.sin(t * 0.24) * 0.24,
         19.0 + Math.cos(t * 0.14) * 0.65
       );
-      const targetLook = new THREE.Vector3(0, 1.85, 5.4);
-      camera.position.lerp(targetPos, 1 - Math.exp(-3.2 * dt));
-      currentLook.current.lerp(targetLook, 1 - Math.exp(-3.5 * dt));
+      targetLookRef.current.set(0, 1.85, 5.4);
+      camera.position.lerp(targetPosRef.current, 1 - Math.exp(-3.2 * dt));
+      currentLook.current.lerp(targetLookRef.current, 1 - Math.exp(-3.5 * dt));
       camera.lookAt(currentLook.current);
       return;
     }
@@ -111,40 +118,43 @@ export function CameraRig() {
     if (sceneArea === 'courtyard') {
       const px = motionBridge.playerPos[0];
       const pz = motionBridge.playerPos[2];
+      const py = motionBridge.playerJumpY;
       const zoom = roamZoomRef.current;
-      const targetPos = new THREE.Vector3(
+      targetPosRef.current.set(
         px * COURTYARD_CAMERA.camXFactor,
-        COURTYARD_CAMERA.camY * zoom,
+        COURTYARD_CAMERA.camY * zoom + py * 0.1,
         pz + COURTYARD_CAMERA.camDist * zoom
       );
-      const targetLook = new THREE.Vector3(
+      targetLookRef.current.set(
         px * COURTYARD_CAMERA.lookXFactor,
-        COURTYARD_CAMERA.lookY,
+        COURTYARD_CAMERA.lookY + py * 0.2,
         pz - COURTYARD_CAMERA.lookDist
       );
-      camera.position.lerp(targetPos, 1 - Math.exp(-5.5 * dt));
-      currentLook.current.lerp(targetLook, 1 - Math.exp(-6.5 * dt));
+      camera.position.lerp(targetPosRef.current, 1 - Math.exp(-5.5 * dt));
+      currentLook.current.lerp(targetLookRef.current, 1 - Math.exp(-6.5 * dt));
       camera.lookAt(currentLook.current);
       return;
     }
 
     const preset = ZONE_CAMERA[activeZone];
 
-    const targetPos = new THREE.Vector3(...preset.pos);
-    const targetLook = new THREE.Vector3(...preset.look);
+    targetPosRef.current.set(preset.pos[0], preset.pos[1], preset.pos[2]);
+    targetLookRef.current.set(preset.look[0], preset.look[1], preset.look[2]);
 
     if (activeZone === 'roam') {
       const px = motionBridge.playerPos[0];
       const pz = motionBridge.playerPos[2];
-      targetPos.x = px * 0.34;
-      targetPos.y *= roamZoomRef.current;
-      targetPos.z = preset.pos[2] * roamZoomRef.current + pz * 0.22;
-      targetLook.x += px * 0.25;
-      targetLook.z += pz * 0.12;
+      const py = motionBridge.playerJumpY;
+      targetPosRef.current.x = px * 0.34;
+      targetPosRef.current.y = targetPosRef.current.y * roamZoomRef.current + py * 0.1;
+      targetPosRef.current.z = preset.pos[2] * roamZoomRef.current + pz * 0.22;
+      targetLookRef.current.x += px * 0.25;
+      targetLookRef.current.y += py * 0.2;
+      targetLookRef.current.z += pz * 0.12;
     }
 
-    camera.position.lerp(targetPos, 1 - Math.exp(-6.0 * dt));
-    currentLook.current.lerp(targetLook, 1 - Math.exp(-7.0 * dt));
+    camera.position.lerp(targetPosRef.current, 1 - Math.exp(-6.0 * dt));
+    currentLook.current.lerp(targetLookRef.current, 1 - Math.exp(-7.0 * dt));
     camera.lookAt(currentLook.current);
   });
 

@@ -14,8 +14,18 @@ import { useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import { WORKSHOP_CHALLENGES } from '../../data/challenges';
 import { WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
+import { ZODIAC_PRODUCT_MAP } from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS, GraphicsMode } from '../../utils/graphicsQuality';
+
+function FpsBadge() {
+  const liveFps = useWorkshopStore((s) => s.liveFps);
+  return (
+    <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold">
+      {liveFps} FPS
+    </span>
+  );
+}
 
 export function TopHUD() {
   const sceneArea = useWorkshopStore((s) => s.sceneArea);
@@ -34,13 +44,20 @@ export function TopHUD() {
   const graphicsMode = useWorkshopStore((s) => s.graphicsMode);
   const resolvedGraphicsTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
   const graphicsReasonVi = useWorkshopStore((s) => s.graphicsReasonVi);
-  const liveFps = useWorkshopStore((s) => s.liveFps);
   const setGraphicsMode = useWorkshopStore((s) => s.setGraphicsMode);
 
   const playerName = useWorkshopStore((s) => s.playerName);
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
   const setPlayerProfile = useWorkshopStore((s) => s.setPlayerProfile);
+  const recommendedZodiacId = useWorkshopStore((s) => s.recommendedZodiacId);
+  const discoveryStage = useWorkshopStore((s) => s.discoveryStage);
+  const openOnboarding = useWorkshopStore((s) => s.openOnboarding);
+  const setZodiacRevealOpen = useWorkshopStore((s) => s.setZodiacRevealOpen);
+
+  const recommendedZodiac = recommendedZodiacId
+    ? ZODIAC_PRODUCT_MAP[recommendedZodiacId]
+    : null;
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -57,31 +74,52 @@ export function TopHUD() {
         {/* Left: Interior Mode Toggle OR Courtyard Location Pill */}
         <div className="pointer-events-auto flex items-center gap-2">
           {sceneArea === 'interior' ? (
-            <div className="neo-pill flex items-center rounded-full p-0.5">
+            <>
+              <div className="neo-pill flex items-center rounded-full p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setGameMode('free')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                    gameMode === 'free'
+                      ? 'bg-studio-ink text-white shadow-sm'
+                      : 'text-studio-muted hover:text-studio-ink'
+                  }`}
+                >
+                  ✨ Pha Tự Do
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGameMode('challenge')}
+                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                    gameMode === 'challenge'
+                      ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
+                      : 'text-studio-muted hover:text-studio-ink'
+                  }`}
+                >
+                  <Trophy className="w-3 h-3" />
+                  Scent Marketing
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setGameMode('free')}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                  gameMode === 'free'
-                    ? 'bg-studio-ink text-white shadow-sm'
-                    : 'text-studio-muted hover:text-studio-ink'
-                }`}
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  if (recommendedZodiac) {
+                    setZodiacRevealOpen(true);
+                  } else if (discoveryStage === 'ask_style' || discoveryStage === 'ask_space') {
+                    useWorkshopStore.setState({ isWhisperDismissed: false });
+                  } else {
+                    openOnboarding();
+                  }
+                }}
+                title="Khám phá dấu hương 12 cung hoàng đạo phù hợp với bạn"
+                className="neo-pill flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap"
               >
-                ✨ Pha Tự Do
+                <span>{recommendedZodiac ? recommendedZodiac.symbol : '✨'}</span>
+                <span>{recommendedZodiac ? recommendedZodiac.nameVi : 'Khám Phá 12 Cung'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setGameMode('challenge')}
-                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                  gameMode === 'challenge'
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
-                    : 'text-studio-muted hover:text-studio-ink'
-                }`}
-              >
-                <Trophy className="w-3 h-3" />
-                Scent Marketing
-              </button>
-            </div>
+            </>
           ) : null}
         </div>
 
@@ -100,7 +138,7 @@ export function TopHUD() {
               className="w-2.5 h-2.5 rounded-full border border-white shadow-sm"
               style={{ backgroundColor: playerOutfitHex }}
             />
-            <UserCheck className="w-3.5 h-3.5 text-pink-500" />
+            <UserCheck className="w-3.5 h-3.5 text-[#F97316]" />
             <span className="hidden sm:inline max-w-[84px] truncate">{playerName}</span>
           </button>
 
@@ -115,7 +153,7 @@ export function TopHUD() {
             title="Cài đặt đồ họa & âm thanh"
             aria-label="Cài đặt đồ họa và âm thanh"
             className={`group neo-pill flex items-center justify-center w-9 h-9 rounded-full hover:bg-white ${
-              isSettingsOpen ? 'bg-white ring-2 ring-pink-300' : ''
+              isSettingsOpen ? 'bg-white ring-2 ring-orange-300' : ''
             }`}
           >
             <Settings className="w-4 h-4 text-studio-ink transition-transform duration-300 group-hover:rotate-45" />
@@ -126,13 +164,11 @@ export function TopHUD() {
             <div className="glass-card absolute right-0 top-11 w-60 sm:w-64 rounded-3xl p-3.5 z-50 space-y-2.5">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-extrabold text-studio-ink flex items-center gap-1.5">
-                  <Settings className="w-3.5 h-3.5 text-pink-500" />
+                  <Settings className="w-3.5 h-3.5 text-[#F97316]" />
                   Cài Đặt
                 </p>
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold">
-                    {liveFps} FPS
-                  </span>
+                  <FpsBadge />
                   <button
                     type="button"
                     onClick={() => setIsSettingsOpen(false)}
@@ -158,7 +194,7 @@ export function TopHUD() {
                       : 'text-studio-muted hover:text-studio-ink'
                   }`}
                 >
-                  <Monitor className="w-3.5 h-3.5 text-violet-500" />
+                  <Monitor className="w-3.5 h-3.5 text-[#F97316]" />
                   Đồ Họa
                 </button>
                 <button
@@ -173,7 +209,7 @@ export function TopHUD() {
                       : 'text-studio-muted hover:text-studio-ink'
                   }`}
                 >
-                  <Music2 className="w-3.5 h-3.5 text-pink-500" />
+                  <Music2 className="w-3.5 h-3.5 text-[#F97316]" />
                   Âm Thanh
                 </button>
               </div>
@@ -186,7 +222,13 @@ export function TopHUD() {
                         mode: 'auto' as GraphicsMode,
                         title: 'Tự động',
                         badge: activePreset.shortLabelVi,
-                        desc: graphicsReasonVi,
+                        desc: `${graphicsReasonVi} (Tự động nâng/hạ theo FPS)`,
+                      },
+                      {
+                        mode: 'ultra_low' as GraphicsMode,
+                        title: 'Cực Thấp',
+                        badge: null,
+                        desc: GRAPHICS_PRESETS.ultra_low.descVi,
                       },
                       {
                         mode: 'low' as GraphicsMode,
@@ -206,6 +248,12 @@ export function TopHUD() {
                         badge: null,
                         desc: GRAPHICS_PRESETS.high.descVi,
                       },
+                      {
+                        mode: 'ultra' as GraphicsMode,
+                        title: 'Cực Cao',
+                        badge: null,
+                        desc: GRAPHICS_PRESETS.ultra.descVi,
+                      },
                     ] as const
                   ).map((opt) => {
                     const selected = graphicsMode === opt.mode;
@@ -216,8 +264,8 @@ export function TopHUD() {
                         onClick={() => setGraphicsMode(opt.mode)}
                         className={`group relative w-full flex items-center justify-between gap-1 rounded-2xl px-2.5 py-2 border transition ${
                           selected
-                            ? 'bg-violet-50 border-violet-400 shadow-sm'
-                            : 'bg-white/85 border-stone-200/80 hover:border-violet-200'
+                            ? 'bg-orange-50 border-orange-400 shadow-sm'
+                            : 'bg-white/85 border-stone-200/80 hover:border-orange-200'
                         }`}
                       >
                         <span className="text-[11px] font-extrabold text-studio-ink whitespace-nowrap">
@@ -225,11 +273,11 @@ export function TopHUD() {
                         </span>
                         <div className="flex items-center gap-1 shrink-0">
                           {opt.badge && (
-                            <span className="rounded-full bg-violet-100 text-violet-700 px-1.5 py-0.5 text-[9.5px] font-bold">
+                            <span className="rounded-full bg-orange-100 text-[#C2410C] px-1.5 py-0.5 text-[9.5px] font-bold">
                               {opt.badge}
                             </span>
                           )}
-                          {selected && <Check className="w-3 h-3 text-violet-600" />}
+                          {selected && <Check className="w-3 h-3 text-[#F97316]" />}
                         </div>
 
                         {/* Hover-only description tooltip to the left */}
@@ -249,7 +297,7 @@ export function TopHUD() {
                       onClick={toggleMusic}
                       className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
                         isMusicEnabled
-                          ? 'bg-pink-500 text-white'
+                          ? 'bg-[#F97316] text-white'
                           : 'bg-stone-200 text-studio-muted'
                       }`}
                     >
@@ -275,7 +323,7 @@ export function TopHUD() {
                       value={musicVolume}
                       onChange={(e) => setMusicVolume(parseFloat(e.target.value))}
                       aria-label="Âm lượng nhạc nền Jazz"
-                      className="w-full accent-pink-500 cursor-pointer"
+                      className="w-full accent-[#F97316] cursor-pointer"
                     />
                   </div>
 
@@ -314,7 +362,7 @@ export function TopHUD() {
                   setPlayerProfile(e.target.value, playerOutfitHex, playerAccessory)
                 }
                 placeholder="Tên của bạn..."
-                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-studio-ink focus:outline-none focus:ring-2 focus:ring-pink-300"
+                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-studio-ink focus:outline-none focus:ring-2 focus:ring-orange-300"
               />
             </div>
           )}
@@ -357,7 +405,7 @@ export function TopHUD() {
             aria-label="Chọn chủ đề thử thách"
             value={activeChallengeId}
             onChange={(e) => setActiveChallengeId(e.target.value)}
-            className="w-full rounded-xl border border-stone-200 bg-white/95 px-2.5 py-1.5 text-xs font-extrabold text-studio-ink focus:outline-none focus:ring-2 focus:ring-violet-300"
+            className="w-full rounded-xl border border-stone-200 bg-white/95 px-2.5 py-1.5 text-xs font-extrabold text-studio-ink focus:outline-none focus:ring-2 focus:ring-orange-300"
           >
             {WORKSHOP_CHALLENGES.map((ch) => (
               <option key={ch.id} value={ch.id}>
@@ -373,7 +421,7 @@ export function TopHUD() {
               </p>
 
               <div className="flex flex-wrap gap-1 pt-0.5">
-                <span className="rounded-full bg-pink-100 text-pink-800 px-2 py-0.5 text-[10px] font-extrabold">
+                <span className="rounded-full bg-orange-100 text-[#C2410C] px-2 py-0.5 text-[10px] font-extrabold">
                   🥢 Gợi ý {activeChallenge.idealReedCount} que
                 </span>
                 {activeChallenge.bonusSubfamilies.map((subId) => {

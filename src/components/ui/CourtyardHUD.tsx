@@ -23,12 +23,12 @@ export function CourtyardHUD() {
           <button
             type="button"
             onClick={standUpFromGardenSeat}
-            className="flex items-center gap-2 rounded-full bg-studio-ink/90 text-white px-4 py-2 text-xs font-extrabold shadow-lg border border-white/25 hover:bg-pink-600 transition"
+            className="flex items-center gap-2 rounded-full bg-studio-ink/90 text-white px-4 py-2 text-xs font-extrabold shadow-lg border border-white/25 hover:bg-[#F97316] transition"
           >
             <span className="rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-black">
               E
             </span>
-            <Armchair className="w-3.5 h-3.5 text-pink-300" />
+            <Armchair className="w-3.5 h-3.5 text-[#FB923C]" />
             <span>Đang ngồi chill ở vườn • Đứng dậy</span>
           </button>
         ) : isNearStudioDoor ? (
@@ -36,7 +36,7 @@ export function CourtyardHUD() {
             type="button"
             disabled={isTransitioningArea}
             onClick={enterStudioInterior}
-            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 text-white px-5 py-2.5 text-sm font-black shadow-xl border border-white/40 hover:brightness-105 disabled:opacity-60 transition animate-float-slow"
+            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white px-5 py-2.5 text-sm font-black shadow-xl border border-white/40 hover:brightness-105 disabled:opacity-60 transition animate-float-slow"
           >
             <span className="rounded-md bg-white/25 px-2 py-0.5 text-[11px] font-black">
               E
@@ -50,25 +50,25 @@ export function CourtyardHUD() {
               <button
                 type="button"
                 onClick={() => sitOnGardenSeat(nearbySeat.id)}
-                className="flex items-center gap-2 rounded-full bg-white/95 text-studio-ink px-4 py-2 text-xs font-extrabold shadow-lg border border-pink-200 hover:bg-pink-50 transition animate-float-slow"
+                className="flex items-center gap-2 rounded-full bg-white/95 text-studio-ink px-4 py-2 text-xs font-extrabold shadow-lg border border-orange-200 hover:bg-orange-50 transition animate-float-slow"
               >
-                <span className="rounded-md bg-pink-100 text-pink-700 px-1.5 py-0.5 text-[10px] font-black">
+                <span className="rounded-md bg-orange-100 text-[#C2410C] px-1.5 py-0.5 text-[10px] font-black">
                   E
                 </span>
-                <Armchair className="w-3.5 h-3.5 text-pink-500" />
+                <Armchair className="w-3.5 h-3.5 text-[#F97316]" />
                 <span>Ngồi xuống {nearbySeat.label}</span>
               </button>
             ) : (
               <div className="hidden md:flex glass-card rounded-full px-4 py-2 items-center gap-2 text-xs font-bold text-studio-ink shadow-lg border border-white/80">
-                <Footprints className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-                <span>Dùng WASD hoặc chạm lối đi • Ngồi ghế chill cùng bạn</span>
+                <Footprints className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
+                <span>Dùng WASD hoặc chạm lối đi • Space để nhảy • Ngồi ghế chill cùng bạn</span>
               </div>
             )}
             <button
               type="button"
               disabled={isTransitioningArea}
               onClick={() => setCourtyardWalkTarget(0, 1.85)}
-              className="flex items-center gap-1.5 rounded-full bg-studio-ink/90 text-white px-4 py-2 text-xs font-extrabold shadow-lg border border-white/25 hover:bg-pink-600 disabled:opacity-60 transition"
+              className="flex items-center gap-1.5 rounded-full bg-studio-ink/90 text-white px-4 py-2 text-xs font-extrabold shadow-lg border border-white/25 hover:bg-[#F97316] disabled:opacity-60 transition"
             >
               <DoorOpen className="w-3.5 h-3.5" />
               <span>Đi tới cửa Studio</span>

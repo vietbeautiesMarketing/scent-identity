@@ -12,7 +12,9 @@ import { ScentIdentityModal } from './components/ui/ScentIdentityModal';
 import { ShelfBrowserDrawer } from './components/ui/ShelfBrowserDrawer';
 import { ShowcaseInspectModal } from './components/ui/ShowcaseInspectModal';
 import { StartScreenOverlay } from './components/ui/StartScreenOverlay';
+import { StudioStoryWhisper } from './components/ui/StudioStoryWhisper';
 import { TopHUD } from './components/ui/TopHUD';
+import { VisitorOnboardingModal } from './components/ui/VisitorOnboardingModal';
 import { WorkshopChatPanel } from './components/ui/WorkshopChatPanel';
 import { useWorkshopStore } from './store/useWorkshopStore';
 
@@ -156,6 +158,8 @@ export function App() {
           <ShowcaseInspectModal />
           <BotLiveInspectModal />
           <GuideDialogueModal />
+          <VisitorOnboardingModal />
+          <StudioStoryWhisper />
         </>
       )}
 

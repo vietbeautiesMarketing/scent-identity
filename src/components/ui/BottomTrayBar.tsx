@@ -13,7 +13,7 @@ export function BottomTrayBar() {
   return (
     <div className="pointer-events-auto fixed bottom-3 sm:bottom-4 right-3 sm:right-4 z-30 glass-card rounded-3xl px-3 py-2 flex items-center gap-2 max-w-[calc(100vw-24px)]">
       <div className="flex items-center gap-1.5">
-        {[0, 1, 2, 3].map((slotIdx) => {
+        {[0, 1, 2].map((slotIdx) => {
           const drop = drops[slotIdx];
           const note = drop ? SCENT_NOTE_MAP[drop.noteId] : null;
           if (!note || !drop) {
@@ -23,7 +23,7 @@ export function BottomTrayBar() {
                 type="button"
                 onClick={() => goToZone('shelf')}
                 title="Thêm tinh dầu từ kệ"
-                className="w-8 h-8 rounded-2xl border-2 border-dashed border-stone-300 bg-white/60 text-stone-400 text-xs font-bold hover:border-pink-400 hover:text-pink-500 transition"
+                className="w-8 h-8 rounded-2xl border-2 border-dashed border-stone-300 bg-white/60 text-stone-400 text-xs font-bold hover:border-orange-400 hover:text-[#F97316] transition"
               >
                 +
               </button>
@@ -58,7 +58,7 @@ export function BottomTrayBar() {
       <button
         type="button"
         onClick={() => goToZone('bench')}
-        className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 px-3.5 py-2 text-[11px] font-extrabold text-white shadow-md hover:brightness-105 transition whitespace-nowrap"
+        className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-3.5 py-2 text-[11px] font-extrabold text-white shadow-md hover:brightness-105 transition whitespace-nowrap"
       >
         Pha Bình
         <ArrowRight className="w-3.5 h-3.5" />

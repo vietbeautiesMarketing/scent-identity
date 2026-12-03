@@ -76,19 +76,47 @@ export interface ObstacleBox {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** Top surface height if jumpable/standable; undefined means full-height impassable wall */
+  topY?: number;
+}
+
+export interface PlatformSurface {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  topY: number;
 }
 
 export const OBSTACLES: ObstacleBox[] = [
   // Player Workbench at [0, -0.85] (padded for avatar radius)
-  { id: 'player_bench', minX: -1.36, maxX: 1.36, minZ: -1.74, maxZ: 0.04 },
+  { id: 'player_bench', minX: -1.36, maxX: 1.36, minZ: -1.74, maxZ: 0.04, topY: 0.84 },
   // Bot Bench 1 at [-4.4, -0.55]
-  { id: 'bot_bench_1', minX: -5.43, maxX: -3.37, minZ: -1.32, maxZ: 0.22 },
+  { id: 'bot_bench_1', minX: -5.43, maxX: -3.37, minZ: -1.32, maxZ: 0.22, topY: 0.79 },
   // Bot Bench 2 at [2.75, -0.1]
-  { id: 'bot_bench_2', minX: 1.72, maxX: 3.78, minZ: -0.87, maxZ: 0.67 },
+  { id: 'bot_bench_2', minX: 1.72, maxX: 3.78, minZ: -0.87, maxZ: 0.67, topY: 0.79 },
   // Community Showcase Table at [6.35, 0.45]
-  { id: 'showcase_table', minX: 5.18, maxX: 7.52, minZ: -1.24, maxZ: 2.14 },
+  { id: 'showcase_table', minX: 5.18, maxX: 7.52, minZ: -1.24, maxZ: 2.14, topY: 0.85 },
   // Back-Left Fluted Counter at [-8.3, -4.05]
-  { id: 'bar_cart', minX: -9.3, maxX: -7.2, minZ: -4.7, maxZ: -3.25 },
+  { id: 'bar_cart', minX: -9.3, maxX: -7.2, minZ: -4.7, maxZ: -3.25, topY: 0.94 },
+];
+
+export const STUDIO_PLATFORMS: PlatformSurface[] = [
+  { id: 'player_bench_top', minX: -1.14, maxX: 1.14, minZ: -1.52, maxZ: -0.18, topY: 0.84 },
+  { id: 'bot_bench_1_top', minX: -5.2, maxX: -3.6, minZ: -1.09, maxZ: -0.01, topY: 0.79 },
+  { id: 'bot_bench_2_top', minX: 1.95, maxX: 3.55, minZ: -0.64, maxZ: 0.44, topY: 0.79 },
+  { id: 'showcase_table_top', minX: 5.42, maxX: 7.28, minZ: -1.0, maxZ: 1.9, topY: 0.85 },
+  { id: 'showcase_riser_top', minX: 6.06, maxX: 6.88, minZ: -0.54, maxZ: 1.44, topY: 0.95 },
+  { id: 'bar_cart_top', minX: -8.6, maxX: -7.36, minZ: -4.55, maxZ: -3.52, topY: 0.94 },
+  ...STUDIO_STOOLS.map((stool) => ({
+    id: `${stool.id}_top`,
+    minX: stool.position[0] - 0.28,
+    maxX: stool.position[0] + 0.28,
+    minZ: stool.position[2] - 0.28,
+    maxZ: stool.position[2] + 0.28,
+    topY: 0.48,
+  })),
 ];
 
 export const ROOM_BOUNDS = {
@@ -114,11 +142,22 @@ export const COURTYARD_BOUNDS = {
 export const COURTYARD_OBSTACLES: ObstacleBox[] = [
   { id: 'gate_left', minX: -6.4, maxX: -1.05, minZ: 10.9, maxZ: 12.05 },
   { id: 'gate_right', minX: 1.05, maxX: 6.4, minZ: 10.9, maxZ: 12.05 },
-  { id: 'garden_bed_left', minX: -5.4, maxX: -1.72, minZ: 3.75, maxZ: 9.45 },
-  { id: 'garden_bed_right', minX: 1.72, maxX: 5.4, minZ: 3.75, maxZ: 9.45 },
+  { id: 'garden_bed_left', minX: -5.4, maxX: -1.72, minZ: 3.75, maxZ: 9.45, topY: 0.38 },
+  { id: 'garden_bed_right', minX: 1.72, maxX: 5.4, minZ: 3.75, maxZ: 9.45, topY: 0.38 },
   { id: 'facade_left', minX: -5.8, maxX: -1.55, minZ: 0.4, maxZ: 1.85 },
   { id: 'facade_right', minX: 1.55, maxX: 5.8, minZ: 0.4, maxZ: 1.85 },
 ];
+
+export const COURTYARD_PLATFORMS: PlatformSurface[] = [
+  { id: 'garden_bench_left', minX: -2.06, maxX: -1.44, minZ: 4.95, maxZ: 6.45, topY: 0.47 },
+  { id: 'garden_bench_right', minX: 1.44, maxX: 2.06, minZ: 4.95, maxZ: 6.45, topY: 0.47 },
+  { id: 'garden_bed_left_top', minX: -4.8, maxX: -2.02, minZ: 4.05, maxZ: 9.25, topY: 0.38 },
+  { id: 'garden_bed_right_top', minX: 2.02, maxX: 4.8, minZ: 4.05, maxZ: 9.25, topY: 0.38 },
+];
+
+export const PLAYER_JUMP_VELOCITY = 6.3;
+export const PLAYER_JUMP_GRAVITY = 18.0;
+export const STEP_UP_TOLERANCE = 0.16;
 
 export const motionBridge = {
   playerPos: [...COURTYARD_SPAWN] as [number, number, number],
@@ -126,6 +165,12 @@ export const motionBridge = {
   playerPath: [] as [number, number][],
   playerRotY: Math.PI,
   playerMoving: false,
+  playerJumpY: 0,
+  playerGroundY: 0,
+  playerJumpVelY: 0,
+  playerJumping: false,
+  playerJumpLandingTimer: 0,
+  playerJumpCount: 0,
   playerSeatedStoolId: null as string | null,
   pendingSeatStoolId: null as string | null,
   benchSpinY: 0,
@@ -133,6 +178,93 @@ export const motionBridge = {
   bots: {} as Record<string, BotMotionState>,
   gardenBots: {} as Record<string, BotMotionState>,
 };
+
+export function getSupportHeight(
+  x: number,
+  z: number,
+  currentY: number,
+  area: 'interior' | 'courtyard'
+): number {
+  const platforms = area === 'interior' ? STUDIO_PLATFORMS : COURTYARD_PLATFORMS;
+  let maxSupport = 0;
+  for (const p of platforms) {
+    if (
+      x >= p.minX &&
+      x <= p.maxX &&
+      z >= p.minZ &&
+      z <= p.maxZ &&
+      p.topY <= currentY + STEP_UP_TOLERANCE &&
+      p.topY > maxSupport
+    ) {
+      maxSupport = p.topY;
+    }
+  }
+  return maxSupport;
+}
+
+export function triggerPlayerJump(): boolean {
+  if (motionBridge.playerJumping) {
+    return false;
+  }
+  motionBridge.playerSeatedStoolId = null;
+  motionBridge.pendingSeatStoolId = null;
+  motionBridge.playerJumping = true;
+  motionBridge.playerJumpVelY = PLAYER_JUMP_VELOCITY;
+  motionBridge.playerJumpY = Math.max(motionBridge.playerJumpY, 0.001);
+  motionBridge.playerJumpCount += 1;
+  return true;
+}
+
+export function stepPlayerJump(dt: number, supportY = 0): { landed: boolean } {
+  const safeDt = Math.max(0, Math.min(0.05, dt));
+  motionBridge.playerJumpLandingTimer = Math.max(
+    0,
+    motionBridge.playerJumpLandingTimer - safeDt
+  );
+
+  if (!motionBridge.playerJumping) {
+    if (motionBridge.playerJumpY > supportY + 0.01) {
+      motionBridge.playerJumping = true;
+      motionBridge.playerJumpVelY = 0;
+    } else {
+      motionBridge.playerJumpY = supportY;
+      motionBridge.playerGroundY = supportY;
+      return { landed: false };
+    }
+  }
+
+  motionBridge.playerJumpVelY -= PLAYER_JUMP_GRAVITY * safeDt;
+  motionBridge.playerJumpY += motionBridge.playerJumpVelY * safeDt;
+
+  if (motionBridge.playerJumpVelY <= 0 && motionBridge.playerJumpY <= supportY) {
+    motionBridge.playerJumpY = supportY;
+    motionBridge.playerJumpVelY = 0;
+    motionBridge.playerJumping = false;
+    motionBridge.playerJumpLandingTimer = 0.14;
+    motionBridge.playerGroundY = supportY;
+    return { landed: true };
+  }
+
+  if (motionBridge.playerJumpY <= 0) {
+    motionBridge.playerJumpY = 0;
+    motionBridge.playerJumpVelY = 0;
+    motionBridge.playerJumping = false;
+    motionBridge.playerJumpLandingTimer = 0.14;
+    motionBridge.playerGroundY = 0;
+    return { landed: true };
+  }
+
+  motionBridge.playerGroundY = Math.min(motionBridge.playerJumpY, supportY);
+  return { landed: false };
+}
+
+export function resetPlayerJump(): void {
+  motionBridge.playerJumpY = 0;
+  motionBridge.playerGroundY = 0;
+  motionBridge.playerJumpVelY = 0;
+  motionBridge.playerJumping = false;
+  motionBridge.playerJumpLandingTimer = 0;
+}
 
 type RectBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -178,12 +310,16 @@ function resolveBoxCollisions(
   x: number,
   z: number,
   bounds: RectBounds,
-  boxes: ObstacleBox[]
+  boxes: ObstacleBox[],
+  playerY = 0
 ): [number, number] {
   let [rx, rz] = clampToBounds(x, z, bounds);
 
   for (let pass = 0; pass < 2; pass++) {
     for (const box of boxes) {
+      if (box.topY !== undefined && playerY >= box.topY - STEP_UP_TOLERANCE) {
+        continue;
+      }
       if (rx > box.minX && rx < box.maxX && rz > box.minZ && rz < box.maxZ) {
         const candidates: { axis: 'x' | 'z'; val: number; dist: number }[] = [];
         if (box.minX >= bounds.minX) {
@@ -214,15 +350,23 @@ function resolveBoxCollisions(
 /**
  * Resolves AABB furniture collisions by pushing coordinates out along the shortest valid room-bounded axis.
  */
-export function resolveObstacleCollision(x: number, z: number): [number, number] {
-  return resolveBoxCollisions(x, z, ROOM_BOUNDS, OBSTACLES);
+export function resolveObstacleCollision(
+  x: number,
+  z: number,
+  playerY = 0
+): [number, number] {
+  return resolveBoxCollisions(x, z, ROOM_BOUNDS, OBSTACLES, playerY);
 }
 
 /**
  * Resolves AABB gate, garden bed, and boutique facade collisions in the exterior courtyard.
  */
-export function resolveCourtyardCollision(x: number, z: number): [number, number] {
-  return resolveBoxCollisions(x, z, COURTYARD_BOUNDS, COURTYARD_OBSTACLES);
+export function resolveCourtyardCollision(
+  x: number,
+  z: number,
+  playerY = 0
+): [number, number] {
+  return resolveBoxCollisions(x, z, COURTYARD_BOUNDS, COURTYARD_OBSTACLES, playerY);
 }
 
 function hasLineOfSight(
@@ -254,6 +398,30 @@ function cellToWorld(col: number, row: number): [number, number] {
     Math.min(ROOM_BOUNDS.maxZ, ROOM_BOUNDS.minZ + row * GRID_STEP),
   ];
 }
+
+const GRID_SIZE = GRID_COLS * GRID_ROWS;
+const STATIC_BLOCKED_GRID = new Uint8Array(GRID_SIZE);
+for (let r = 0; r < GRID_ROWS; r++) {
+  for (let c = 0; c < GRID_COLS; c++) {
+    const [wx, wz] = cellToWorld(c, r);
+    if (isInsideObstacle(wx, wz, -0.02)) {
+      STATIC_BLOCKED_GRID[r * GRID_COLS + c] = 1;
+    }
+  }
+}
+const SCRATCH_GSCORE = new Float32Array(GRID_SIZE);
+const SCRATCH_CAMEFROM = new Int32Array(GRID_SIZE);
+const SCRATCH_CLOSED = new Uint8Array(GRID_SIZE);
+const ASTAR_DIRS: readonly [number, number, number][] = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [1, 1, 1.414],
+  [1, -1, 1.414],
+  [-1, 1, 1.414],
+  [-1, -1, 1.414],
+];
 
 function worldToCell(x: number, z: number): [number, number] {
   const [cx, cz] = clampToRoom(x, z);
@@ -311,23 +479,14 @@ export function findWalkPath(
   const startKey = key(sCol, sRow);
   const goalKey = key(gCol, gRow);
 
-  const blocked = new Uint8Array(GRID_COLS * GRID_ROWS);
-  for (let r = 0; r < GRID_ROWS; r++) {
-    for (let c = 0; c < GRID_COLS; c++) {
-      const [wx, wz] = cellToWorld(c, r);
-      if (isInsideObstacle(wx, wz, -0.02)) {
-        blocked[key(c, r)] = 1;
-      }
-    }
-  }
-  blocked[startKey] = 0;
-  blocked[goalKey] = 0;
+  const isBlocked = (k: number) =>
+    k !== startKey && k !== goalKey && STATIC_BLOCKED_GRID[k] === 1;
 
-  const gScore = new Float32Array(GRID_COLS * GRID_ROWS).fill(Infinity);
-  const cameFrom = new Int32Array(GRID_COLS * GRID_ROWS).fill(-1);
-  const closed = new Uint8Array(GRID_COLS * GRID_ROWS);
+  SCRATCH_GSCORE.fill(Infinity);
+  SCRATCH_CAMEFROM.fill(-1);
+  SCRATCH_CLOSED.fill(0);
 
-  gScore[startKey] = 0;
+  SCRATCH_GSCORE[startKey] = 0;
   const open: { k: number; c: number; r: number; f: number }[] = [
     {
       k: startKey,
@@ -335,17 +494,6 @@ export function findWalkPath(
       r: sRow,
       f: Math.hypot(gCol - sCol, gRow - sRow),
     },
-  ];
-
-  const dirs = [
-    [1, 0, 1],
-    [-1, 0, 1],
-    [0, 1, 1],
-    [0, -1, 1],
-    [1, 1, 1.414],
-    [1, -1, 1.414],
-    [-1, 1, 1.414],
-    [-1, -1, 1.414],
   ];
 
   let found = false;
@@ -359,26 +507,26 @@ export function findWalkPath(
       found = true;
       break;
     }
-    if (closed[curr.k]) continue;
-    closed[curr.k] = 1;
+    if (SCRATCH_CLOSED[curr.k]) continue;
+    SCRATCH_CLOSED[curr.k] = 1;
 
-    for (const [dc, dr, cost] of dirs) {
+    for (const [dc, dr, cost] of ASTAR_DIRS) {
       const nc = curr.c + dc;
       const nr = curr.r + dr;
       if (nc < 0 || nc >= GRID_COLS || nr < 0 || nr >= GRID_ROWS) continue;
       const nk = key(nc, nr);
-      if (blocked[nk] || closed[nk]) continue;
+      if (isBlocked(nk) || SCRATCH_CLOSED[nk]) continue;
 
       if (dc !== 0 && dr !== 0) {
-        if (blocked[key(curr.c + dc, curr.r)] || blocked[key(curr.c, curr.r + dr)]) {
+        if (isBlocked(key(curr.c + dc, curr.r)) || isBlocked(key(curr.c, curr.r + dr))) {
           continue;
         }
       }
 
-      const tentativeG = gScore[curr.k] + cost;
-      if (tentativeG < gScore[nk]) {
-        cameFrom[nk] = curr.k;
-        gScore[nk] = tentativeG;
+      const tentativeG = SCRATCH_GSCORE[curr.k] + cost;
+      if (tentativeG < SCRATCH_GSCORE[nk]) {
+        SCRATCH_CAMEFROM[nk] = curr.k;
+        SCRATCH_GSCORE[nk] = tentativeG;
         const f = tentativeG + Math.hypot(gCol - nc, gRow - nr);
         open.push({ k: nk, c: nc, r: nr, f });
       }
@@ -395,7 +543,7 @@ export function findWalkPath(
     const c = trace % GRID_COLS;
     const r = Math.floor(trace / GRID_COLS);
     rawPoints.push(cellToWorld(c, r));
-    trace = cameFrom[trace];
+    trace = SCRATCH_CAMEFROM[trace];
   }
   rawPoints.reverse();
   if (rawPoints.length > 0) {

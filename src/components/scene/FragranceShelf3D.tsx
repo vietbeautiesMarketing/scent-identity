@@ -1,4 +1,5 @@
 import { Html, RoundedBox } from '@react-three/drei';
+import { memo } from 'react';
 import { SCENT_NOTES } from '../../data/scentNotes';
 import { MAIN_FAMILIES } from '../../data/wheelConfig';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
@@ -45,19 +46,20 @@ function ShelfBottle3D({
       }}
     >
       {/* Amber/Pastel Essential Oil Bottle */}
-      <mesh position={[0, 0.13, 0]} castShadow>
-        <cylinderGeometry args={[0.105, 0.11, 0.25, 18]} />
+      <mesh position={[0, 0.12, 0]} castShadow>
+        <cylinderGeometry args={[0.078, 0.082, 0.23, 14]} />
         {usePhysicalGlass ? (
           <meshPhysicalMaterial
             color={note.colorHex}
-            roughness={0.14}
-            clearcoat={0.9}
-            transmission={0.28}
-            envMapIntensity={1.3}
+            roughness={0.12}
+            clearcoat={0.95}
+            clearcoatRoughness={0.06}
+            reflectivity={0.95}
+            envMapIntensity={1.4}
             emissive={isSelected || isHovered ? note.colorHex : '#000000'}
             emissiveIntensity={isSelected ? 0.35 : isHovered ? 0.25 : 0}
             transparent
-            opacity={isHighlighted ? 0.96 : 0.45}
+            opacity={isHighlighted ? 0.94 : 0.45}
           />
         ) : (
           <meshStandardMaterial
@@ -72,24 +74,24 @@ function ShelfBottle3D({
         )}
       </mesh>
       {/* Bottle Label */}
-      <mesh position={[0, 0.125, 0.108]}>
-        <planeGeometry args={[0.12, 0.1]} />
+      <mesh position={[0, 0.115, 0.083]}>
+        <planeGeometry args={[0.09, 0.085]} />
         <meshStandardMaterial color="#FFFDF9" roughness={0.8} />
       </mesh>
       {/* Dropper Cap */}
-      <mesh position={[0, 0.29, 0]} castShadow>
-        <cylinderGeometry args={[0.048, 0.055, 0.075, 14]} />
+      <mesh position={[0, 0.26, 0]} castShadow>
+        <cylinderGeometry args={[0.038, 0.044, 0.065, 12]} />
         <meshStandardMaterial color={isSelected ? '#EC4899' : '#2E2942'} roughness={0.45} />
       </mesh>
-      <mesh position={[0, 0.35, 0]}>
-        <sphereGeometry args={[0.036, 10, 10]} />
+      <mesh position={[0, 0.31, 0]}>
+        <sphereGeometry args={[0.028, 8, 8]} />
         <meshStandardMaterial color="#1E1B2E" roughness={0.6} />
       </mesh>
 
       {/* Selection Halo */}
       {isSelected && (
         <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.13, 0.17, 20]} />
+          <ringGeometry args={[0.1, 0.135, 18]} />
           <meshBasicMaterial color="#EC4899" />
         </mesh>
       )}
@@ -108,7 +110,7 @@ function ShelfBottle3D({
   );
 }
 
-export function FragranceShelf3D() {
+export const FragranceShelf3D = memo(function FragranceShelf3D() {
   const drops = useWorkshopStore((s) => s.drops);
   const selectedFamilyFilter = useWorkshopStore((s) => s.selectedFamilyFilter);
   const selectedSubfamilyFilter = useWorkshopStore((s) => s.selectedSubfamilyFilter);
@@ -203,24 +205,24 @@ export function FragranceShelf3D() {
               <meshStandardMaterial color="#FFFDF9" roughness={0.75} />
             </mesh>
 
-            {/* Family Header Badge (hidden while crafting at bench) */}
-            {activeZone !== 'bench' && (
-              <Html position={[0, 3.16, 0.05]} center distanceFactor={12} zIndexRange={[5, 0]}>
+            {/* Family Header Badge (hidden while shelf/bench modals are open) */}
+            {activeZone === 'roam' && (
+              <Html position={[0, 3.16, 0.05]} center zIndexRange={[5, 0]}>
                 <button
                   type="button"
                   onClick={() => goToZone('shelf')}
-                  className="whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-studio-ink shadow-sm border border-stone-200/80 hover:scale-105 transition"
+                  className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-extrabold text-studio-ink shadow-sm border border-stone-200/80 hover:scale-105 transition"
                 >
                   {family.emoji} {family.labelVi} ({family.labelEn})
                 </button>
               </Html>
             )}
 
-            {/* 6 Essential Oil Bottles per Bay (3 top shelf, 3 lower shelf) */}
+            {/* 12 Essential Oil Bottles per Bay (6 top shelf, 6 lower shelf) */}
             {bayNotes.map((note, idx) => {
-              const row = idx < 3 ? 0 : 1;
-              const col = idx % 3;
-              const bx = (col - 1) * 0.85;
+              const row = idx < 6 ? 0 : 1;
+              const col = idx % 6;
+              const bx = (col - 2.5) * 0.43;
               const by = row === 0 ? 1.93 : 0.97;
               const bz = 0.08;
 
@@ -251,4 +253,4 @@ export function FragranceShelf3D() {
       })}
     </group>
   );
-}
+});

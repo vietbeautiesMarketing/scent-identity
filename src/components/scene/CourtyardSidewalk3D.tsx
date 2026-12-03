@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 const SIDEWALK_Y = 0.055;
 const ROAD_Y = 0.018;
 
@@ -172,7 +174,7 @@ function MiyakoPostbox({ position }: { position: [number, number, number] }) {
  * Exterior sidewalk, curbstone, avenue roadway, crosswalk, and streetfront props
  * outside the Miyako Home garden fence (z >= 11.95).
  */
-export function CourtyardSidewalk3D() {
+export const CourtyardSidewalk3D = memo(function CourtyardSidewalk3D() {
   return (
     <group>
       {/* Main front sidewalk pavement (z = 11.95 .. 15.65) */}
@@ -337,4 +339,4 @@ export function CourtyardSidewalk3D() {
       <MiyakoPostbox position={[-6.8, SIDEWALK_Y, 14.6]} />
     </group>
   );
-}
+});

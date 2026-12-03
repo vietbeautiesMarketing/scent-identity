@@ -316,12 +316,12 @@ export function ReedDiffuser3D({
                 roughness={0.05}
                 clearcoat={1}
                 clearcoatRoughness={0.04}
-                transmission={0.84}
-                thickness={0.18}
+                reflectivity={1}
                 ior={1.5}
-                envMapIntensity={1.65}
+                envMapIntensity={1.7}
                 transparent
-                opacity={0.54}
+                opacity={0.46}
+                depthWrite={false}
               />
             ) : (
               <meshStandardMaterial
@@ -348,11 +348,12 @@ export function ReedDiffuser3D({
                 roughness={0.05}
                 clearcoat={1}
                 clearcoatRoughness={0.04}
-                transmission={0.8}
+                reflectivity={1}
                 ior={1.5}
-                envMapIntensity={1.6}
+                envMapIntensity={1.7}
                 transparent
-                opacity={0.56}
+                opacity={0.48}
+                depthWrite={false}
               />
             ) : (
               <meshStandardMaterial
@@ -381,11 +382,12 @@ export function ReedDiffuser3D({
                 roughness={0.08}
                 clearcoat={1}
                 clearcoatRoughness={0.05}
-                transmission={0.82}
+                reflectivity={1}
                 ior={1.5}
-                envMapIntensity={1.65}
+                envMapIntensity={1.7}
                 transparent
-                opacity={0.55}
+                opacity={0.47}
+                depthWrite={false}
                 flatShading
               />
             ) : (
@@ -421,11 +423,12 @@ export function ReedDiffuser3D({
                 roughness={0.05}
                 clearcoat={1}
                 clearcoatRoughness={0.04}
-                transmission={0.84}
+                reflectivity={1}
                 ior={1.5}
-                envMapIntensity={1.65}
+                envMapIntensity={1.7}
                 transparent
-                opacity={0.48}
+                opacity={0.44}
+                depthWrite={false}
               />
             ) : (
               <meshStandardMaterial

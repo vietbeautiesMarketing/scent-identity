@@ -384,3 +384,29 @@ export function getBuildingFacadeTexture(): THREE.CanvasTexture | null {
     2
   );
 }
+
+/** Lightweight radial soft shadow disc texture to avoid casting shadows from high-poly skinned meshes */
+export function getSoftShadowTexture(): THREE.CanvasTexture | null {
+  const tex = makeCanvasTexture(
+    'soft_blob_shadow',
+    64,
+    64,
+    (ctx, w, h) => {
+      const cx = w / 2;
+      const cy = h / 2;
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, w / 2);
+      grad.addColorStop(0, 'rgba(48, 34, 62, 0.36)');
+      grad.addColorStop(0.55, 'rgba(48, 34, 62, 0.16)');
+      grad.addColorStop(1, 'rgba(48, 34, 62, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    },
+    1,
+    1
+  );
+  if (tex) {
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return tex;
+}

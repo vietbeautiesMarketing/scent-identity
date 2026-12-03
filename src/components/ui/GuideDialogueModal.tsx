@@ -5,6 +5,13 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { soundEngine } from '../../audio/soundEngine';
+import {
+  VISITOR_SPACE_OPTIONS,
+  VISITOR_STYLE_OPTIONS,
+  VisitorSpace,
+  VisitorStyle,
+  ZODIAC_PRODUCT_MAP,
+} from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 
 const GUIDE_MODEL_URL = '/models/Mascot_Guide.glb';
@@ -19,14 +26,25 @@ type DialogueNodeId =
   | 'recipe_bedroom'
   | 'recipe_desk'
   | 'recipe_lobby'
-  | 'scent_marketing';
+  | 'scent_marketing'
+  | 'zodiac_story'
+  | 'ask_style_guide'
+  | 'ask_space_guide';
 
-type DialogueAction = 'go_shelf' | 'go_bench' | 'go_challenge' | 'close';
+type DialogueAction =
+  | 'go_shelf'
+  | 'go_bench'
+  | 'go_challenge'
+  | 'open_onboarding'
+  | 'apply_recommended_zodiac'
+  | 'close';
 
 interface DialogueChoice {
   label: string;
   next?: DialogueNodeId;
   action?: DialogueAction;
+  stylePick?: VisitorStyle;
+  spacePick?: VisitorSpace;
   highlight?: boolean;
 }
 
@@ -48,7 +66,7 @@ const DIALOGUE_NODES: Record<DialogueNodeId, DialogueNode> = {
   },
   how_to_play: {
     message:
-      'Bạn dùng WASD hoặc click xuống sàn để di chuyển. Khi đứng gần Kệ Tinh Dầu, Bàn Pha Chế, Bàn Trưng Bày, ghế ngồi hay cửa ra vào, phím E sẽ hiện ngay bên cạnh để bạn tương tác. Gặp mình hoặc các bạn pha chế thì bấm F để trò chuyện nhé!',
+      'Bạn dùng WASD hoặc click xuống sàn để di chuyển, bấm Space để nhảy. Khi đứng gần Kệ Tinh Dầu, Bàn Pha Chế, Bàn Trưng Bày, ghế ngồi hay cửa ra vào, phím E sẽ hiện ngay bên cạnh để bạn tương tác. Gặp mình hoặc các bạn pha chế thì bấm F để trò chuyện nhé!',
     choices: [
       { label: 'Đưa mình tới Kệ Tinh Dầu ngay', action: 'go_shelf', highlight: true },
       { label: 'Cách pha một bình hương chuẩn?', next: 'how_to_craft' },
@@ -118,6 +136,37 @@ const DIALOGUE_NODES: Record<DialogueNodeId, DialogueNode> = {
       { label: 'Quay lại menu chính', next: 'start' },
     ],
   },
+  zodiac_story: {
+    message:
+      'Bộ sưu tập 12 Cung Hoàng Đạo (Zodiac Sign Collection) của Miyako Home chuyển hóa năng lượng 4 nguyên tố Lửa - Đất - Khí - Nước thành từng cấu trúc 3 tầng hương độc bản. Bạn có thể chọn cung theo ngày sinh hoặc để studio gợi ý theo gu của mình!',
+    choices: [
+      { label: 'Làm lại bài test gu & chọn cung hoàng đạo', action: 'open_onboarding', highlight: true },
+      { label: 'Xem 12 công thức BST trên Kệ Tinh Dầu', action: 'go_shelf' },
+      { label: 'Quay lại menu chính', next: 'start' },
+    ],
+  },
+  ask_style_guide: {
+    message:
+      'Trong 48 nốt tinh dầu tại Miyako Home, bạn thấy mình rung động nhất với phong cách nào? Chọn một gu để mình hiểu bạn hơn nhé!',
+    choices: [
+      ...VISITOR_STYLE_OPTIONS.map((opt) => ({
+        label: `${opt.emoji} ${opt.labelVi} — ${opt.descVi}`,
+        stylePick: opt.id,
+      })),
+      { label: 'Quay lại', next: 'start' },
+    ],
+  },
+  ask_space_guide: {
+    message:
+      'Tuyệt lắm! Bạn dự định đặt bình tinh dầu khuếch tán này ở không gian nào để mình tính chuẩn số que & dấu hương bản mệnh cho bạn?',
+    choices: [
+      ...VISITOR_SPACE_OPTIONS.map((opt) => ({
+        label: `${opt.labelVi} (${opt.reedHintVi})`,
+        spacePick: opt.id,
+      })),
+      { label: 'Quay lại', next: 'start' },
+    ],
+  },
 };
 
 function GuideModelStage({ isGreeting }: { isGreeting: boolean }) {
@@ -130,8 +179,8 @@ function GuideModelStage({ isGreeting }: { isGreeting: boolean }) {
     clonedScene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
       mesh.frustumCulled = false;
     });
   }, [clonedScene]);
@@ -182,8 +231,7 @@ function GuidePortrait3D({ isGreeting }: { isGreeting: boolean }) {
       }}
     >
       <Canvas
-        shadows
-        dpr={[1, 1.75]}
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0.05, 3.05], fov: 35, near: 0.1, far: 25 }}
         gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping }}
         className="w-full h-full"
@@ -194,9 +242,6 @@ function GuidePortrait3D({ isGreeting }: { isGreeting: boolean }) {
           position={[2.4, 4.2, 3.8]}
           intensity={1.5}
           color="#FFF5E0"
-          castShadow
-          shadow-mapSize-width={512}
-          shadow-mapSize-height={512}
         />
         <pointLight position={[-2.2, 1.8, -1.4]} intensity={2.0} color="#FDBA74" distance={7} />
 
@@ -210,6 +255,8 @@ function GuidePortrait3D({ isGreeting }: { isGreeting: boolean }) {
           scale={2.2}
           blur={2.2}
           far={2}
+          resolution={256}
+          frames={1}
           color="#7C2D12"
         />
       </Canvas>
@@ -222,6 +269,13 @@ export function GuideDialogueModal() {
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
   const goToZone = useWorkshopStore((s) => s.goToZone);
   const setGameMode = useWorkshopStore((s) => s.setGameMode);
+  const playerName = useWorkshopStore((s) => s.playerName);
+  const recommendedZodiacId = useWorkshopStore((s) => s.recommendedZodiacId);
+  const discoveryStage = useWorkshopStore((s) => s.discoveryStage);
+  const openOnboarding = useWorkshopStore((s) => s.openOnboarding);
+  const applyZodiacPreset = useWorkshopStore((s) => s.applyZodiacPreset);
+  const answerDiscoveryStyle = useWorkshopStore((s) => s.answerDiscoveryStyle);
+  const answerDiscoverySpace = useWorkshopStore((s) => s.answerDiscoverySpace);
 
   const [nodeId, setNodeId] = useState<DialogueNodeId>('start');
 
@@ -233,13 +287,69 @@ export function GuideDialogueModal() {
 
   if (!isGuideDialogueOpen) return null;
 
-  const currentNode = DIALOGUE_NODES[nodeId];
+  const recommendedZodiac = recommendedZodiacId
+    ? ZODIAC_PRODUCT_MAP[recommendedZodiacId]
+    : null;
+
+  const currentNode: DialogueNode =
+    nodeId === 'start'
+      ? {
+          message: recommendedZodiac
+            ? `Chào ${playerName}! Mình nhớ dấu hương bản mệnh của bạn là ${recommendedZodiac.symbol} ${recommendedZodiac.nameVi} (Nguyên tố ${recommendedZodiac.elementVi}). Hôm nay bạn muốn tiếp tục hành trình mùi hương theo hướng nào?`
+            : `Chào ${playerName}! Cứ thoải mái dạo quanh kệ 48 tinh dầu nhé — nếu muốn, mình có thể trò chuyện vài câu để tìm ra bình hương 12 cung hợp bạn nhất!`,
+          choices: [
+            ...(recommendedZodiac
+              ? [
+                  {
+                    label: `Pha ngay công thức ${recommendedZodiac.symbol} ${recommendedZodiac.nameVi}`,
+                    action: 'apply_recommended_zodiac' as const,
+                    highlight: true,
+                  },
+                ]
+              : [
+                  {
+                    label: 'Tìm dấu hương 12 cung hợp gu với mình',
+                    next:
+                      discoveryStage === 'ask_space'
+                        ? ('ask_space_guide' as const)
+                        : ('ask_style_guide' as const),
+                    highlight: true,
+                  },
+                ]),
+            { label: 'Khám phá BST 12 Cung Hoàng Đạo Miyako', next: 'zodiac_story' },
+            { label: 'Hướng dẫn pha bình tinh dầu tán hương', next: 'how_to_craft' },
+            { label: 'Gợi ý công thức theo từng không gian', next: 'space_recipes' },
+            { label: 'Cách chơi & di chuyển trong Studio', next: 'how_to_play' },
+          ],
+        }
+      : DIALOGUE_NODES[nodeId];
 
   const handleChoice = (choice: DialogueChoice) => {
     soundEngine.playUiClick();
 
+    if (choice.stylePick) {
+      answerDiscoveryStyle(choice.stylePick);
+      setNodeId('ask_space_guide');
+      return;
+    }
+    if (choice.spacePick) {
+      setGuideDialogueOpen(false);
+      answerDiscoverySpace(choice.spacePick);
+      return;
+    }
+
     if (choice.action === 'close') {
       setGuideDialogueOpen(false);
+      return;
+    }
+    if (choice.action === 'open_onboarding') {
+      setGuideDialogueOpen(false);
+      openOnboarding();
+      return;
+    }
+    if (choice.action === 'apply_recommended_zodiac' && recommendedZodiac) {
+      setGuideDialogueOpen(false);
+      applyZodiacPreset(recommendedZodiac.id, 'bench');
       return;
     }
     if (choice.action === 'go_shelf') {

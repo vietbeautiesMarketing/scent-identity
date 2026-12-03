@@ -47,7 +47,7 @@ export function ShowcaseInspectModal() {
         </button>
 
         <div className="flex items-center gap-2 mb-3">
-          <span className="rounded-full bg-pink-100 text-pink-700 px-2.5 py-0.5 text-[11px] font-extrabold">
+          <span className="rounded-full bg-orange-100 text-[#C2410C] px-2.5 py-0.5 text-[11px] font-extrabold">
             Tác phẩm của {diffuser.creatorName}
           </span>
           <span className="rounded-full bg-stone-100 text-studio-muted px-2.5 py-0.5 text-[11px] font-bold">
@@ -83,7 +83,7 @@ export function ShowcaseInspectModal() {
         </div>
 
         {/* Sensory Sniff Reveal */}
-        <div className="mt-3 rounded-2xl bg-pink-50/70 border border-pink-200/70 p-3">
+        <div className="mt-3 rounded-2xl bg-orange-50/80 border border-orange-200/80 p-3">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-extrabold text-studio-ink">
               Cảm nhận tầng hương trên que mây
@@ -91,7 +91,7 @@ export function ShowcaseInspectModal() {
             <button
               type="button"
               onClick={handleSniff}
-              className="flex items-center gap-1 rounded-full bg-pink-500 text-white px-3 py-1 text-[11px] font-extrabold shadow-sm hover:brightness-105 transition"
+              className="flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white px-3 py-1 text-[11px] font-extrabold shadow-sm hover:brightness-105 transition"
             >
               <Wind className="w-3.5 h-3.5" />
               Ngửi Thử
@@ -146,7 +146,7 @@ export function ShowcaseInspectModal() {
           <button
             type="button"
             onClick={() => cloneDiffuserFormula(diffuser)}
-            className="flex items-center gap-1.5 rounded-full bg-studio-ink text-white px-4 py-2 text-xs font-extrabold hover:bg-pink-500 transition"
+            className="flex items-center gap-1.5 rounded-full bg-[#1C1626] text-white px-4 py-2 text-xs font-extrabold hover:bg-[#F97316] transition"
           >
             <FlaskConical className="w-4 h-4" />
             Pha Thử Theo Công Thức Này

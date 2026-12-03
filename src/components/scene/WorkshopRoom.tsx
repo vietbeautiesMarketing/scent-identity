@@ -7,13 +7,17 @@ import {
   detectNearbyBot,
   detectNearbyStool,
   detectNearbyZone,
+  getSupportHeight,
   isNearInteriorExit,
   isNearStudioGuide,
   motionBridge,
   NearbyStationZone,
+  resetPlayerJump,
   resolveObstacleCollision,
   setPlayerWalkTarget,
+  stepPlayerJump,
   STUDIO_STOOLS,
+  triggerPlayerJump,
 } from '../../state/motionBridge';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import {
@@ -56,6 +60,17 @@ export function WorkshopRoom() {
   const centerRugTex = useMemo(() => getTuftedRugTexture('center'), []);
   const shelfRugTex = useMemo(() => getTuftedRugTexture('shelf'), []);
   const showcaseRugTex = useMemo(() => getTuftedRugTexture('showcase'), []);
+  const localAvatar = useMemo(
+    () => ({
+      skinHex: '#FDE4CF',
+      outfitHex: playerOutfitHex,
+      hairHex: '#2C253E',
+      accessory: playerAccessory,
+      badgeEmoji: '✨',
+    }),
+    [playerOutfitHex, playerAccessory]
+  );
+  const localHeldNoteIds = useMemo(() => drops.map((d) => d.noteId), [drops]);
 
   const keysPressed = useRef<Record<string, boolean>>({});
   const stuckTimerRef = useRef(0);
@@ -70,6 +85,10 @@ export function WorkshopRoom() {
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
   const inspectedBotId = useWorkshopStore((s) => s.inspectedBotId);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
+  const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
+  const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
+  const closeOnboarding = useWorkshopStore((s) => s.closeOnboarding);
+  const setZodiacRevealOpen = useWorkshopStore((s) => s.setZodiacRevealOpen);
 
   const clearMovementKeys = () => {
     keysPressed.current = {};
@@ -79,10 +98,13 @@ export function WorkshopRoom() {
     if (
       gamePhase !== 'playing' ||
       activeZone === 'bench' ||
+      activeZone === 'shelf' ||
       isIdentityModalOpen ||
       inspectedDiffuserId ||
       inspectedBotId ||
-      isGuideDialogueOpen
+      isGuideDialogueOpen ||
+      isOnboardingOpen ||
+      isZodiacRevealOpen
     ) {
       clearMovementKeys();
     }
@@ -93,6 +115,8 @@ export function WorkshopRoom() {
     inspectedDiffuserId,
     inspectedBotId,
     isGuideDialogueOpen,
+    isOnboardingOpen,
+    isZodiacRevealOpen,
   ]);
 
   useEffect(() => {
@@ -130,6 +154,8 @@ export function WorkshopRoom() {
         openShowcaseInspect(null);
         openBotInspect(null);
         setGuideDialogueOpen(false);
+        if (useWorkshopStore.getState().isOnboardingOpen) closeOnboarding(true);
+        setZodiacRevealOpen(false);
         standUpFromStool();
         if (useWorkshopStore.getState().activeZone !== 'roam') {
           goToZone('roam');
@@ -140,12 +166,34 @@ export function WorkshopRoom() {
       const st = useWorkshopStore.getState();
       if (
         st.gamePhase !== 'playing' ||
+        st.activeZone === 'bench' ||
+        st.activeZone === 'shelf' ||
         st.isIdentityModalOpen ||
         st.inspectedDiffuserId ||
         st.inspectedBotId ||
-        st.isGuideDialogueOpen
+        st.isGuideDialogueOpen ||
+        st.isOnboardingOpen ||
+        st.isZodiacRevealOpen
       ) {
         clearMovementKeys();
+        return;
+      }
+
+      if (code === 'Space') {
+        e.preventDefault();
+        if (document.activeElement instanceof HTMLButtonElement) {
+          document.activeElement.blur();
+        }
+        if (e.repeat) return;
+        if (motionBridge.playerSeatedStoolId || st.seatedStoolId) {
+          standUpFromStool();
+        }
+        if (st.activeZone === 'showcase') {
+          goToZone('roam');
+        }
+        if (triggerPlayerJump()) {
+          soundEngine.playJump();
+        }
         return;
       }
 
@@ -177,16 +225,13 @@ export function WorkshopRoom() {
       }
 
       if (MOVE_CODES.has(code)) {
-        if (st.activeZone === 'bench') {
-          return;
-        }
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
         stuckTimerRef.current = 0;
         if (motionBridge.playerSeatedStoolId) {
           standUpFromStool();
         }
-        if (st.activeZone === 'shelf' || st.activeZone === 'showcase') {
+        if (st.activeZone === 'showcase') {
           goToZone('roam');
         }
         keysPressed.current[code] = true;
@@ -224,10 +269,13 @@ export function WorkshopRoom() {
     };
   }, [
     closeIdentityModal,
+    closeOnboarding,
     exitStudioToCourtyard,
     goToZone,
     openBotInspect,
     openShowcaseInspect,
+    setGuideDialogueOpen,
+    setZodiacRevealOpen,
     sitOnStool,
     standUpFromStool,
   ]);
@@ -239,9 +287,13 @@ export function WorkshopRoom() {
     const movementBlocked =
       st.gamePhase !== 'playing' ||
       st.activeZone === 'bench' ||
+      st.activeZone === 'shelf' ||
       st.isIdentityModalOpen ||
       Boolean(st.inspectedDiffuserId) ||
-      Boolean(st.inspectedBotId);
+      Boolean(st.inspectedBotId) ||
+      st.isGuideDialogueOpen ||
+      st.isOnboardingOpen ||
+      st.isZodiacRevealOpen;
 
     const k = keysPressed.current;
     let mx = 0;
@@ -260,7 +312,7 @@ export function WorkshopRoom() {
       mz /= len;
       const rawX = motionBridge.playerPos[0] + mx * speed * dt;
       const rawZ = motionBridge.playerPos[2] + mz * speed * dt;
-      const [nx, nz] = resolveObstacleCollision(rawX, rawZ);
+      const [nx, nz] = resolveObstacleCollision(rawX, rawZ, motionBridge.playerJumpY);
 
       motionBridge.playerPos[0] = nx;
       motionBridge.playerPos[2] = nz;
@@ -303,7 +355,7 @@ export function WorkshopRoom() {
         const step = Math.min(dist, speed * dt);
         const rawX = prevX + (dx / dist) * step;
         const rawZ = prevZ + (dz / dist) * step;
-        const [nx, nz] = resolveObstacleCollision(rawX, rawZ);
+        const [nx, nz] = resolveObstacleCollision(rawX, rawZ, motionBridge.playerJumpY);
         const moved = Math.hypot(nx - prevX, nz - prevZ);
 
         motionBridge.playerPos[0] = nx;
@@ -331,8 +383,32 @@ export function WorkshopRoom() {
       motionBridge.playerMoving = false;
     }
 
-    if (motionBridge.playerMoving && activeZone === 'roam') {
+    if (motionBridge.playerMoving && !motionBridge.playerJumping && activeZone === 'roam') {
       soundEngine.playFootstep();
+    }
+
+    if (movementBlocked) {
+      resetPlayerJump();
+    } else {
+      const supportY = getSupportHeight(
+        motionBridge.playerPos[0],
+        motionBridge.playerPos[2],
+        motionBridge.playerJumpY,
+        'interior'
+      );
+      const { landed } = stepPlayerJump(dt, supportY);
+      if (landed) {
+        soundEngine.playLand();
+      }
+      if (!motionBridge.playerSeatedStoolId) {
+        const [safeX, safeZ] = resolveObstacleCollision(
+          motionBridge.playerPos[0],
+          motionBridge.playerPos[2],
+          motionBridge.playerJumpY
+        );
+        motionBridge.playerPos[0] = safeX;
+        motionBridge.playerPos[2] = safeZ;
+      }
     }
 
     if (targetRingRef.current) {
@@ -534,7 +610,7 @@ export function WorkshopRoom() {
           </mesh>
         )}
         {gamePhase === 'playing' && activeZone === 'roam' && isNearExitDoor && (
-          <Html position={[0, 0.36, 0.36]} center distanceFactor={12} zIndexRange={[2, 0]}>
+          <Html position={[0, 0.36, 0.36]} center zIndexRange={[2, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-extrabold text-studio-ink shadow-sm border border-pink-200">
               Lối ra sân vườn
             </div>
@@ -558,16 +634,10 @@ export function WorkshopRoom() {
       <Avatar3D
         participantId="local_player"
         displayName={playerName}
-        avatar={{
-          skinHex: '#FDE4CF',
-          outfitHex: playerOutfitHex,
-          hairHex: '#2C253E',
-          accessory: playerAccessory,
-          badgeEmoji: '✨',
-        }}
+        avatar={localAvatar}
         initialPosition={motionBridge.playerPos}
         initialRotationY={motionBridge.playerRotY}
-        heldNoteIds={drops.map((d) => d.noteId)}
+        heldNoteIds={localHeldNoteIds}
         isLocalPlayer={true}
       />
 

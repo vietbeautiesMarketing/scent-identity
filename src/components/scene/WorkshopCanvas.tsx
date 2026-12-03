@@ -18,8 +18,31 @@ function PerformanceGuard() {
   const framesRef = useRef(0);
   const elapsedRef = useRef(0);
   const lowFpsStreakRef = useRef(0);
+  const highFpsStreakRef = useRef(0);
+  const cooldownRef = useRef(2.5);
+  const prevAreaRef = useRef(useWorkshopStore.getState().sceneArea);
 
   useFrame((_, delta) => {
+    const state = useWorkshopStore.getState();
+    if (
+      state.gamePhase !== 'playing' ||
+      state.isTransitioningArea ||
+      state.sceneArea !== prevAreaRef.current
+    ) {
+      prevAreaRef.current = state.sceneArea;
+      framesRef.current = 0;
+      elapsedRef.current = 0;
+      lowFpsStreakRef.current = 0;
+      highFpsStreakRef.current = 0;
+      cooldownRef.current = 2.5;
+      return;
+    }
+
+    if (cooldownRef.current > 0) {
+      cooldownRef.current -= delta;
+      return;
+    }
+
     framesRef.current += 1;
     elapsedRef.current += delta;
 
@@ -28,23 +51,34 @@ function PerformanceGuard() {
       framesRef.current = 0;
       elapsedRef.current = 0;
 
-      const state = useWorkshopStore.getState();
       if (Math.abs(state.liveFps - fps) >= 2) {
         state.setLiveFps(fps);
       }
 
-      if (state.graphicsMode === 'auto' && state.resolvedGraphicsTier !== 'low') {
-        if (fps < 28) {
+      if (state.graphicsMode === 'auto') {
+        if (fps < 32 && state.resolvedGraphicsTier !== 'ultra_low') {
+          highFpsStreakRef.current = 0;
           lowFpsStreakRef.current += 1;
           if (lowFpsStreakRef.current >= 3) {
             lowFpsStreakRef.current = 0;
+            cooldownRef.current = 4.0;
             state.autoDowngradeGraphicsTier();
+          }
+        } else if (fps >= 55 && state.resolvedGraphicsTier !== 'ultra') {
+          lowFpsStreakRef.current = 0;
+          highFpsStreakRef.current += 1;
+          if (highFpsStreakRef.current >= 8) {
+            highFpsStreakRef.current = 0;
+            cooldownRef.current = 5.0;
+            state.autoUpgradeGraphicsTier();
           }
         } else {
           lowFpsStreakRef.current = 0;
+          highFpsStreakRef.current = 0;
         }
       } else {
         lowFpsStreakRef.current = 0;
+        highFpsStreakRef.current = 0;
       }
     }
   });
@@ -68,13 +102,13 @@ export function WorkshopCanvas() {
           antialias: true,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: resolvedTier === 'high' ? 1.08 : 1.04,
+          toneMappingExposure: cfg.toneMappingExposure,
         }}
       >
         <color attach="background" args={['#FAF2E8']} />
         <fog attach="fog" args={isCourtyard ? ['#FAF2E8', 28, 68] : ['#FAF2E8', 26, 56]} />
 
-        {/* Warm Sunlit Cozy Studio Lighting (brighter fill on Low when shadows are off) */}
+        {/* Warm Sunlit Cozy Studio Lighting (brighter fill on Low / Ultra Low when shadows are off) */}
         <ambientLight intensity={cfg.shadows ? 0.72 : 0.96} color="#FFF7ED" />
         <hemisphereLight args={['#FFFDF9', '#F5D0FE', cfg.shadows ? 0.65 : 0.78]} />
         <directionalLight
@@ -94,16 +128,16 @@ export function WorkshopCanvas() {
           shadow-bias={isCourtyard ? -0.0006 : -0.0004}
           shadow-normalBias={isCourtyard ? 0.03 : 0.012}
         />
-        {!isCourtyard && (
+        {!isCourtyard && cfg.enablePointLights && (
           <>
             <pointLight position={[0, 3.6, -3.5]} intensity={0.85} color="#FCE7F3" distance={13} />
             <pointLight position={[6.35, 3.0, 0.45]} intensity={0.75} color="#FEF3C7" distance={10} />
           </>
         )}
 
-        {/* Offline Procedural Studio IBL Reflections for Medium & High tiers */}
+        {/* Offline Procedural Studio IBL Reflections for Medium, High & Ultra tiers */}
         {cfg.envResolution > 0 && (
-          <Environment resolution={cfg.envResolution} frames={1}>
+          <Environment key={`env_${cfg.envResolution}`} resolution={cfg.envResolution} frames={1}>
             {/* Golden French Window Softbox on Left */}
             <Lightformer
               form="rect"
@@ -131,7 +165,7 @@ export function WorkshopCanvas() {
               rotation={[0, -Math.PI / 3, 0]}
               scale={[6, 3, 1]}
             />
-            {resolvedTier === 'high' && (
+            {(resolvedTier === 'high' || resolvedTier === 'ultra') && (
               <>
                 {/* Crisp Specular Rim for Crystal Glass & Gold Collars */}
                 <Lightformer
@@ -151,6 +185,16 @@ export function WorkshopCanvas() {
                 />
               </>
             )}
+            {resolvedTier === 'ultra' && (
+              <Lightformer
+                form="rect"
+                intensity={1.6}
+                color="#FFEDD5"
+                position={[0, 6.5, 2]}
+                rotation={[Math.PI / 2, 0, 0]}
+                scale={[8, 4, 1]}
+              />
+            )}
           </Environment>
         )}
 
@@ -168,7 +212,7 @@ export function WorkshopCanvas() {
                   count={Math.max(12, Math.floor(cfg.sparkleCount * 0.75))}
                   scale={[10, 2.8, 10]}
                   position={[0, 1.6, 6.5]}
-                  size={resolvedTier === 'high' ? 2.1 : 1.6}
+                  size={resolvedTier === 'ultra' ? 2.4 : resolvedTier === 'high' ? 2.1 : 1.6}
                   speed={0.22}
                   opacity={0.42}
                   color="#FDE68A"
@@ -179,40 +223,30 @@ export function WorkshopCanvas() {
             <>
               <WorkshopRoom />
 
-              {/* Golden Sunbeam Motes in Medium & High modes */}
+              {/* Golden Sunbeam Motes in Medium, High & Ultra modes */}
               {cfg.enableSparkles && (
                 <Sparkles
                   count={cfg.sparkleCount}
                   scale={[11, 3.2, 6]}
                   position={[-1.5, 1.8, 0]}
-                  size={resolvedTier === 'high' ? 2.4 : 1.8}
+                  size={resolvedTier === 'ultra' ? 2.6 : resolvedTier === 'high' ? 2.3 : 1.7}
                   speed={0.28}
                   opacity={0.48}
                   color="#FDE68A"
                 />
               )}
 
-              {/* Grounded Contact Shadows (Static baked on Medium, Live on High) */}
-              {cfg.contactShadowsMode === 'static' && (
+              {/* Grounded Contact Shadows (Static baked once for crisp FPS) */}
+              {cfg.contactShadowsResolution > 0 && (
                 <ContactShadows
+                  key={`cs_${cfg.contactShadowsResolution}`}
                   position={[0, 0.012, 0]}
-                  opacity={0.22}
+                  opacity={cfg.contactShadowsOpacity}
                   scale={17}
-                  blur={2.2}
+                  blur={resolvedTier === 'ultra' ? 1.85 : 2.1}
                   far={4}
-                  resolution={256}
+                  resolution={cfg.contactShadowsResolution}
                   frames={1}
-                  color="#3B2F4A"
-                />
-              )}
-              {cfg.contactShadowsMode === 'live' && (
-                <ContactShadows
-                  position={[0, 0.012, 0]}
-                  opacity={0.28}
-                  scale={17}
-                  blur={2.0}
-                  far={4}
-                  resolution={512}
                   color="#3B2F4A"
                 />
               )}

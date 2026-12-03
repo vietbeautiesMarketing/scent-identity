@@ -19,16 +19,16 @@
 
 @layer components {
   .glass-card {
-    @apply bg-white/80 backdrop-blur-xl border border-white/80 shadow-soft;
+    @apply bg-white/95 border border-stone-200/80 shadow-soft;
   }
 
   .neo-pill {
-    @apply bg-white/90 backdrop-blur-md border border-stone-200/80 shadow-pill transition-all duration-200;
+    @apply bg-white/95 border border-stone-200/80 shadow-pill transition-all duration-200;
   }
 
   .miyako-banner {
-    background-color: rgba(28, 22, 38, 0.92);
-    @apply backdrop-blur-md border border-orange-400/35 shadow-lg text-white;
+    background-color: rgba(28, 22, 38, 0.96);
+    @apply border border-orange-400/35 shadow-lg text-white;
   }
 
   .miyako-title {
