@@ -1,14 +1,17 @@
 import { ContactShadows, useAnimations, useGLTF } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ArrowLeft, ChevronRight, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { soundEngine } from '../../audio/soundEngine';
 import { CourtyardMascotId, useWorkshopStore } from '../../store/useWorkshopStore';
+import { MomoShibaModel } from '../scene/MomoShibaDog3D';
 
 const CHI_NHA_MODEL_URL = '/models/miyako-mascot.glb';
 const HOANG_MODEL_URL = '/models/Mascot_Guide.glb';
+const MOMO_SON_TUNG_VIDEO_URL =
+  'https://www.tiktok.com/@miyako_mkt/video/7657849250339917064';
 
 useGLTF.preload(CHI_NHA_MODEL_URL);
 useGLTF.preload(HOANG_MODEL_URL);
@@ -20,12 +23,15 @@ type MascotNodeId =
   | 'chi_nha_scent'
   | 'hoang_truck'
   | 'hoang_bags'
-  | 'hoang_scent';
+  | 'hoang_scent'
+  | 'momo_sontung'
+  | 'momo_pillow';
 
 interface MascotDialogueChoice {
   label: string;
   next?: MascotNodeId;
   action?: 'close' | 'enter_studio';
+  externalUrl?: string;
   highlight?: boolean;
 }
 
@@ -79,6 +85,51 @@ function getDialogueForMascot(
       },
     };
     return nodes[nodeId] ?? nodes.start!;
+  }
+
+  if (mascotId === 'momo') {
+    const momoNodes: Partial<Record<MascotNodeId, MascotDialogueNode>> = {
+      start: {
+        message: `Gâu gâu! Chào ${playerName}! Đây là Mo Mo — chú chó Shiba Inu siêu quấn người của Miyako Home! Bật mí nè: Mo Mo cực kỳ nổi tiếng ở đây vì từng có dịp gặp gỡ trực tiếp Sơn Tùng M-TP đó nha ✨`,
+        choices: [
+          {
+            label: '🎬 Xem video Mo Mo gặp Sơn Tùng M-TP trên TikTok',
+            externalUrl: MOMO_SON_TUNG_VIDEO_URL,
+            highlight: true,
+          },
+          { label: 'Kể thêm về lần Mo Mo gặp Sơn Tùng M-TP đi!', next: 'momo_sontung' },
+          { label: 'Chiếc gối hoa vịt vàng Mo Mo hay đeo ngủ là gì vậy?', next: 'momo_pillow' },
+          { label: 'Xoa đầu Mo Mo rồi đi dạo vườn tiếp nhé!', action: 'close' },
+        ],
+      },
+      momo_sontung: {
+        message:
+          'Lúc đó Mo Mo lắc đuôi rối rít luôn! Khoảnh khắc chú Shiba vàng ươm của nhà Miyako đứng cạnh Sơn Tùng M-TP đã được quay lại thành kỷ niệm để đời trên kênh TikTok chính thức của Miyako Home đó!',
+        choices: [
+          {
+            label: '🎬 Mở ngay video TikTok Mo Mo & Sơn Tùng M-TP',
+            externalUrl: MOMO_SON_TUNG_VIDEO_URL,
+            highlight: true,
+          },
+          { label: 'Xem chiếc gối ngủ vịt vàng của Mo Mo', next: 'momo_pillow' },
+          { label: 'Quay lại menu giới thiệu Mo Mo', next: 'start' },
+        ],
+      },
+      momo_pillow: {
+        message:
+          'Đây là chiếc gối cổ hình bông hoa 7 cánh in họa tiết vịt vàng siêu cưng của Mo Mo! Cứ đi tuần quanh sân vườn một lúc là chú lại ra trước cửa Studio nằm cuộn tròn, đeo chiếc gối vịt vàng êm ái để ngủ một giấc ngon lành 💤',
+        choices: [
+          {
+            label: '🎬 Xem video Mo Mo gặp Sơn Tùng M-TP',
+            externalUrl: MOMO_SON_TUNG_VIDEO_URL,
+            highlight: true,
+          },
+          { label: 'Quay lại menu chính', next: 'start' },
+          { label: 'Chúc Mo Mo ngủ ngon nhé!', action: 'close' },
+        ],
+      },
+    };
+    return momoNodes[nodeId] ?? momoNodes.start!;
   }
 
   const hoangNodes: Partial<Record<MascotNodeId, MascotDialogueNode>> = {
@@ -188,17 +239,35 @@ function MascotStage3D({
   );
 }
 
+function MomoPortraitStage({ isSleeping }: { isSleeping: boolean }) {
+  const groupRef = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    if (!groupRef.current) return;
+    groupRef.current.rotation.y = 0.42 + Math.sin(state.clock.elapsedTime * 1.05) * 0.16;
+  });
+
+  return (
+    <group ref={groupRef} position={[0, -0.46, 0]}>
+      <MomoShibaModel isSleeping={isSleeping} isWalking={false} scale={1.55} />
+    </group>
+  );
+}
+
 function MascotPortrait3D({
   mascotId,
   isGreeting,
+  nodeId,
 }: {
   mascotId: CourtyardMascotId;
   isGreeting: boolean;
+  nodeId: MascotNodeId;
 }) {
   const bgGradient =
     mascotId === 'chi_nha'
       ? 'radial-gradient(circle at 50% 45%, #F0FDFB 0%, #D5F3EE 62%, #B4E5DE 100%)'
-      : 'radial-gradient(circle at 50% 45%, #FFF8EE 0%, #FFE4C2 62%, #FDCF9B 100%)';
+      : mascotId === 'momo'
+        ? 'radial-gradient(circle at 50% 45%, #FFFDF2 0%, #FEF0BA 62%, #FDE07E 100%)'
+        : 'radial-gradient(circle at 50% 45%, #FFF8EE 0%, #FFE4C2 62%, #FDCF9B 100%)';
 
   return (
     <div
@@ -207,7 +276,12 @@ function MascotPortrait3D({
     >
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [0, 0.05, 3.05], fov: 35, near: 0.1, far: 25 }}
+        camera={{
+          position: mascotId === 'momo' ? [0, 0.2, 2.25] : [0, 0.05, 3.05],
+          fov: 35,
+          near: 0.1,
+          far: 25,
+        }}
         gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping }}
         className="w-full h-full"
       >
@@ -217,11 +291,15 @@ function MascotPortrait3D({
         <pointLight position={[-2.2, 1.8, -1.4]} intensity={2.0} color="#FDBA74" distance={7} />
 
         <Suspense fallback={null}>
-          <MascotStage3D mascotId={mascotId} isGreeting={isGreeting} />
+          {mascotId === 'momo' ? (
+            <MomoPortraitStage isSleeping={nodeId === 'momo_pillow'} />
+          ) : (
+            <MascotStage3D mascotId={mascotId} isGreeting={isGreeting} />
+          )}
         </Suspense>
 
         <ContactShadows
-          position={[0, -0.785, 0]}
+          position={[0, mascotId === 'momo' ? -0.47 : -0.785, 0]}
           opacity={0.34}
           scale={2.2}
           blur={2.2}
@@ -256,12 +334,18 @@ export function CourtyardMascotDialogueModal() {
   const badgeTitle =
     activeMascot === 'chi_nha'
       ? 'CHỊ NHÃ • CHĂM SÓC HỒ CÁ KOI'
-      : 'HOÀNG • GIAO HÀNG MIYAKO HOME';
+      : activeMascot === 'momo'
+        ? 'MO MO • CHÚ CHÓ SHIBA MIYAKO HOME'
+        : 'HOÀNG • GIAO HÀNG MIYAKO HOME';
 
   const currentNode = getDialogueForMascot(activeMascot, nodeId, playerName);
 
   const handleChoice = (choice: MascotDialogueChoice) => {
     soundEngine.playUiClick();
+    if (choice.externalUrl) {
+      window.open(choice.externalUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (choice.action === 'close') {
       openCourtyardMascotDialogue(null);
       return;
@@ -279,7 +363,13 @@ export function CourtyardMascotDialogueModal() {
   return (
     <div
       role="dialog"
-      aria-label={`Trò chuyện cùng ${activeMascot === 'chi_nha' ? 'Chị Nhã' : 'Hoàng'}`}
+      aria-label={`Trò chuyện cùng ${
+        activeMascot === 'chi_nha'
+          ? 'Chị Nhã'
+          : activeMascot === 'momo'
+            ? 'Mo Mo'
+            : 'Hoàng'
+      }`}
       onClick={() => {
         soundEngine.playUiClick();
         openCourtyardMascotDialogue(null);
@@ -290,7 +380,11 @@ export function CourtyardMascotDialogueModal() {
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[780px] rounded-[28px] bg-[#FFFDF9] border-2 border-orange-200/90 shadow-2xl grid grid-cols-1 md:grid-cols-[260px_1fr] overflow-hidden"
       >
-        <MascotPortrait3D mascotId={activeMascot} isGreeting={nodeId === 'start'} />
+        <MascotPortrait3D
+          mascotId={activeMascot}
+          isGreeting={nodeId === 'start'}
+          nodeId={nodeId}
+        />
 
         <div className="bg-[#FFFDF9] p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div>
@@ -348,11 +442,19 @@ export function CourtyardMascotDialogueModal() {
                 }`}
               >
                 <span className="leading-snug">{choice.label}</span>
-                <ChevronRight
-                  className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
-                    choice.highlight ? 'text-white' : 'text-[#F97316]'
-                  }`}
-                />
+                {choice.externalUrl ? (
+                  <ExternalLink
+                    className={`w-4 h-4 shrink-0 ${
+                      choice.highlight ? 'text-white' : 'text-[#F97316]'
+                    }`}
+                  />
+                ) : (
+                  <ChevronRight
+                    className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                      choice.highlight ? 'text-white' : 'text-[#F97316]'
+                    }`}
+                  />
+                )}
               </button>
             ))}
           </div>

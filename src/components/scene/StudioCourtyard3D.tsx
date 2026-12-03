@@ -28,6 +28,7 @@ import { CourtyardKoiPond3D } from './CourtyardKoiPond3D';
 import { CourtyardNightAmbience3D } from './CourtyardNightAmbience3D';
 import { CourtyardSidewalk3D } from './CourtyardSidewalk3D';
 import { GardenEnvironment3D } from './GardenEnvironment3D';
+import { MomoShibaDog3D } from './MomoShibaDog3D';
 import { OrangeCat3D } from './OrangeCat3D';
 
 const EMPTY_HELD_NOTES: string[] = [];
@@ -495,6 +496,7 @@ export function StudioCourtyard3D() {
       const entries: Array<[CourtyardMascotId, { active: boolean; x: number; z: number }]> = [
         ['chi_nha', motionBridge.courtyardMascots.chi_nha],
         ['hoang', motionBridge.courtyardMascots.hoang],
+        ['momo', motionBridge.courtyardMascots.momo],
       ];
       for (const [id, m] of entries) {
         if (!m.active) continue;
@@ -550,6 +552,9 @@ export function StudioCourtyard3D() {
 
       {/* Periodic orange tabby cat strolling through the garden & sidewalk */}
       <OrangeCat3D />
+
+      {/* Shiba Inu dog Mo Mo patrolling the garden & napping at the Studio entrance */}
+      <MomoShibaDog3D />
 
       {/* Invisible walk surface over the imported terrain for click-to-walk */}
       <mesh

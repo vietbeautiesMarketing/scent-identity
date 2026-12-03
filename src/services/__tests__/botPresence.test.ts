@@ -158,7 +158,7 @@ describe('LocalBotPresenceService & motionBridge', () => {
     }
 
     // Seat proximity picks free seat and skips seats occupied by Garden Bots
-    expect(GARDEN_SEATS).toHaveLength(4);
+    expect(GARDEN_SEATS).toHaveLength(5);
     motionBridge.gardenBots = {
       garden_test_bot: {
         position: [-1.85, 0, 5.85],

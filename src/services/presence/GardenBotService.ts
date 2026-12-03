@@ -236,7 +236,9 @@ export class GardenBotService {
       if (other.targetSeatId) takenIds.add(other.targetSeatId);
     }
 
-    const free = GARDEN_SEATS.filter((s) => !takenIds.has(s.id));
+    const free = GARDEN_SEATS.filter(
+      (s) => s.id !== 'garden_egg_chair' && !takenIds.has(s.id)
+    );
     if (free.length === 0) return null;
     return free[Math.floor(Math.random() * free.length)];
   }

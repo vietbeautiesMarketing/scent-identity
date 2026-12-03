@@ -68,6 +68,13 @@ export const GARDEN_SEATS: StudioStoolSpec[] = [
     facingRotY: -Math.PI / 2,
     cushionColor: '#DDD6FE',
   },
+  {
+    id: 'garden_egg_chair',
+    label: 'Ghế Xích Đu Hồ Cá',
+    position: [-5.88, 0.06, 7.25],
+    facingRotY: 1.25,
+    cushionColor: '#374151',
+  },
 ];
 
 export interface ObstacleBox {
@@ -131,7 +138,7 @@ export const COURTYARD_EXIT_SPAWN: [number, number, number] = [0, 0, 2.65];
 export const INTERIOR_SPAWN: [number, number, number] = [0, 0, 3.65];
 
 export const COURTYARD_BOUNDS = {
-  minX: -4.8,
+  minX: -6.55,
   maxX: 4.8,
   minZ: 1.0,
   maxZ: 13.6,
@@ -140,12 +147,12 @@ export const COURTYARD_BOUNDS = {
 // Boxes are padded by the avatar radius (~0.32) so the character body stops at the
 // visual wall instead of clipping halfway into the imported garden geometry.
 export const COURTYARD_OBSTACLES: ObstacleBox[] = [
-  { id: 'gate_left', minX: -6.4, maxX: -1.05, minZ: 10.9, maxZ: 12.05 },
+  { id: 'gate_left', minX: -7.0, maxX: -1.05, minZ: 10.9, maxZ: 12.05 },
   { id: 'gate_right', minX: 1.05, maxX: 6.4, minZ: 10.9, maxZ: 12.05 },
   // Left Koi pond is fenced off and impassable even when jumping
   { id: 'garden_bed_left', minX: -5.4, maxX: -1.72, minZ: 3.75, maxZ: 9.45 },
   { id: 'garden_bed_right', minX: 1.72, maxX: 5.4, minZ: 3.75, maxZ: 9.45, topY: 0.38 },
-  { id: 'facade_left', minX: -5.8, maxX: -1.55, minZ: 0.4, maxZ: 1.85 },
+  { id: 'facade_left', minX: -7.0, maxX: -1.55, minZ: 0.4, maxZ: 1.85 },
   { id: 'facade_right', minX: 1.55, maxX: 5.8, minZ: 0.4, maxZ: 1.85 },
 ];
 
@@ -192,6 +199,7 @@ export const motionBridge = {
   courtyardMascots: {
     chi_nha: { active: true, x: -1.58, z: 7.62 },
     hoang: { active: true, x: 0.0, z: 7.4 },
+    momo: { active: true, x: 0.85, z: 5.2 },
   },
 };
 

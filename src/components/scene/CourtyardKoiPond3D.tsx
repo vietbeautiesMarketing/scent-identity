@@ -823,6 +823,207 @@ function KoiFeederMascot({
   );
 }
 
+function getWovenRattanTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#181A20';
+  ctx.fillRect(0, 0, size, size);
+
+  // Braided black charcoal horizontal rattan ribs
+  for (let y = 0; y < size; y += 8) {
+    ctx.fillStyle = y % 16 === 0 ? '#2B2F39' : '#22252E';
+    ctx.fillRect(0, y, size, 5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.fillRect(0, y + 1, size, 1.5);
+  }
+  // Subtle vertical structural weave ribs
+  for (let x = 0; x < size; x += 18) {
+    ctx.fillStyle = 'rgba(10, 12, 16, 0.45)';
+    ctx.fillRect(x, 0, 4, size);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.fillRect(x + 4, 0, 2, size);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function HangingEggChair() {
+  const [hovered, setHovered] = useState(false);
+  const sitOnGardenSeat = useWorkshopStore((s) => s.sitOnGardenSeat);
+  const gamePhase = useWorkshopStore((s) => s.gamePhase);
+  const seatedGardenSeatId = useWorkshopStore((s) => s.seatedGardenSeatId);
+  const isSeatedHere = seatedGardenSeatId === 'garden_egg_chair';
+
+  const basketPivotRef = useRef<THREE.Group>(null);
+  const rattanTex = useMemo(() => getWovenRattanTexture(), []);
+  const standCurveGeo = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.04, -0.06),
+      new THREE.Vector3(0, 0.62, -0.52),
+      new THREE.Vector3(0, 1.48, -0.45),
+      new THREE.Vector3(0, 1.98, 0.08),
+    ]);
+    return new THREE.TubeGeometry(curve, 28, 0.028, 12, false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      rattanTex?.dispose();
+      standCurveGeo.dispose();
+    };
+  }, [rattanTex, standCurveGeo]);
+
+  useFrame((state) => {
+    if (!basketPivotRef.current) return;
+    const t = state.clock.elapsedTime;
+    const swayAmp = isSeatedHere ? 0.045 : 0.022;
+    basketPivotRef.current.rotation.z = Math.sin(t * 1.15) * swayAmp;
+    basketPivotRef.current.rotation.x = Math.cos(t * 0.85) * (swayAmp * 0.45);
+  });
+
+  return (
+    <group
+      position={[-5.95, 0.055, 7.25]}
+      rotation={[0, 1.25, 0]}
+      onPointerOver={(e) => {
+        if (gamePhase !== 'playing') return;
+        e.stopPropagation();
+        setHovered(true);
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        setHovered(false);
+        document.body.style.cursor = 'auto';
+      }}
+      onClick={(e) => {
+        if (gamePhase !== 'playing') return;
+        e.stopPropagation();
+        sitOnGardenSeat('garden_egg_chair');
+      }}
+    >
+      {/* Invisible click/hover volume */}
+      <mesh position={[0, 0.95, 0]}>
+        <cylinderGeometry args={[0.62, 0.62, 1.9, 12]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
+
+      {/* Matte black tubular steel base ring + central crossbar */}
+      <mesh position={[0, 0.032, 0]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
+        <torusGeometry args={[0.56, 0.026, 12, 36]} />
+        <meshStandardMaterial color="#1E2128" roughness={0.38} metalness={0.55} />
+      </mesh>
+      <mesh position={[0, 0.032, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.05, 0.04, 1.1]} />
+        <meshStandardMaterial color="#1E2128" roughness={0.38} metalness={0.55} />
+      </mesh>
+      {/* 4 small leveling feet */}
+      {[
+        [-0.38, -0.38],
+        [0.38, -0.38],
+        [-0.38, 0.38],
+        [0.38, 0.38],
+      ].map(([fx, fz], idx) => (
+        <mesh key={`egg_foot_${idx}`} position={[fx, 0.012, fz]}>
+          <cylinderGeometry args={[0.024, 0.026, 0.024, 8]} />
+          <meshStandardMaterial color="#111318" roughness={0.85} />
+        </mesh>
+      ))}
+
+      {/* Curved matte black C-arm stand pole + top end-cap */}
+      <mesh geometry={standCurveGeo} castShadow receiveShadow>
+        <meshStandardMaterial color="#21242D" roughness={0.35} metalness={0.6} />
+      </mesh>
+      <mesh position={[0, 2.0, 0.12]} rotation={[0.52, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.034, 0.034, 0.08, 14]} />
+        <meshStandardMaterial color="#2C303A" roughness={0.32} metalness={0.65} />
+      </mesh>
+
+      {/* Suspension pivot at top of chain so the black woven egg basket rocks gently */}
+      <group ref={basketPivotRef} position={[0, 1.94, 0.08]}>
+        {/* 4 interlocking chain links */}
+        {[0, 1, 2, 3].map((linkIdx) => (
+          <mesh
+            key={`chain_${linkIdx}`}
+            position={[0, -0.06 - linkIdx * 0.075, 0]}
+            rotation={[0, linkIdx % 2 === 0 ? 0 : Math.PI / 2, 0]}
+          >
+            <torusGeometry args={[0.026, 0.007, 8, 14]} />
+            <meshStandardMaterial color="#4B505E" roughness={0.3} metalness={0.78} />
+          </mesh>
+        ))}
+
+        {/* Egg Basket hanging comfortably below chain */}
+        <group position={[0, -1.04, 0.02]} rotation={[-0.08, 0, 0]}>
+          {/* Open-front charcoal woven egg shell (phiStart=PI -> open toward +Z) */}
+          <mesh scale={[0.56, 0.72, 0.48]} castShadow receiveShadow>
+            <sphereGeometry args={[1, 28, 22, Math.PI, Math.PI]} />
+            <meshStandardMaterial
+              map={rattanTex ?? undefined}
+              color="#262932"
+              roughness={0.72}
+              metalness={0.08}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+
+          {/* Braided outer egg rim framing the open front */}
+          <mesh scale={[0.56, 0.72, 1]} castShadow>
+            <torusGeometry args={[1, 0.036, 12, 36]} />
+            <meshStandardMaterial
+              map={rattanTex ?? undefined}
+              color="#1A1D24"
+              roughness={0.66}
+              metalness={0.12}
+            />
+          </mesh>
+
+          {/* Signature woven circular cutout ring detail matching the photo */}
+          <mesh position={[0.25, -0.06, -0.26]} rotation={[0.1, 0.65, 0]}>
+            <torusGeometry args={[0.13, 0.018, 10, 24]} />
+            <meshStandardMaterial color="#1A1D24" roughness={0.65} />
+          </mesh>
+
+          {/* Plush cushioned seat pad & backrest inside the basket */}
+          <mesh position={[0, -0.44, -0.14]} scale={[1.15, 0.36, 0.92]} receiveShadow>
+            <sphereGeometry args={[0.36, 18, 12]} />
+            <meshStandardMaterial color="#3B3F4A" roughness={0.86} />
+          </mesh>
+          <mesh position={[0, -0.14, -0.34]} scale={[1.05, 0.95, 0.34]} receiveShadow>
+            <sphereGeometry args={[0.34, 16, 12]} />
+            <meshStandardMaterial color="#3B3F4A" roughness={0.86} />
+          </mesh>
+          {/* Warm cream throw pillow accent */}
+          <mesh position={[-0.14, -0.28, -0.22]} rotation={[0.15, 0.35, 0.18]} scale={[0.9, 0.75, 0.42]}>
+            <sphereGeometry args={[0.16, 12, 10]} />
+            <meshStandardMaterial color="#EFE3D3" roughness={0.88} />
+          </mesh>
+        </group>
+      </group>
+
+      {hovered && gamePhase === 'playing' && !isSeatedHere && (
+        <Html position={[0, 2.24, 0]} center zIndexRange={[10, 0]}>
+          <div className="pointer-events-none whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-extrabold text-studio-ink shadow-md border border-orange-200">
+            🪑 Ngồi chill ghế xích đu
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
 export const CourtyardKoiPond3D = memo(function CourtyardKoiPond3D() {
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const sceneArea = useWorkshopStore((s) => s.sceneArea);
@@ -997,6 +1198,9 @@ export const CourtyardKoiPond3D = memo(function CourtyardKoiPond3D() {
 
       {/* Traditional Japanese stone lantern (Toro) on the northwest pond corner */}
       <JapaneseStoneLantern position={[-4.68, 0.34, 4.44]} />
+
+      {/* Black woven hanging egg swing chair on the grassy clearing beside the Koi pond */}
+      <HangingEggChair />
 
       {/* Floating emerald lily pads & blooming lotus flowers */}
       {LILY_PADS.map((pad, idx) => (

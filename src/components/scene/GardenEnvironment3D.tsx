@@ -403,9 +403,13 @@ function GardenLawnGrassTufts({ resolvedTier }: { resolvedTier: GraphicsTier }) 
       let tz = 6.0;
 
       if (tIdx < 48) {
-        // Outer left & right lawn wings beside flower beds (keep clear of left Koi pond)
+        // Outer left & right lawn wings beside flower beds (keep clear of left Koi pond & hanging egg chair)
         tx = side * (5.26 + rand() * 1.55);
         tz = 2.15 + rand() * 8.3;
+        if (Math.hypot(tx - -5.95, tz - 7.25) < 0.72) {
+          tx = -5.45;
+          tz = 5.15 + rand() * 1.2;
+        }
       } else if (tIdx < 80) {
         // Front lawn strips between flower beds & garden gate wall
         tx = side * (1.95 + rand() * 4.8);
