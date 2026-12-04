@@ -373,7 +373,7 @@ function MascotPortrait3D({
 
   return (
     <div
-      className="relative min-h-[240px] md:min-h-[360px] w-full flex items-center justify-center border-b md:border-b-0 md:border-r border-orange-200/80"
+      className="relative h-[190px] sm:h-[240px] md:h-auto md:min-h-[360px] w-full flex items-center justify-center border-b md:border-b-0 md:border-r border-orange-200/80"
       style={{ backgroundImage: bgGradient }}
     >
       <Canvas
@@ -490,7 +490,7 @@ export function CourtyardMascotDialogueModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[780px] rounded-[28px] bg-[#FFFDF9] border-2 border-orange-200/90 shadow-2xl grid grid-cols-1 md:grid-cols-[260px_1fr] overflow-hidden"
+        className="w-full max-w-[780px] max-h-[90dvh] overflow-y-auto rounded-[28px] bg-[#FFFDF9] border-2 border-orange-200/90 shadow-2xl grid grid-cols-1 md:grid-cols-[260px_1fr]"
       >
         <MascotPortrait3D
           mascotId={activeMascot}

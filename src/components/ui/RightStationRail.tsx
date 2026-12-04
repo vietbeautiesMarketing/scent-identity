@@ -15,7 +15,7 @@ export function RightStationRail() {
   return (
     <nav
       aria-label="Chọn khu vực trong phòng workshop"
-      className="pointer-events-auto fixed right-3 sm:right-4 top-1/2 -translate-y-1/2 z-30 neo-pill rounded-full p-1.5 flex flex-col items-center gap-1.5"
+      className="pointer-events-auto fixed right-2.5 sm:right-4 top-[40%] sm:top-1/2 -translate-y-1/2 z-30 neo-pill rounded-full p-1 sm:p-1.5 flex flex-col items-center gap-1 sm:gap-1.5"
     >
       {STATION_ITEMS.map((item) => {
         const isActive = activeZone === item.id;
@@ -25,7 +25,7 @@ export function RightStationRail() {
             type="button"
             onClick={() => goToZone(item.id)}
             aria-label={item.label}
-            className={`group relative w-10 h-10 rounded-full flex items-center justify-center transition ${
+            className={`group relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition ${
               isActive
                 ? 'bg-gradient-to-br from-[#FB923C] to-[#F97316] text-white shadow-sm'
                 : 'text-studio-ink hover:bg-orange-50'

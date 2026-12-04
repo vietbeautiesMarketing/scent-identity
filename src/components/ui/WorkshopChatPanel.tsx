@@ -47,18 +47,21 @@ export function WorkshopChatPanel({
 
   if (!isChatOpen) {
     return (
-      <div className="pointer-events-auto fixed left-3 sm:left-4 bottom-3 sm:bottom-4 z-30">
+      <div className="pointer-events-auto fixed left-3 bottom-[148px] sm:left-4 sm:bottom-4 z-30">
         <button
           type="button"
           onClick={toggleChatOpen}
-          className="neo-pill flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-extrabold text-studio-ink hover:bg-white shadow-pill"
+          aria-label={isGarden ? 'Mở Chat Khu Vườn' : 'Mở Chat Phòng Workshop'}
+          className="neo-pill flex items-center gap-2 rounded-full px-3 sm:px-3.5 py-2 text-xs font-extrabold text-studio-ink hover:bg-white shadow-pill"
         >
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
           </span>
           <MessageCircle className="w-4 h-4 text-[#F97316]" />
-          <span>{isGarden ? 'Chat Khu Vườn' : 'Chat Phòng Workshop'}</span>
+          <span className="hidden sm:inline">
+            {isGarden ? 'Chat Khu Vườn' : 'Chat Phòng Workshop'}
+          </span>
           {unreadChatCount > 0 && (
             <span className="rounded-full bg-[#F97316] text-white px-1.5 py-0.5 text-[10px] leading-none">
               {unreadChatCount}
@@ -72,7 +75,7 @@ export function WorkshopChatPanel({
   return (
     <section
       aria-label={isGarden ? 'Khung chat khu vườn' : 'Khung chat phòng workshop'}
-      className="pointer-events-auto fixed left-3 sm:left-4 bottom-3 sm:bottom-4 z-30 w-[280px] sm:w-[310px] max-h-[290px] sm:max-h-[320px] flex flex-col rounded-3xl bg-white/95 border border-stone-200/80 shadow-soft overflow-hidden"
+      className="pointer-events-auto fixed left-3 sm:left-4 bottom-3 sm:bottom-4 safe-bottom z-30 w-[calc(100vw-24px)] max-w-[320px] sm:w-[310px] max-h-[42dvh] sm:max-h-[320px] flex flex-col rounded-3xl bg-white/95 border border-stone-200/80 shadow-soft overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-3.5 py-2 border-b border-stone-200/60 bg-white/50">

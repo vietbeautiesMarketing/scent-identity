@@ -11,7 +11,7 @@ export function BottomTrayBar() {
   if (activeZone !== 'roam') return null;
 
   return (
-    <div className="pointer-events-auto fixed bottom-3 sm:bottom-4 right-3 sm:right-4 z-30 glass-card rounded-3xl px-3 py-2 flex items-center gap-2 max-w-[calc(100vw-24px)]">
+    <div className="pointer-events-auto fixed bottom-[148px] right-3 sm:bottom-4 sm:right-4 z-30 glass-card rounded-3xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-24px)]">
       <div className="flex items-center gap-1.5">
         {[0, 1, 2].map((slotIdx) => {
           const drop = drops[slotIdx];

@@ -317,8 +317,12 @@ export function WorkshopRoom() {
       st.isZodiacRevealOpen;
 
     const k = keysPressed.current;
+    const ti = motionBridge.touchInput;
+    const joyMag = !movementBlocked ? Math.hypot(ti.moveX, ti.moveZ) : 0;
+    const joyActive = joyMag > 0.08;
     const shiftHeld = !movementBlocked && Boolean(k['ShiftLeft'] || k['ShiftRight']);
-    const speed = shiftHeld ? STUDIO_RUN_SPEED : STUDIO_WALK_SPEED;
+    const running = !movementBlocked && (shiftHeld || ti.sprint || joyMag > 0.85);
+    let speed = running ? STUDIO_RUN_SPEED : STUDIO_WALK_SPEED;
     let mx = 0;
     let mz = 0;
     if (!movementBlocked) {
@@ -326,6 +330,22 @@ export function WorkshopRoom() {
       if (k['KeyS'] || k['ArrowDown']) mz += 1;
       if (k['KeyA'] || k['ArrowLeft']) mx -= 1;
       if (k['KeyD'] || k['ArrowRight']) mx += 1;
+      if (joyActive && mx === 0 && mz === 0) {
+        mx = ti.moveX;
+        mz = ti.moveZ;
+        if (!running) {
+          speed *= Math.min(1, joyMag / 0.85);
+        }
+        motionBridge.playerPath = [];
+        motionBridge.pendingSeatStoolId = null;
+        stuckTimerRef.current = 0;
+        if (motionBridge.playerSeatedStoolId) {
+          st.standUpFromStool();
+        }
+        if (st.activeZone === 'showcase') {
+          st.goToZone('roam');
+        }
+      }
     }
 
     if (mx !== 0 || mz !== 0) {
@@ -333,6 +353,15 @@ export function WorkshopRoom() {
       const len = Math.hypot(mx, mz);
       mx /= len;
       mz /= len;
+      const camYaw = motionBridge.cameraControl.yawOffset;
+      if (Math.abs(camYaw) > 0.01) {
+        const cosY = Math.cos(camYaw);
+        const sinY = Math.sin(camYaw);
+        const rMx = mx * cosY + mz * sinY;
+        const rMz = -mx * sinY + mz * cosY;
+        mx = rMx;
+        mz = rMz;
+      }
       const rawX = motionBridge.playerPos[0] + mx * speed * dt;
       const rawZ = motionBridge.playerPos[2] + mz * speed * dt;
       const [nx, nz] = resolveObstacleCollision(rawX, rawZ, motionBridge.playerJumpY);
@@ -405,7 +434,7 @@ export function WorkshopRoom() {
       motionBridge.playerMoving = false;
     }
 
-    motionBridge.playerRunning = motionBridge.playerMoving && shiftHeld;
+    motionBridge.playerRunning = motionBridge.playerMoving && running;
 
     if (motionBridge.playerMoving && !motionBridge.playerJumping && activeZone === 'roam') {
       soundEngine.playFootstep(motionBridge.playerRunning);

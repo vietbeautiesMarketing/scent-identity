@@ -77,6 +77,12 @@ const initialResolvedTier: GraphicsTier =
     ? initialGraphicsDetection.tier
     : initialSavedGraphicsMode;
 
+const initialCompactViewport =
+  typeof window !== 'undefined' &&
+  (window.innerWidth <= 900 ||
+    (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches));
+
 interface WorkshopState {
   // Game phase & two-space entrance flow
   gamePhase: GamePhase;
@@ -322,7 +328,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   bots: presenceService.getParticipants(),
   chatMessages: presenceService.getInitialChatMessages?.() ?? [],
-  isChatOpen: true,
+  isChatOpen: !initialCompactViewport,
   unreadChatCount: 0,
   showcaseItems: presenceService.getInitialShowcaseItems(),
   latestCreatedDiffuser: null,
@@ -331,7 +337,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   gardenBots: gardenBotService.getParticipants(),
   gardenChatMessages: gardenBotService.getInitialGardenChat(),
-  isGardenChatOpen: true,
+  isGardenChatOpen: !initialCompactViewport,
   unreadGardenChatCount: 0,
   seatedGardenSeatId: null,
   nearbyGardenSeatId: null,

@@ -1,7 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { INTERIOR_SPAWN, motionBridge } from '../../state/motionBridge';
+import {
+  adjustCameraZoom,
+  getDefaultCameraZoom,
+  INTERIOR_SPAWN,
+  motionBridge,
+  resetCameraControl,
+} from '../../state/motionBridge';
 import { SceneArea, StationZone, useWorkshopStore } from '../../store/useWorkshopStore';
 
 const ZONE_CAMERA: Record<
@@ -38,8 +44,15 @@ export function CameraRig() {
   const currentLook = useRef(new THREE.Vector3(0, 1.85, 5.4));
   const targetPosRef = useRef(new THREE.Vector3());
   const targetLookRef = useRef(new THREE.Vector3());
-  const roamZoomRef = useRef(1.0);
+  const currentZoomRef = useRef(getDefaultCameraZoom());
+  const currentYawRef = useRef(0);
   const prevAreaRef = useRef<SceneArea>(sceneArea);
+
+  useEffect(() => {
+    resetCameraControl(getDefaultCameraZoom());
+    currentZoomRef.current = motionBridge.cameraControl.zoom;
+    currentYawRef.current = 0;
+  }, []);
 
   useEffect(() => {
     const dom = gl.domElement;
@@ -51,25 +64,73 @@ export function CameraRig() {
       e.stopPropagation();
       const st = useWorkshopStore.getState();
       if (st.gamePhase !== 'playing' || st.activeZone !== 'roam') return;
-      roamZoomRef.current = THREE.MathUtils.clamp(
-        roamZoomRef.current + e.deltaY * 0.00055,
-        0.78,
-        1.22
-      );
+      adjustCameraZoom(e.deltaY * 0.00055);
     };
+
+    let lastPinchDist: number | null = null;
+    const getTouchDist = (touches: TouchList) =>
+      Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY
+      );
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.target !== dom) return;
+      lastPinchDist = e.touches.length === 2 ? getTouchDist(e.touches) : null;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2) {
+        lastPinchDist = null;
+        return;
+      }
+      const st = useWorkshopStore.getState();
+      if (st.gamePhase !== 'playing' || st.activeZone !== 'roam') {
+        lastPinchDist = null;
+        return;
+      }
+      const dist = getTouchDist(e.touches);
+      if (lastPinchDist !== null) {
+        const deltaDist = dist - lastPinchDist;
+        adjustCameraZoom(-deltaDist * 0.0028);
+      }
+      lastPinchDist = dist;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        lastPinchDist = null;
+      }
+    };
+
     target.addEventListener('wheel', onWheel, { capture: true, passive: true });
-    return () => target.removeEventListener('wheel', onWheel, { capture: true });
+    target.addEventListener('touchstart', onTouchStart, { passive: true });
+    target.addEventListener('touchmove', onTouchMove, { passive: true });
+    target.addEventListener('touchend', onTouchEnd, { passive: true });
+    target.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      target.removeEventListener('wheel', onWheel, { capture: true });
+      target.removeEventListener('touchstart', onTouchStart);
+      target.removeEventListener('touchmove', onTouchMove);
+      target.removeEventListener('touchend', onTouchEnd);
+      target.removeEventListener('touchcancel', onTouchEnd);
+    };
   }, [gl]);
 
   useEffect(() => {
     if (prevAreaRef.current === sceneArea) return;
     prevAreaRef.current = sceneArea;
 
+    const defaultZoom = getDefaultCameraZoom();
+    resetCameraControl(defaultZoom);
+    currentZoomRef.current = defaultZoom;
+    currentYawRef.current = 0;
+
     if (sceneArea === 'interior') {
       const [px, , pz] = INTERIOR_SPAWN;
       const preset = ZONE_CAMERA.roam;
-      roamZoomRef.current = 1.0;
-      camera.position.set(px * 0.34, preset.pos[1], preset.pos[2] + pz * 0.22);
+      camera.position.set(
+        px * 0.34,
+        preset.pos[1] * defaultZoom,
+        preset.pos[2] * defaultZoom + pz * 0.22
+      );
       currentLook.current.set(
         preset.look[0] + px * 0.25,
         preset.look[1],
@@ -79,11 +140,10 @@ export function CameraRig() {
     } else if (useWorkshopStore.getState().gamePhase === 'playing') {
       const px = motionBridge.playerPos[0];
       const pz = motionBridge.playerPos[2];
-      roamZoomRef.current = 1.0;
       camera.position.set(
         px * COURTYARD_CAMERA.camXFactor,
-        COURTYARD_CAMERA.camY,
-        pz + COURTYARD_CAMERA.camDist
+        COURTYARD_CAMERA.camY * defaultZoom,
+        pz + COURTYARD_CAMERA.camDist * defaultZoom
       );
       currentLook.current.set(
         px * COURTYARD_CAMERA.lookXFactor,
@@ -100,6 +160,28 @@ export function CameraRig() {
 
   useFrame((state, delta) => {
     const dt = Math.min(0.05, delta);
+
+    currentZoomRef.current = THREE.MathUtils.lerp(
+      currentZoomRef.current,
+      motionBridge.cameraControl.zoom,
+      1 - Math.exp(-8.5 * dt)
+    );
+    currentYawRef.current = THREE.MathUtils.lerp(
+      currentYawRef.current,
+      motionBridge.cameraControl.yawOffset,
+      1 - Math.exp(-7.5 * dt)
+    );
+    const zoom = currentZoomRef.current;
+    const yaw = currentYawRef.current;
+    const orbitVec = (pivotX: number, pivotZ: number, vec: THREE.Vector3) => {
+      if (Math.abs(yaw) <= 0.0005) return;
+      const dx = vec.x - pivotX;
+      const dz = vec.z - pivotZ;
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      vec.x = pivotX + dx * cosY + dz * sinY;
+      vec.z = pivotZ - dx * sinY + dz * cosY;
+    };
 
     if (gamePhase === 'title') {
       const t = state.clock.getElapsedTime();
@@ -119,7 +201,6 @@ export function CameraRig() {
       const px = motionBridge.playerPos[0];
       const pz = motionBridge.playerPos[2];
       const py = motionBridge.playerJumpY;
-      const zoom = roamZoomRef.current;
       targetPosRef.current.set(
         px * COURTYARD_CAMERA.camXFactor,
         COURTYARD_CAMERA.camY * zoom + py * 0.1,
@@ -130,6 +211,8 @@ export function CameraRig() {
         COURTYARD_CAMERA.lookY + py * 0.2,
         pz - COURTYARD_CAMERA.lookDist
       );
+      orbitVec(px * 0.45, pz, targetPosRef.current);
+      orbitVec(px * 0.45, pz, targetLookRef.current);
       camera.position.lerp(targetPosRef.current, 1 - Math.exp(-5.5 * dt));
       currentLook.current.lerp(targetLookRef.current, 1 - Math.exp(-6.5 * dt));
       camera.lookAt(currentLook.current);
@@ -146,11 +229,13 @@ export function CameraRig() {
       const pz = motionBridge.playerPos[2];
       const py = motionBridge.playerJumpY;
       targetPosRef.current.x = px * 0.34;
-      targetPosRef.current.y = targetPosRef.current.y * roamZoomRef.current + py * 0.1;
-      targetPosRef.current.z = preset.pos[2] * roamZoomRef.current + pz * 0.22;
+      targetPosRef.current.y = targetPosRef.current.y * zoom + py * 0.1;
+      targetPosRef.current.z = preset.pos[2] * zoom + pz * 0.22;
       targetLookRef.current.x += px * 0.25;
       targetLookRef.current.y += py * 0.2;
       targetLookRef.current.z += pz * 0.12;
+      orbitVec(px * 0.30, pz * 0.16, targetPosRef.current);
+      orbitVec(px * 0.30, pz * 0.16, targetLookRef.current);
     }
 
     camera.position.lerp(targetPosRef.current, 1 - Math.exp(-6.0 * dt));

@@ -9,6 +9,7 @@ import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { AvatarAppearance } from '../../types/participant';
 import { GraphicsTier } from '../../utils/graphicsQuality';
 import { getSoftShadowTexture } from '../../utils/studioTextures';
+import { useMobileTouchMode } from '../ui/MobileTouchControls';
 
 const MASCOT_MODEL_URL = '/models/miyako-mascot.glb';
 useGLTF.preload(MASCOT_MODEL_URL);
@@ -415,6 +416,7 @@ function LocalPlayerKeyPrompts({
 }: {
   sceneArea: 'courtyard' | 'interior';
 }) {
+  const isTouchMode = useMobileTouchMode();
   const seatedGardenSeatId = useWorkshopStore((s) => s.seatedGardenSeatId);
   const isNearStudioDoor = useWorkshopStore((s) => s.isNearStudioDoor);
   const nearbyGardenSeatId = useWorkshopStore((s) => s.nearbyGardenSeatId);
@@ -441,6 +443,7 @@ function LocalPlayerKeyPrompts({
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
 
+  if (isTouchMode) return null;
   if (sceneArea === 'interior' && isGuideDialogueOpen) return null;
   if (sceneArea === 'courtyard' && activeCourtyardMascotDialogue) return null;
 

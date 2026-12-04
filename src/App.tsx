@@ -8,6 +8,7 @@ import { CraftingBenchPanel } from './components/ui/CraftingBenchPanel';
 import { CourtyardMascotDialogueModal } from './components/ui/CourtyardMascotDialogueModal';
 import { GuideDialogueModal } from './components/ui/GuideDialogueModal';
 import { LoadingScreenOverlay } from './components/ui/LoadingScreenOverlay';
+import { MobileTouchControls } from './components/ui/MobileTouchControls';
 import { RightStationRail } from './components/ui/RightStationRail';
 import { ScentIdentityModal } from './components/ui/ScentIdentityModal';
 import { ShelfBrowserDrawer } from './components/ui/ShelfBrowserDrawer';
@@ -28,7 +29,7 @@ function ShowcaseSidebar() {
   if (activeZone !== 'showcase') return null;
 
   return (
-    <aside className="pointer-events-auto fixed top-[72px] bottom-4 right-[68px] sm:right-[74px] z-20 w-[325px] sm:w-[360px] max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
+    <aside className="pointer-events-auto fixed inset-x-3 bottom-3 top-auto max-h-[60dvh] w-auto sm:inset-x-auto sm:top-[72px] sm:bottom-4 sm:right-[74px] sm:w-[360px] sm:max-h-none z-20 sm:max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
       <div className="miyako-banner rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div>
           <h2 className="miyako-title text-xs sm:text-[13px]">
@@ -109,11 +110,12 @@ export function App() {
   }, []);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-studio-cream select-none">
+    <main className="relative w-screen h-[100dvh] overflow-hidden bg-studio-cream select-none">
       <WorkshopCanvas />
       <StartScreenOverlay />
 
       {gamePhase === 'playing' && <TopHUD />}
+      {gamePhase === 'playing' && <MobileTouchControls />}
 
       {gamePhase === 'playing' && sceneArea === 'courtyard' && (
         <>

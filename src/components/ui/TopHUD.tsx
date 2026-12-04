@@ -98,16 +98,16 @@ export function TopHUD() {
   };
 
   return (
-    <div className="pointer-events-none fixed top-0 left-0 right-0 z-30 flex items-start justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3">
+    <div className="pointer-events-none fixed top-0 left-0 right-0 z-30 flex items-start justify-between gap-1.5 sm:gap-2 px-3 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:pt-3">
       {/* Left: Unified Collapsible Studio Mission Widget (Studio interior only) */}
       <div className="pointer-events-auto">
         {sceneArea === 'interior' ? (
           <section
             aria-label="Bảng nhiệm vụ Studio"
-            className={`w-[286px] sm:w-[318px] transition-all duration-200 ${
+            className={`transition-all duration-200 ${
               isMissionPanelOpen
-                ? 'glass-card rounded-3xl p-2.5 space-y-2.5 shadow-xl'
-                : 'rounded-full'
+                ? 'w-[calc(100vw-24px)] max-w-[318px] glass-card rounded-3xl p-2.5 space-y-2.5 shadow-xl'
+                : 'max-w-[calc(100vw-164px)] sm:max-w-none w-auto sm:w-[318px] rounded-full'
             }`}
           >
             {/* Unified Long Header Bar (Always visible, toggles expand/collapse) */}
@@ -132,7 +132,8 @@ export function TopHUD() {
                 </span>
                 <div className="min-w-0">
                   <p className="miyako-title text-[10.5px] truncate flex items-center gap-1.5">
-                    <span>NHIỆM VỤ STUDIO MIYAKO</span>
+                    <span className="sm:hidden">NHIỆM VỤ</span>
+                    <span className="hidden sm:inline">NHIỆM VỤ STUDIO MIYAKO</span>
                     {gameMode === 'challenge' && (
                       <span
                         title="Đang nhận đơn đặt hàng không gian"
@@ -140,7 +141,7 @@ export function TopHUD() {
                       />
                     )}
                   </p>
-                  <p className="miyako-subtitle text-[8.5px]">
+                  <p className="miyako-subtitle text-[8.5px] truncate">
                     {allMissionsDone
                       ? 'ĐÃ HOÀN THÀNH TOÀN BỘ LỘ TRÌNH'
                       : `${completedCount}/${totalMissionCount} BƯỚC • ${missionProgressPct}% HOÀN TẤT`}
@@ -409,7 +410,14 @@ export function TopHUD() {
               className="neo-pill flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap"
             >
               <span>{recommendedZodiac ? recommendedZodiac.symbol : '✨'}</span>
-              <span>{recommendedZodiac ? recommendedZodiac.nameVi : 'Khám Phá 12 Cung'}</span>
+              {recommendedZodiac ? (
+                <span>{recommendedZodiac.nameVi}</span>
+              ) : (
+                <>
+                  <span className="sm:hidden">12 Cung</span>
+                  <span className="hidden sm:inline">Khám Phá 12 Cung</span>
+                </>
+              )}
             </button>
           )}
           <button

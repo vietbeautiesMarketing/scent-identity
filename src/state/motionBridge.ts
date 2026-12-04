@@ -209,7 +209,54 @@ export const motionBridge = {
   },
   eggChairOccupiedByChiNhi: true,
   eggChairBobY: 0,
+  touchInput: {
+    moveX: 0,
+    moveZ: 0,
+    sprint: false,
+  },
+  cameraControl: {
+    zoom: 1.0,
+    yawOffset: 0,
+  },
 };
+
+export const CAMERA_ZOOM_MIN = 0.72;
+export const CAMERA_ZOOM_MAX = 1.55;
+export const CAMERA_YAW_MAX = 1.25;
+
+export function getDefaultCameraZoom(): number {
+  if (typeof window === 'undefined') return 1.0;
+  const isPortraitMobile =
+    window.innerWidth < window.innerHeight && window.innerWidth <= 900;
+  return isPortraitMobile ? 1.15 : 1.0;
+}
+
+export function adjustCameraZoom(delta: number): void {
+  const next = motionBridge.cameraControl.zoom + delta;
+  motionBridge.cameraControl.zoom = Math.max(
+    CAMERA_ZOOM_MIN,
+    Math.min(CAMERA_ZOOM_MAX, next)
+  );
+}
+
+export function adjustCameraYaw(delta: number): void {
+  const next = motionBridge.cameraControl.yawOffset + delta;
+  motionBridge.cameraControl.yawOffset = Math.max(
+    -CAMERA_YAW_MAX,
+    Math.min(CAMERA_YAW_MAX, next)
+  );
+}
+
+export function resetCameraControl(defaultZoom = getDefaultCameraZoom()): void {
+  motionBridge.cameraControl.zoom = defaultZoom;
+  motionBridge.cameraControl.yawOffset = 0;
+}
+
+export function resetTouchInput() {
+  motionBridge.touchInput.moveX = 0;
+  motionBridge.touchInput.moveZ = 0;
+  motionBridge.touchInput.sprint = false;
+}
 
 const TRUCK_SIDE_PAD = 0.26;
 const TRUCK_PLATFORM_HALF_W = 0.72;
