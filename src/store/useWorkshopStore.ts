@@ -66,7 +66,7 @@ export type StationZone = 'roam' | 'shelf' | 'bench' | 'showcase';
 export type GameMode = 'free' | 'challenge';
 export type GamePhase = 'title' | 'playing';
 export type SceneArea = 'courtyard' | 'interior';
-export type CourtyardMascotId = 'chi_nha' | 'hoang' | 'momo' | 'chi_nhi';
+export type CourtyardMascotId = 'chi_nha' | 'hoang' | 'momo' | 'chi_nhi' | 'bot';
 
 const presenceService = new LocalBotPresenceService();
 const gardenBotService = new GardenBotService();

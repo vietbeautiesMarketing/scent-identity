@@ -887,6 +887,36 @@ function ChiNhiChillMascot() {
   const legScratchRef = useRef<SeatedLegScratch>(createSeatedLegScratch());
   const sitLegBlendRef = useRef(1);
 
+  const armRig = useMemo(() => {
+    const upperR = clonedScene.getObjectByName('UpperArm_R') ?? null;
+    const foreR = clonedScene.getObjectByName('ForeArm_R') ?? null;
+    const upperL = clonedScene.getObjectByName('UpperArm_L') ?? null;
+    const foreL = clonedScene.getObjectByName('ForeArm_L') ?? null;
+    return {
+      upperR,
+      foreR,
+      upperL,
+      foreL,
+      restUpperR: upperR ? upperR.quaternion.clone() : new THREE.Quaternion(),
+      restForeR: foreR ? foreR.quaternion.clone() : new THREE.Quaternion(),
+      restUpperL: upperL ? upperL.quaternion.clone() : new THREE.Quaternion(),
+      restForeL: foreL ? foreL.quaternion.clone() : new THREE.Quaternion(),
+    };
+  }, [clonedScene]);
+
+  const armScratchRef = useRef({
+    axisX: new THREE.Vector3(1, 0, 0),
+    axisY: new THREE.Vector3(0, 1, 0),
+    axisZ: new THREE.Vector3(0, 0, 1),
+    qPitch: new THREE.Quaternion(),
+    qYaw: new THREE.Quaternion(),
+    qRoll: new THREE.Quaternion(),
+    qDelta: new THREE.Quaternion(),
+    qTarget: new THREE.Quaternion(),
+    qElbow: new THREE.Quaternion(),
+  });
+  const petBlendRef = useRef(0);
+
   const { actions } = useAnimations(animations, modelRef);
 
   const fadeMaterials = useMemo(() => {
@@ -914,6 +944,7 @@ function ChiNhiChillMascot() {
 
   useEffect(() => {
     motionBridge.eggChairOccupiedByChiNhi = true;
+    motionBridge.chiNhiState.sittingOnChair = true;
     motionBridge.courtyardMascots.chi_nhi = {
       active: true,
       x: CHI_NHI_SEAT_POS[0],
@@ -921,6 +952,7 @@ function ChiNhiChillMascot() {
     };
     return () => {
       motionBridge.eggChairOccupiedByChiNhi = false;
+      motionBridge.chiNhiState.sittingOnChair = false;
       motionBridge.courtyardMascots.chi_nhi.active = false;
       for (const m of fadeMaterials) {
         m.dispose();
@@ -956,19 +988,72 @@ function ChiNhiChillMascot() {
     const nav = stateRef.current;
     const storeState = useWorkshopStore.getState();
 
-    const applyChillLegBlend = () => {
+    const applyChillPoseBlends = () => {
+      const t = state.clock.elapsedTime;
+      const isSitting = nav.phase === 'chilling';
+      motionBridge.chiNhiState.sittingOnChair = isSitting;
+
       sitLegBlendRef.current = THREE.MathUtils.lerp(
         sitLegBlendRef.current,
-        nav.phase === 'chilling' ? 1 : 0,
+        isSitting ? 1 : 0,
         Math.min(1, dt * 9)
       );
       applySeatedLegPose(
         legRig,
         legScratchRef.current,
         sitLegBlendRef.current,
-        state.clock.elapsedTime,
+        t,
         true
       );
+
+      const shouldPet = isSitting && motionBridge.chiNhiState.botOnLap;
+      petBlendRef.current = THREE.MathUtils.lerp(
+        petBlendRef.current,
+        shouldPet ? 1 : 0,
+        Math.min(1, dt * 6)
+      );
+      const petBlend = petBlendRef.current;
+      if (petBlend > 0.002) {
+        const stroke = Math.sin(t * 2.4);
+        const {
+          axisX,
+          axisY,
+          axisZ,
+          qPitch,
+          qYaw,
+          qRoll,
+          qDelta,
+          qTarget,
+          qElbow,
+        } = armScratchRef.current;
+
+        if (armRig.upperR) {
+          qPitch.setFromAxisAngle(axisX, -0.62 - stroke * 0.14);
+          qYaw.setFromAxisAngle(axisY, 0.55 + stroke * 0.12);
+          qRoll.setFromAxisAngle(axisZ, 0.65);
+          qDelta.copy(qYaw).multiply(qRoll).multiply(qPitch);
+          qTarget.copy(qDelta).multiply(armRig.restUpperR);
+          armRig.upperR.quaternion.slerp(qTarget, petBlend);
+        }
+        if (armRig.foreR) {
+          qElbow.setFromAxisAngle(axisX, -0.52 - stroke * 0.18);
+          qTarget.copy(armRig.restForeR).multiply(qElbow);
+          armRig.foreR.quaternion.slerp(qTarget, petBlend);
+        }
+        if (armRig.upperL) {
+          qPitch.setFromAxisAngle(axisX, -0.52);
+          qYaw.setFromAxisAngle(axisY, -0.45);
+          qRoll.setFromAxisAngle(axisZ, -0.58);
+          qDelta.copy(qYaw).multiply(qRoll).multiply(qPitch);
+          qTarget.copy(qDelta).multiply(armRig.restUpperL);
+          armRig.upperL.quaternion.slerp(qTarget, petBlend);
+        }
+        if (armRig.foreL) {
+          qElbow.setFromAxisAngle(axisX, -0.35);
+          qTarget.copy(armRig.restForeL).multiply(qElbow);
+          armRig.foreL.quaternion.slerp(qTarget, petBlend);
+        }
+      }
     };
 
     if (storeState.activeCourtyardMascotDialogue === 'chi_nhi') {
@@ -977,7 +1062,7 @@ function ChiNhiChillMascot() {
         nav.y = CHI_NHI_SEAT_Y + motionBridge.eggChairBobY;
         rootRef.current.position.set(nav.x, nav.y, nav.z);
       }
-      applyChillLegBlend();
+      applyChillPoseBlends();
       return;
     }
 
@@ -1139,7 +1224,7 @@ function ChiNhiChillMascot() {
       rootRef.current.rotation.y = nav.rotY;
     }
 
-    applyChillLegBlend();
+    applyChillPoseBlends();
 
     motionBridge.courtyardMascots.chi_nhi.active = alpha > 0.25;
     motionBridge.courtyardMascots.chi_nhi.x = nav.x;

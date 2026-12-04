@@ -201,6 +201,11 @@ export const motionBridge = {
     hoang: { active: true, x: 0.0, z: 7.4 },
     momo: { active: true, x: 0.85, z: 5.2 },
     chi_nhi: { active: true, x: -5.88, z: 7.25 },
+    bot: { active: true, x: -5.25, z: 8.15 },
+  },
+  chiNhiState: {
+    sittingOnChair: true,
+    botOnLap: false,
   },
   eggChairOccupiedByChiNhi: true,
   eggChairBobY: 0,

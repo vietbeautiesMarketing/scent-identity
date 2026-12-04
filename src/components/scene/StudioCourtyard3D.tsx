@@ -23,6 +23,7 @@ import {
   useWorkshopStore,
 } from '../../store/useWorkshopStore';
 import { Avatar3D } from './Avatar3D';
+import { BotCat3D } from './BotCat3D';
 import { CourtyardDeliveryTruck3D } from './CourtyardDeliveryTruck3D';
 import { CourtyardKoiPond3D } from './CourtyardKoiPond3D';
 import { CourtyardNightAmbience3D } from './CourtyardNightAmbience3D';
@@ -498,6 +499,7 @@ export function StudioCourtyard3D() {
         ['hoang', motionBridge.courtyardMascots.hoang],
         ['momo', motionBridge.courtyardMascots.momo],
         ['chi_nhi', motionBridge.courtyardMascots.chi_nhi],
+        ['bot', motionBridge.courtyardMascots.bot],
       ];
       for (const [id, m] of entries) {
         if (!m.active) continue;
@@ -556,6 +558,9 @@ export function StudioCourtyard3D() {
 
       {/* Shiba Inu dog Mo Mo patrolling the garden & napping at the Studio entrance */}
       <MomoShibaDog3D />
+
+      {/* Chị Nhi's creamy-white & ginger cat Bột cuddling on her lap & strolling the garden */}
+      <BotCat3D />
 
       {/* Invisible walk surface over the imported terrain for click-to-walk */}
       <mesh

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { soundEngine } from '../../audio/soundEngine';
 import { CourtyardMascotId, useWorkshopStore } from '../../store/useWorkshopStore';
+import { BotCatModel } from '../scene/BotCat3D';
 import { MomoShibaModel } from '../scene/MomoShibaDog3D';
 
 const CHI_NHA_MODEL_URL = '/models/miyako-mascot.glb';
@@ -27,7 +28,10 @@ type MascotNodeId =
   | 'momo_sontung'
   | 'momo_pillow'
   | 'chi_nhi_chair'
-  | 'chi_nhi_studio';
+  | 'chi_nhi_studio'
+  | 'chi_nhi_bot'
+  | 'bot_factory'
+  | 'bot_lap';
 
 interface MascotDialogueChoice {
   label: string;
@@ -92,18 +96,29 @@ function getDialogueForMascot(
   if (mascotId === 'chi_nhi') {
     const chiNhiNodes: Partial<Record<MascotNodeId, MascotDialogueNode>> = {
       start: {
-        message: `Chào ${playerName} nhé! Chị là Nhi, lúc rảnh chị hay ra chiếc ghế xích đu mây đen bên hồ cá Koi này ngồi đung đưa hóng gió cho thư giãn. Lúc nào cần tiếp nước hoặc kiểm tra mẫu mới thì chị ghé vào Studio một lát rồi lại ra chill tiếp ✨`,
+        message: `Chào ${playerName} nhé! Chị là Nhi, lúc rảnh chị hay ra chiếc ghế xích đu mây đen bên hồ cá Koi này ngồi đung đưa hóng gió cho thư giãn. Có bé mèo Bột cứ thấy chị ngồi lên ghế là nhảy tót lên đùi nằm cho chị vuốt ve luôn đó ✨`,
         choices: [
+          { label: 'Bé mèo Bột hay nằm trên đùi chị dễ thương quá!', next: 'chi_nhi_bot' },
           { label: 'Ghế xích đu này ngồi có êm không chị Nhi?', next: 'chi_nhi_chair' },
           { label: 'Khi vào trong Studio chị thường làm gì thế?', next: 'chi_nhi_studio' },
           { label: 'Vào Studio pha chế tinh dầu thử ngay!', action: 'enter_studio', highlight: true },
-          { label: 'Để chị Nhi ngồi chill tiếp nhé!', action: 'close' },
+          { label: 'Để chị Nhi ngồi chill với Bột nhé!', action: 'close' },
+        ],
+      },
+      chi_nhi_bot: {
+        message:
+          'Bột là mèo cưng của chị đó — bé lông trắng muốt, hai mảng tóc mái cam bổ luống ngay trán nhìn cưng xỉu! Sắp tới Bột chuẩn bị vào xí nghiệp đi làm kiếm tiền nuôi chị Nhi, nên tranh thủ lúc còn ở nhà chị phải vuốt ve cưng chiều bé suốt luôn 🐾',
+        choices: [
+          { label: 'Ghế xích đu này ngồi có êm không chị Nhi?', next: 'chi_nhi_chair' },
+          { label: 'Quay lại menu chính', next: 'start' },
+          { label: 'Chúc hai chị em thật vui nhé!', action: 'close', highlight: true },
         ],
       },
       chi_nhi_chair: {
         message:
           'Êm lắm luôn! Chiếc ghế xích đu hình quả trứng đan mây đen này đung đưa lên xuống nhẹ nhàng, ngồi đây nghe tiếng nước hồ cá Koi ngay bên cạnh với ngửi hương hoa vườn Miyako là quên hết mệt mỏi. Lát nữa lúc chị vào Studio thì bạn cũng có thể bấm E ngồi thử lên ghế đó nha!',
         choices: [
+          { label: 'Kể thêm về bé mèo Bột đi chị!', next: 'chi_nhi_bot' },
           { label: 'Trong Studio chị hay phụ việc gì vậy?', next: 'chi_nhi_studio' },
           { label: 'Quay lại hỏi chuyện khác', next: 'start' },
           { label: 'Cảm ơn chị Nhi nha!', action: 'close', highlight: true },
@@ -120,6 +135,38 @@ function getDialogueForMascot(
       },
     };
     return chiNhiNodes[nodeId] ?? chiNhiNodes.start!;
+  }
+
+  if (mascotId === 'bot') {
+    const botNodes: Partial<Record<MascotNodeId, MascotDialogueNode>> = {
+      start: {
+        message: `Meo~ Chào ${playerName}! Mình là Bột — mèo cưng của chị Nhi đây! Mấy hôm nữa mình chuẩn bị xách cặp vào xí nghiệp đi làm kiếm tiền nuôi chị Nhi rồi, nên giờ cứ thấy chị Nhi ngồi lên ghế xích đu là phải chạy tới nằm gọn trên đùi cho chị vuốt ve nạp năng lượng đã 🐱`,
+        choices: [
+          { label: 'Ồ! Bé Bột sắp vào xí nghiệp đi làm việc gì thế?', next: 'bot_factory', highlight: true },
+          { label: 'Nằm trên đùi chị Nhi ngồi xích đu thích lắm ha?', next: 'bot_lap' },
+          { label: 'Gãi cằm Bột rồi chúc Bột đi làm thật ngầu nha!', action: 'close' },
+        ],
+      },
+      bot_factory: {
+        message:
+          'Bột sắp nhận ca đứng dây chuyền kiểm tra mùi hương & đóng gói hộp tinh dầu siêu tốc ở xí nghiệp! Lương tháng đầu lĩnh xong là Bột mua ngay pate thượng hạng với trà sữa trân châu nuôi chị Nhi ngồi ghế xích đu chill cả ngày luôn 💪🐾',
+        choices: [
+          { label: 'Sao Bột mê nằm lên đùi chị Nhi vậy?', next: 'bot_lap' },
+          { label: 'Quay lại hỏi chuyện Bột', next: 'start' },
+          { label: 'Chúc bé Bột công nhân gương mẫu sớm phát tài nha!', action: 'close', highlight: true },
+        ],
+      },
+      bot_lap: {
+        message:
+          'Thích mê luôn meo~ Ghế xích đu đung đưa lên xuống êm ru, lại được bàn tay chị Nhi vuốt nhẹ từ hai mảng tóc mái cam trên trán xuống tận chiếc đuôi cam dài, Bột chỉ biết híp mắt gừ gừ ngủ quên trời đất thôi 💤',
+        choices: [
+          { label: 'Nghe kể về kế hoạch đi làm xí nghiệp của Bột!', next: 'bot_factory' },
+          { label: 'Quay lại menu chính', next: 'start' },
+          { label: 'Để Bột nằm cuộn tròn chill tiếp nhé!', action: 'close' },
+        ],
+      },
+    };
+    return botNodes[nodeId] ?? botNodes.start!;
   }
 
   if (mascotId === 'momo') {
@@ -288,6 +335,20 @@ function MomoPortraitStage({ isSleeping }: { isSleeping: boolean }) {
   );
 }
 
+function BotPortraitStage({ isCurled }: { isCurled: boolean }) {
+  const groupRef = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    if (!groupRef.current) return;
+    groupRef.current.rotation.y = 0.36 + Math.sin(state.clock.elapsedTime * 1.05) * 0.18;
+  });
+
+  return (
+    <group ref={groupRef} position={[0, -0.34, 0]} scale={2.45}>
+      <BotCatModel isWalking={false} isCurled={isCurled} isPurring />
+    </group>
+  );
+}
+
 function MascotPortrait3D({
   mascotId,
   isGreeting,
@@ -302,9 +363,13 @@ function MascotPortrait3D({
       ? 'radial-gradient(circle at 50% 45%, #F0FDFB 0%, #D5F3EE 62%, #B4E5DE 100%)'
       : mascotId === 'chi_nhi'
         ? 'radial-gradient(circle at 50% 45%, #F8FAFC 0%, #E2E8F0 62%, #CBD5E1 100%)'
-        : mascotId === 'momo'
-          ? 'radial-gradient(circle at 50% 45%, #FFFDF2 0%, #FEF0BA 62%, #FDE07E 100%)'
-          : 'radial-gradient(circle at 50% 45%, #FFF8EE 0%, #FFE4C2 62%, #FDCF9B 100%)';
+        : mascotId === 'bot'
+          ? 'radial-gradient(circle at 50% 45%, #FFFDF9 0%, #FFEBD4 62%, #FBD3AC 100%)'
+          : mascotId === 'momo'
+            ? 'radial-gradient(circle at 50% 45%, #FFFDF2 0%, #FEF0BA 62%, #FDE07E 100%)'
+            : 'radial-gradient(circle at 50% 45%, #FFF8EE 0%, #FFE4C2 62%, #FDCF9B 100%)';
+
+  const isPetCanvas = mascotId === 'momo' || mascotId === 'bot';
 
   return (
     <div
@@ -314,7 +379,7 @@ function MascotPortrait3D({
       <Canvas
         dpr={[1, 1.5]}
         camera={{
-          position: mascotId === 'momo' ? [0, 0.2, 2.25] : [0, 0.05, 3.05],
+          position: isPetCanvas ? [0, 0.2, 2.25] : [0, 0.05, 3.05],
           fov: 35,
           near: 0.1,
           far: 25,
@@ -330,13 +395,15 @@ function MascotPortrait3D({
         <Suspense fallback={null}>
           {mascotId === 'momo' ? (
             <MomoPortraitStage isSleeping={nodeId === 'momo_pillow'} />
+          ) : mascotId === 'bot' ? (
+            <BotPortraitStage isCurled={nodeId === 'bot_lap'} />
           ) : (
             <MascotStage3D mascotId={mascotId} isGreeting={isGreeting} />
           )}
         </Suspense>
 
         <ContactShadows
-          position={[0, mascotId === 'momo' ? -0.47 : -0.785, 0]}
+          position={[0, isPetCanvas ? -0.47 : -0.785, 0]}
           opacity={0.34}
           scale={2.2}
           blur={2.2}
@@ -373,9 +440,11 @@ export function CourtyardMascotDialogueModal() {
       ? 'CHỊ NHÃ • CHĂM SÓC HỒ CÁ KOI'
       : activeMascot === 'chi_nhi'
         ? 'CHỊ NHI • THƯ GIÃN BÊN HỒ CÁ KOI'
-        : activeMascot === 'momo'
-          ? 'MO MO • CHÚ CHÓ SHIBA MIYAKO HOME'
-          : 'HOÀNG • GIAO HÀNG MIYAKO HOME';
+        : activeMascot === 'bot'
+          ? 'BỘT • MÈO CƯNG SẮP ĐI LÀM XÍ NGHIỆP'
+          : activeMascot === 'momo'
+            ? 'MO MO • CHÚ CHÓ SHIBA MIYAKO HOME'
+            : 'HOÀNG • GIAO HÀNG MIYAKO HOME';
 
   const currentNode = getDialogueForMascot(activeMascot, nodeId, playerName);
 
@@ -407,9 +476,11 @@ export function CourtyardMascotDialogueModal() {
           ? 'Chị Nhã'
           : activeMascot === 'chi_nhi'
             ? 'Chị Nhi'
-            : activeMascot === 'momo'
-              ? 'Mo Mo'
-              : 'Hoàng'
+            : activeMascot === 'bot'
+              ? 'Bột'
+              : activeMascot === 'momo'
+                ? 'Mo Mo'
+                : 'Hoàng'
       }`}
       onClick={() => {
         soundEngine.playUiClick();
