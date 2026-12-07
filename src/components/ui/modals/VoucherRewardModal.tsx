@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, Gift, Info, ShoppingBag, X } from 'lucide-react';
+import { ExternalLink, Gift, Info, ShoppingBag, X } from 'lucide-react';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { matchFormulaToZodiac } from '../../../data/zodiacCollection';
@@ -147,12 +147,10 @@ export function VoucherRewardModal() {
   const claimVoucher = useWorkshopStore((s) => s.claimVoucher);
   const closeVoucherPopup = useWorkshopStore((s) => s.closeVoucherPopup);
 
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [openingVoucherId, setOpeningVoucherId] = useState<string | null>(null);
   const openTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setCopiedCode(null);
     setOpeningVoucherId(null);
     if (openTimerRef.current) {
       window.clearTimeout(openTimerRef.current);
@@ -177,7 +175,7 @@ export function VoucherRewardModal() {
     campaign: 'craft_voucher_reward',
     content: zodiacMatch.zodiac.id,
     voucherCode: claimedVoucher?.code,
-    discountPercent: claimedVoucher?.discountPercent,
+    voucherTerm: claimedVoucher?.utmTerm,
     scentName: design.customName,
     baseUrl: zodiacMatch.zodiac.sourceUrl,
   });
@@ -192,17 +190,6 @@ export function VoucherRewardModal() {
       soundEngine.playSniffChime();
       claimVoucher(voucherId);
     }, 620);
-  };
-
-  const handleCopyCode = async (code: string) => {
-    soundEngine.playUiClick();
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(code);
-      window.setTimeout(() => setCopiedCode((cur) => (cur === code ? null : cur)), 2200);
-    } catch {
-      setCopiedCode(code);
-    }
   };
 
   return (
@@ -239,7 +226,7 @@ export function VoucherRewardModal() {
           </h2>
           <p className="text-xs font-semibold text-studio-muted">
             {claimedVoucher
-              ? `Đã mở voucher -${claimedVoucher.discountPercent}% • Tự áp dụng khi qua web chính`
+              ? `${claimedVoucher.badgeLabelVi} • Tự động áp dụng khi bấm Thanh Toán`
               : 'Chọn 1 hộp quà bí ẩn bên dưới'}
           </p>
         </div>
@@ -342,7 +329,8 @@ export function VoucherRewardModal() {
           </div>
         ) : (
           (() => {
-            const is50 = claimedVoucher.discountPercent === 50;
+            const isRose = claimedVoucher.accentTheme === 'rose';
+            const isDirect50 = claimedVoucher.rewardKind === 'percent_50';
             return (
               <div className="relative py-4">
                 {/* Spinning Golden Sunburst Aura Behind Revealed Voucher */}
@@ -350,7 +338,7 @@ export function VoucherRewardModal() {
                   <div
                     className="w-72 h-72 rounded-full animate-sunburst-spin opacity-65"
                     style={{
-                      background: is50
+                      background: isRose
                         ? 'repeating-conic-gradient(from 0deg, rgba(244,63,94,0.22) 0deg 14deg, transparent 14deg 28deg)'
                         : 'repeating-conic-gradient(from 0deg, rgba(251,146,60,0.25) 0deg 14deg, transparent 14deg 28deg)',
                       maskImage: 'radial-gradient(circle, black 20%, transparent 70%)',
@@ -393,7 +381,7 @@ export function VoucherRewardModal() {
                 <div
                   tabIndex={0}
                   className={`group animate-voucher-reveal max-w-md mx-auto w-full relative rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-between shadow-xl ring-2 overflow-visible outline-none ${
-                    is50
+                    isRose
                       ? 'bg-gradient-to-br from-[#FFF1F2] via-[#FFE4E6] to-[#FECDD3] border-rose-500 ring-rose-300/60'
                       : 'bg-gradient-to-br from-[#FFF7ED] via-[#FFEDD5] to-[#FED7AA] border-[#F97316] ring-orange-300/60'
                   }`}
@@ -406,10 +394,10 @@ export function VoucherRewardModal() {
                   <div className="relative flex items-center justify-between gap-2">
                     <span
                       className={`rounded-full px-3.5 py-1 text-sm font-black tracking-wide shadow-sm ${
-                        is50 ? 'bg-rose-600 text-white' : 'bg-[#F97316] text-white'
+                        isRose ? 'bg-rose-600 text-white' : 'bg-[#F97316] text-white'
                       }`}
                     >
-                      GIẢM {claimedVoucher.discountPercent}%
+                      {claimedVoucher.badgeLabelVi}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-bold text-stone-600">
@@ -417,7 +405,7 @@ export function VoucherRewardModal() {
                         Chi tiết
                       </span>
                       <span className="rounded-full bg-[#1C1626] text-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold">
-                        Đã chọn ✓
+                        {isDirect50 ? '20ml & 50ml ★' : 'Đã chọn ✓'}
                       </span>
                     </div>
                   </div>
@@ -427,27 +415,9 @@ export function VoucherRewardModal() {
                   </p>
 
                   <div className="relative mt-3 pt-2.5 border-t border-black/10 flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm sm:text-base font-black text-[#1C1626] tracking-wide">
-                      {claimedVoucher.code}
+                    <span className="text-xs font-bold text-[#9A3412]">
+                      ✨ Tự động áp dụng khi bấm Thanh Toán bên dưới
                     </span>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCode(claimedVoucher.code)}
-                      className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#1C1626] border border-stone-200 hover:bg-stone-100 transition shadow-sm"
-                    >
-                      {copiedCode === claimedVoucher.code ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          Đã chép
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          Copy
-                        </>
-                      )}
-                    </button>
                   </div>
 
                   {/* Hover-Only Voucher Description & Conditions Popover */}
@@ -498,18 +468,13 @@ export function VoucherRewardModal() {
             href={checkoutUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => {
-              soundEngine.playUiClick();
-              if (claimedVoucher?.code) {
-                navigator.clipboard?.writeText(claimedVoucher.code).catch(() => {});
-              }
-            }}
+            onClick={() => soundEngine.playUiClick()}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 text-xs font-black text-white shadow-md hover:brightness-105 transition"
           >
             <ShoppingBag className="w-4 h-4 shrink-0" />
             <span>
               {claimedVoucher
-                ? `Thanh Toán (-${claimedVoucher.discountPercent}%) Tại Web Chính`
+                ? `Thanh Toán (${claimedVoucher.shortValueVi}) Tại Web Chính`
                 : 'Thanh Toán Tại Web Chính'}
             </span>
             <ExternalLink className="w-3.5 h-3.5 shrink-0" />

@@ -7,7 +7,13 @@ import {
   STUDIO_MISSION_MAP,
 } from '../data/missions';
 import { SCENT_NOTE_MAP } from '../data/scentNotes';
-import { generateVoucherDeck, VoucherOffer } from '../data/vouchers';
+import {
+  createDirect50Voucher,
+  generateVoucherDeck,
+  isDirect50Zodiac,
+  VoucherOffer,
+} from '../data/vouchers';
+import { matchFormulaToZodiac } from '../data/zodiacCollection';
 import {
   createDefaultDiffuserDesign,
   evaluateBlend,
@@ -1188,7 +1194,15 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     };
 
     const nextResetDesign = createDefaultDiffuserDesign();
-    const voucherDeck = generateVoucherDeck();
+    const zodiacMatch = matchFormulaToZodiac(
+      created.drops,
+      created.evaluation.vibeVector
+    );
+    const isDirect50 = isDirect50Zodiac(zodiacMatch.zodiac.id);
+    const voucherDeck = isDirect50 ? [] : generateVoucherDeck();
+    const initialClaimedVoucher = isDirect50
+      ? createDirect50Voucher(zodiacMatch.zodiac.nameVi)
+      : null;
 
     soundEngine.playSuccessFanfare();
     presenceService.publishCreation(created);
@@ -1203,7 +1217,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       showcaseItems: [created, ...prev.showcaseItems].slice(0, 12),
       chatMessages: [...prev.chatMessages, playerAnnouncement].slice(-40),
       voucherDeck,
-      claimedVoucher: null,
+      claimedVoucher: initialClaimedVoucher,
       isVoucherPopupOpen: true,
       isIdentityModalOpen: false,
       completedMissionIds: appendCompletedMission(
@@ -1216,14 +1230,36 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   closeIdentityModal: () => set({ isIdentityModalOpen: false }),
 
   openVoucherPopup: () =>
-    set((state) => ({
-      voucherDeck:
-        state.voucherDeck.length === 6
-          ? state.voucherDeck
-          : generateVoucherDeck(),
-      isVoucherPopupOpen: true,
-      isIdentityModalOpen: false,
-    })),
+    set((state) => {
+      if (state.claimedVoucher) {
+        return {
+          isVoucherPopupOpen: true,
+          isIdentityModalOpen: false,
+        };
+      }
+      if (state.latestCreatedDiffuser) {
+        const matched = matchFormulaToZodiac(
+          state.latestCreatedDiffuser.drops,
+          state.latestCreatedDiffuser.evaluation.vibeVector
+        );
+        if (isDirect50Zodiac(matched.zodiac.id)) {
+          return {
+            voucherDeck: [],
+            claimedVoucher: createDirect50Voucher(matched.zodiac.nameVi),
+            isVoucherPopupOpen: true,
+            isIdentityModalOpen: false,
+          };
+        }
+      }
+      return {
+        voucherDeck:
+          state.voucherDeck.length === 6
+            ? state.voucherDeck
+            : generateVoucherDeck(),
+        isVoucherPopupOpen: true,
+        isIdentityModalOpen: false,
+      };
+    }),
 
   claimVoucher: (voucherId) => {
     const state = get();

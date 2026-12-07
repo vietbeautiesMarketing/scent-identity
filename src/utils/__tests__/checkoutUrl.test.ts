@@ -7,9 +7,9 @@ describe('Official Web Checkout UTM Builder', () => {
     const productUrl = ZODIAC_PRODUCT_MAP.aries.sourceUrl;
     const raw = buildOfficialCheckoutUrl({
       campaign: 'craft_voucher_reward',
-      content: 'aries',
+      content: 'taurus',
       voucherCode: 'miyako50',
-      discountPercent: 50,
+      voucherTerm: 'voucher_50pct',
       scentName: 'Nắng Đầu Ngày',
       baseUrl: productUrl,
     });
@@ -19,8 +19,8 @@ describe('Official Web Checkout UTM Builder', () => {
     expect(parsed.searchParams.get('utm_source')).toBe('miyako_scent_studio');
     expect(parsed.searchParams.get('utm_medium')).toBe('web3d_game');
     expect(parsed.searchParams.get('utm_campaign')).toBe('craft_voucher_reward');
-    expect(parsed.searchParams.get('utm_content')).toBe('aries');
-    expect(parsed.searchParams.get('utm_term')).toBe('voucher_50');
+    expect(parsed.searchParams.get('utm_content')).toBe('taurus');
+    expect(parsed.searchParams.get('utm_term')).toBe('voucher_50pct');
     expect(parsed.searchParams.get(OFFICIAL_AUTO_COUPON_PARAM)).toBe('miyako50');
     expect(parsed.searchParams.get('scent')).toBe('Nắng Đầu Ngày');
   });

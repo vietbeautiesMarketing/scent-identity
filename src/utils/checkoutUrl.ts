@@ -12,7 +12,7 @@ export interface OfficialCheckoutUrlOptions {
   campaign: string;
   content?: string;
   voucherCode?: string;
-  discountPercent?: 20 | 50;
+  voucherTerm?: string;
   scentName?: string;
   baseUrl?: string;
 }
@@ -25,8 +25,8 @@ export function buildOfficialCheckoutUrl(options: OfficialCheckoutUrlOptions): s
   url.searchParams.set('utm_campaign', options.campaign);
   url.searchParams.set('utm_content', options.content || 'miyako_studio');
 
-  if (options.discountPercent) {
-    url.searchParams.set('utm_term', `voucher_${options.discountPercent}`);
+  if (options.voucherTerm) {
+    url.searchParams.set('utm_term', options.voucherTerm);
   }
   if (options.voucherCode) {
     url.searchParams.set('coupon', options.voucherCode);

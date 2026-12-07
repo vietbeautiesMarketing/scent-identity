@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! function_exists( 'miyako_studio_allowed_coupons' ) ) {
 	function miyako_studio_allowed_coupons() {
-		return array( 'miyako20', 'miyako50' );
+		return array( 'miyako50', 'miyako50k', 'miyako20k' );
 	}
 }
 
@@ -83,7 +83,7 @@ if ( ! function_exists( 'miyako_studio_capture_coupon_cookie_js' ) ) {
 			try {
 				var params = new URLSearchParams(window.location.search);
 				var c = (params.get("coupon") || "").trim().toLowerCase();
-				if (c === "miyako20" || c === "miyako50") {
+				if (c === "miyako50" || c === "miyako50k" || c === "miyako20k") {
 					document.cookie = "miyako_auto_coupon=" + encodeURIComponent(c) + "; max-age=604800; path=/; SameSite=Lax";
 					document.cookie = "miyako_auto_coupon_removed=; max-age=0; path=/; SameSite=Lax";
 				}

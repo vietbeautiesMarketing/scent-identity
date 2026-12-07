@@ -1,6 +1,4 @@
 import {
-  Check,
-  Copy,
   Download,
   ExternalLink,
   Gift,
@@ -10,7 +8,6 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
 import { WORKSHOP_CHALLENGES } from '../../../data/challenges';
 import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
 import {
@@ -31,8 +28,6 @@ export function ScentIdentityModal() {
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
   const goToZone = useWorkshopStore((s) => s.goToZone);
 
-  const [copiedVoucher, setCopiedVoucher] = useState(false);
-
   if (!isIdentityModalOpen || !latestCreatedDiffuser) return null;
 
   const { evaluation, design, drops, challengeId, challengeScore } = latestCreatedDiffuser;
@@ -44,20 +39,10 @@ export function ScentIdentityModal() {
     campaign: 'scent_identity_card',
     content: zodiacMatch.zodiac.id,
     voucherCode: claimedVoucher?.code,
-    discountPercent: claimedVoucher?.discountPercent,
+    voucherTerm: claimedVoucher?.utmTerm,
     scentName: design.customName,
     baseUrl: zodiacMatch.zodiac.sourceUrl,
   });
-
-  const handleCopyVoucher = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-    } catch {
-      // Ignore clipboard failure
-    }
-    setCopiedVoucher(true);
-    window.setTimeout(() => setCopiedVoucher(false), 2000);
-  };
 
   const challenge = challengeId
     ? WORKSHOP_CHALLENGES.find((c) => c.id === challengeId)
@@ -233,11 +218,6 @@ export function ScentIdentityModal() {
               href={checkoutUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => {
-                if (claimedVoucher?.code) {
-                  navigator.clipboard?.writeText(claimedVoucher.code).catch(() => {});
-                }
-              }}
               className="inline-flex items-center gap-1 text-[#C2410C] font-extrabold hover:underline"
             >
               Mua sản phẩm chính hãng tại VietBeauties
@@ -252,20 +232,12 @@ export function ScentIdentityModal() {
             <>
               <div className="flex items-center gap-2 min-w-0">
                 <span className="rounded-full bg-[#F97316] text-white px-2.5 py-0.5 text-[10.5px] font-black shrink-0">
-                  GIẢM {claimedVoucher.discountPercent}%
+                  {claimedVoucher.badgeLabelVi}
                 </span>
                 <span className="text-xs font-extrabold text-studio-ink truncate">
-                  Mã: <span className="font-mono">{claimedVoucher.code}</span>
+                  Ưu đãi đã kích hoạt • Tự áp dụng khi thanh toán
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopyVoucher(claimedVoucher.code)}
-                className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-studio-ink border border-stone-200 hover:bg-stone-100 transition"
-              >
-                {copiedVoucher ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                {copiedVoucher ? 'Đã sao chép' : 'Copy mã'}
-              </button>
             </>
           ) : (
             <>
@@ -346,11 +318,6 @@ export function ScentIdentityModal() {
             href={checkoutUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => {
-              if (claimedVoucher?.code) {
-                navigator.clipboard?.writeText(claimedVoucher.code).catch(() => {});
-              }
-            }}
             className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 text-xs font-black text-white shadow-md hover:brightness-105 transition"
           >
             <ShoppingBag className="w-4 h-4" />

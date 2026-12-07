@@ -31,7 +31,7 @@ export function ShowcaseInspectModal() {
     campaign: 'showcase_inspect',
     content: matchedZodiac.zodiac.id,
     voucherCode: claimedVoucher?.code,
-    discountPercent: claimedVoucher?.discountPercent,
+    voucherTerm: claimedVoucher?.utmTerm,
     scentName: diffuser.design.customName,
     baseUrl: matchedZodiac.zodiac.sourceUrl,
   });

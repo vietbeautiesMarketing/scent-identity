@@ -9,6 +9,10 @@ import {
   ZODIAC_PRODUCT_MAP,
   ZodiacId,
 } from '../../../data/zodiacCollection';
+import {
+  isDirect50Zodiac,
+  OFFICIAL_VOUCHER_CODE_50_PERCENT,
+} from '../../../data/vouchers';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
 import { useMobileTouchMode } from './MobileTouchControls';
@@ -196,8 +200,12 @@ export function StudioStoryWhisper() {
                 href={buildOfficialCheckoutUrl({
                   campaign: 'zodiac_reveal',
                   content: activeZodiac.id,
-                  voucherCode: claimedVoucher?.code,
-                  discountPercent: claimedVoucher?.discountPercent,
+                  voucherCode: isDirect50Zodiac(activeZodiac.id)
+                    ? OFFICIAL_VOUCHER_CODE_50_PERCENT
+                    : claimedVoucher?.code,
+                  voucherTerm: isDirect50Zodiac(activeZodiac.id)
+                    ? 'voucher_50pct'
+                    : claimedVoucher?.utmTerm,
                   scentName: activeZodiac.nameVi,
                   baseUrl: activeZodiac.sourceUrl,
                 })}
