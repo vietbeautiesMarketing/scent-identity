@@ -10,6 +10,11 @@ export const GRAPHICS_TIER_ORDER: readonly GraphicsTier[] = [
 ] as const;
 
 export const MAX_AUTO_GRAPHICS_TIER: GraphicsTier = 'medium';
+export const MAX_AUTO_MOBILE_GRAPHICS_TIER: GraphicsTier = 'low';
+
+export function getMaxAutoGraphicsTier(isMobile: boolean): GraphicsTier {
+  return isMobile ? MAX_AUTO_MOBILE_GRAPHICS_TIER : MAX_AUTO_GRAPHICS_TIER;
+}
 
 export function getLowerGraphicsTier(tier: GraphicsTier): GraphicsTier | null {
   const idx = GRAPHICS_TIER_ORDER.indexOf(tier);
@@ -216,8 +221,9 @@ export function classifyHardwareToTier(signals: HardwareSignals): {
 
   if (signals.isMobile) {
     return {
-      tier: 'medium',
-      reasonVi: 'Thiết bị di động — tự động cân bằng ở mức Trung Bình để tiết kiệm pin & mượt.',
+      tier: MAX_AUTO_MOBILE_GRAPHICS_TIER,
+      reasonVi:
+        'Thiết bị di động — tự động giữ tối đa ở mức Thấp để tiết kiệm pin & mượt (bạn có thể tự chỉnh cao hơn nếu muốn).',
     };
   }
 
@@ -274,7 +280,10 @@ export function detectDeviceGraphicsPreset(): {
   const deviceMemoryGb = nav.deviceMemory;
   const ua = nav.userAgent || '';
   const isMobile =
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) ||
+    (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches &&
+      window.innerWidth <= 900);
 
   const classified = classifyHardwareToTier({
     rendererString,

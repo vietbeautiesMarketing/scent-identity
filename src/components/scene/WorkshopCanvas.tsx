@@ -10,13 +10,13 @@ import * as THREE from 'three';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import {
   compareGraphicsTier,
+  getMaxAutoGraphicsTier,
   GRAPHICS_PRESETS,
-  MAX_AUTO_GRAPHICS_TIER,
 } from '../../utils/graphicsQuality';
 import { CameraRig } from './CameraRig';
-import { DriftingClouds } from './CityBackdrop3D';
-import { StudioCourtyard3D } from './StudioCourtyard3D';
-import { WorkshopRoom } from './WorkshopRoom';
+import { DriftingClouds } from './courtyard/CityBackdrop3D';
+import { StudioCourtyard3D } from './courtyard/StudioCourtyard3D';
+import { WorkshopRoom } from './studio/WorkshopRoom';
 
 function PerformanceGuard() {
   const framesRef = useRef(0);
@@ -70,7 +70,10 @@ function PerformanceGuard() {
           }
         } else if (
           fps >= 55 &&
-          compareGraphicsTier(state.resolvedGraphicsTier, MAX_AUTO_GRAPHICS_TIER) < 0
+          compareGraphicsTier(
+            state.resolvedGraphicsTier,
+            getMaxAutoGraphicsTier(state.isMobileDevice)
+          ) < 0
         ) {
           lowFpsStreakRef.current = 0;
           highFpsStreakRef.current += 1;

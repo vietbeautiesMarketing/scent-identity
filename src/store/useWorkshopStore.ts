@@ -57,10 +57,10 @@ import {
   detectDeviceGraphicsPreset,
   getHigherGraphicsTier,
   getLowerGraphicsTier,
+  getMaxAutoGraphicsTier,
   GraphicsMode,
   GraphicsTier,
   loadSavedGraphicsMode,
-  MAX_AUTO_GRAPHICS_TIER,
   saveGraphicsMode,
 } from '../utils/graphicsQuality';
 
@@ -1409,7 +1409,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     if (st.graphicsMode !== 'auto') return;
     const nextTier = getHigherGraphicsTier(st.resolvedGraphicsTier);
     if (!nextTier) return;
-    if (compareGraphicsTier(nextTier, MAX_AUTO_GRAPHICS_TIER) > 0) return;
+    if (compareGraphicsTier(nextTier, getMaxAutoGraphicsTier(st.isMobileDevice)) > 0) return;
     if (st.autoUpgradeCeiling && compareGraphicsTier(nextTier, st.autoUpgradeCeiling) > 0) {
       return;
     }

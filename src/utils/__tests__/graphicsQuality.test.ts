@@ -4,9 +4,11 @@ import {
   compareGraphicsTier,
   getHigherGraphicsTier,
   getLowerGraphicsTier,
+  getMaxAutoGraphicsTier,
   GRAPHICS_PRESETS,
   GRAPHICS_TIER_ORDER,
   MAX_AUTO_GRAPHICS_TIER,
+  MAX_AUTO_MOBILE_GRAPHICS_TIER,
 } from '../graphicsQuality';
 
 describe('graphicsQuality presets and auto-detection', () => {
@@ -42,7 +44,7 @@ describe('graphicsQuality presets and auto-detection', () => {
     ).toBe('low');
   });
 
-  it('caps mobile devices safely to medium', () => {
+  it('caps mobile devices safely at low under auto mode', () => {
     expect(
       classifyHardwareToTier({
         rendererString: 'Apple GPU',
@@ -51,7 +53,10 @@ describe('graphicsQuality presets and auto-detection', () => {
         isMobile: true,
         maxTextureSize: 8192,
       }).tier
-    ).toBe('medium');
+    ).toBe(MAX_AUTO_MOBILE_GRAPHICS_TIER);
+
+    expect(getMaxAutoGraphicsTier(true)).toBe('low');
+    expect(getMaxAutoGraphicsTier(false)).toBe('medium');
   });
 
   it('caps auto-detection for strong and flagship desktop GPUs at medium unless user selects higher manually', () => {
