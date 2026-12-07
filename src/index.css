@@ -93,3 +93,18 @@
 .animate-loading-bar {
   animation: loadingBarFill 1.15s ease-out forwards;
 }
+
+@keyframes chatTickerSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+.animate-chat-ticker {
+  animation: chatTickerSlide 0.28s ease-out;
+}

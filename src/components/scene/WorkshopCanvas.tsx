@@ -8,7 +8,11 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import * as THREE from 'three';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
-import { GRAPHICS_PRESETS } from '../../utils/graphicsQuality';
+import {
+  compareGraphicsTier,
+  GRAPHICS_PRESETS,
+  MAX_AUTO_GRAPHICS_TIER,
+} from '../../utils/graphicsQuality';
 import { CameraRig } from './CameraRig';
 import { DriftingClouds } from './CityBackdrop3D';
 import { StudioCourtyard3D } from './StudioCourtyard3D';
@@ -64,7 +68,10 @@ function PerformanceGuard() {
             cooldownRef.current = 4.0;
             state.autoDowngradeGraphicsTier();
           }
-        } else if (fps >= 55 && state.resolvedGraphicsTier !== 'ultra') {
+        } else if (
+          fps >= 55 &&
+          compareGraphicsTier(state.resolvedGraphicsTier, MAX_AUTO_GRAPHICS_TIER) < 0
+        ) {
           lowFpsStreakRef.current = 0;
           highFpsStreakRef.current += 1;
           if (highFpsStreakRef.current >= 8) {

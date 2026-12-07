@@ -17,13 +17,13 @@ import { MAIN_FAMILIES, WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import {
   getZodiacBadgesForNote,
   ZODIAC_COLLECTION,
-  ZODIAC_COLLECTION_URL,
   ZODIAC_ELEMENT_META,
+  ZODIAC_PRODUCT_MAP,
   ZodiacElement,
 } from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { MainFamily, PyramidLayer, ScentNote } from '../../types/fragrance';
-import { FragranceWheelSVG } from './FragranceWheelSVG';
+import { buildOfficialCheckoutUrl } from '../../utils/checkoutUrl';
 
 const LAYER_LABELS: Record<PyramidLayer, { label: string; badge: string }> = {
   top: { label: 'Đầu (Top)', badge: 'bg-amber-100 text-amber-800' },
@@ -89,7 +89,6 @@ export function ShelfBrowserDrawer() {
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
   const drops = useWorkshopStore((s) => s.drops);
-  const liveEvaluation = useWorkshopStore((s) => s.liveEvaluation);
   const addNoteToTray = useWorkshopStore((s) => s.addNoteToTray);
   const removeNoteFromTray = useWorkshopStore((s) => s.removeNoteFromTray);
   const toggleNoteOnTray = useWorkshopStore((s) => s.toggleNoteOnTray);
@@ -109,8 +108,21 @@ export function ShelfBrowserDrawer() {
   const [draggingNoteId, setDraggingNoteId] = useState<string | null>(null);
   const [isTrayDragOver, setIsTrayDragOver] = useState(false);
   const [sniffNote, setSniffNote] = useState<ScentNote | null>(null);
+  const [trayFullNotice, setTrayFullNotice] = useState(false);
 
   if (activeZone !== 'shelf') return null;
+
+  const handleToggleTrayNote = (noteId: string) => {
+    const isAlreadyOnTray = selectedIds.has(noteId);
+    if (!isAlreadyOnTray && drops.length >= 3) {
+      soundEngine.playUiClick();
+      setTrayFullNotice(true);
+      window.setTimeout(() => setTrayFullNotice(false), 2200);
+      return;
+    }
+    setTrayFullNotice(false);
+    toggleNoteOnTray(noteId);
+  };
 
   const selectedIds = new Set(drops.map((d) => d.noteId));
   const cleanSearch = searchQuery.trim().toLowerCase();
@@ -144,16 +156,16 @@ export function ShelfBrowserDrawer() {
     <div
       role="dialog"
       aria-label="Thư viện 48 tinh dầu Miyako Home"
-      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#1C1626]/45 p-2.5 sm:p-5"
+      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#1C1626]/45 p-0 sm:p-5"
     >
-      <div className="w-full max-w-5xl max-h-[92vh] rounded-[28px] bg-[#FFFDF9] border-2 border-orange-200/90 shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-[28px] bg-[#FFFDF9] border-0 sm:border-2 sm:border-orange-200/90 shadow-2xl flex flex-col overflow-hidden">
         {/* Top Modal Header */}
-        <div className="bg-[#1C1626] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#FB923C]">
-              THƯ VIỆN 48 TINH DẦU & BST 12 CUNG HOÀNG ĐẠO
+        <div className="bg-[#1C1626] px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#FB923C] truncate">
+              THƯ VIỆN 48 TINH DẦU & BST 12 CUNG
             </h2>
-            <p className="text-[10.5px] font-bold text-white/90 mt-0.5">
+            <p className="hidden sm:block text-[10.5px] font-bold text-white/90 mt-0.5">
               Kéo lọ tinh dầu thả xuống khay gỗ bên dưới hoặc bấm chọn trực tiếp (tối đa 3 lọ)
             </p>
           </div>
@@ -182,12 +194,12 @@ export function ShelfBrowserDrawer() {
         </div>
 
         {/* Category Navigation Tabs (4 Families × 12 + Zodiac Tab) */}
-        <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-stone-200/80 bg-[#FAF6F0] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="px-3.5 sm:px-5 pt-2.5 sm:pt-3 pb-2 border-b border-stone-200/80 bg-[#FAF6F0] flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto gap-1.5 pb-0.5 sm:pb-0">
             <button
               type="button"
               onClick={() => handleSelectFamilyTab('all')}
-              className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition ${
                 shelfMode === 'oils' && selectedFamilyFilter === 'all' && !selectedSubfamilyFilter
                   ? 'bg-[#1C1626] text-white border-[#1C1626]'
                   : 'bg-white text-studio-ink border-stone-200 hover:border-orange-300'
@@ -203,7 +215,7 @@ export function ShelfBrowserDrawer() {
                   key={fam.id}
                   type="button"
                   onClick={() => handleSelectFamilyTab(fam.id)}
-                  className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition ${
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition ${
                     active
                       ? 'bg-[#1C1626] text-white border-[#1C1626]'
                       : 'bg-white text-studio-ink border-stone-200 hover:border-orange-300'
@@ -220,14 +232,14 @@ export function ShelfBrowserDrawer() {
                 soundEngine.playUiClick();
                 setShelfMode('zodiac');
               }}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition ${
+              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition ${
                 shelfMode === 'zodiac'
                   ? 'bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white border-orange-500 shadow-sm'
                   : 'bg-orange-50 text-[#C2410C] border-orange-200 hover:bg-orange-100'
               }`}
             >
               <Sparkles className="w-3 h-3" />
-              BST 12 Cung Hoàng Đạo
+              BST 12 Cung
             </button>
           </div>
 
@@ -289,7 +301,7 @@ export function ShelfBrowserDrawer() {
         </div>
 
         {/* Main Scrollable Shelf Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[#FFFDF9]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 pb-16 bg-[#FFFDF9]">
           {shelfMode === 'oils' ? (
             filteredNotes.length === 0 ? (
               <div className="py-12 text-center text-sm font-bold text-stone-500">
@@ -297,7 +309,7 @@ export function ShelfBrowserDrawer() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredNotes.map((note) => {
+                {filteredNotes.map((note, idx) => {
                   const isSelected = selectedIds.has(note.id);
                   const layerInfo = LAYER_LABELS[note.layer];
                   const subMeta = WHEEL_SUBFAMILY_MAP[note.subfamily];
@@ -318,7 +330,7 @@ export function ShelfBrowserDrawer() {
                       }}
                       onMouseEnter={() => setHoveredNoteId(note.id)}
                       onMouseLeave={() => setHoveredNoteId(null)}
-                      className={`group rounded-2xl p-3 border-2 transition cursor-grab active:cursor-grabbing flex items-start gap-2.5 ${
+                      className={`group relative hover:z-30 focus-within:z-30 rounded-2xl p-3 border-2 transition cursor-grab active:cursor-grabbing flex items-center gap-2.5 ${
                         isSelected
                           ? 'bg-orange-50/90 border-orange-400 shadow-sm'
                           : 'bg-white border-stone-200/90 hover:border-orange-300'
@@ -335,11 +347,11 @@ export function ShelfBrowserDrawer() {
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-1">
-                          <div>
-                            <p className="text-xs font-black text-[#1E1726] leading-tight">
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-[#1E1726] leading-tight truncate">
                               {note.emoji} {note.nameVi}
                             </p>
-                            <p className="text-[10px] font-bold text-stone-500">
+                            <p className="text-[10px] font-bold text-stone-500 truncate mt-0.5">
                               {subMeta.labelVi}
                             </p>
                           </div>
@@ -350,24 +362,7 @@ export function ShelfBrowserDrawer() {
                           </span>
                         </div>
 
-                        <p className="text-[11px] text-stone-600 line-clamp-2 mt-1 leading-snug">
-                          {note.descriptionVi}
-                        </p>
-
-                        {zodiacBadges.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {zodiacBadges.slice(0, 3).map((zb) => (
-                              <span
-                                key={zb.id}
-                                className="rounded-full bg-stone-100 px-1.5 py-0.5 text-[9.5px] font-bold text-[#1E1726]"
-                              >
-                                {zb.symbol} {zb.nameVi}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="mt-2 flex items-center gap-1.5">
+                        <div className="mt-2.5 flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -382,7 +377,7 @@ export function ShelfBrowserDrawer() {
 
                           <button
                             type="button"
-                            onClick={() => toggleNoteOnTray(note.id)}
+                            onClick={() => handleToggleTrayNote(note.id)}
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold transition ${
                               isSelected
                                 ? 'bg-[#F97316] text-white'
@@ -403,6 +398,29 @@ export function ShelfBrowserDrawer() {
                           </button>
                         </div>
                       </div>
+
+                      {/* Hover Description Popover */}
+                      <div
+                        className={`pointer-events-none absolute left-0 right-0 z-30 rounded-2xl bg-[#1C1626] text-white p-3 shadow-xl border border-orange-400/30 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-150 ${
+                          idx < 3 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                        }`}
+                      >
+                        <p className="text-[11px] font-semibold text-white/95 leading-relaxed">
+                          {note.descriptionVi}
+                        </p>
+                        {zodiacBadges.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {zodiacBadges.slice(0, 3).map((zb) => (
+                              <span
+                                key={zb.id}
+                                className="rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold text-amber-200"
+                              >
+                                {zb.symbol} {zb.nameVi}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -410,16 +428,16 @@ export function ShelfBrowserDrawer() {
             )
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {filteredZodiacs.map((z) => {
+              {filteredZodiacs.map((z, idx) => {
                 const isRec = recommendedZodiacId === z.id;
                 const elMeta = ZODIAC_ELEMENT_META[z.element];
                 return (
                   <div
                     key={z.id}
-                    className={`rounded-3xl p-4 border-2 space-y-2.5 ${
+                    className={`group relative hover:z-30 focus-within:z-30 rounded-3xl p-4 border-2 space-y-3 transition ${
                       isRec
                         ? 'bg-orange-50/90 border-orange-400 shadow-sm'
-                        : 'bg-white border-stone-200/90'
+                        : 'bg-white border-stone-200/90 hover:border-orange-300'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -453,23 +471,6 @@ export function ShelfBrowserDrawer() {
                       </div>
                     </div>
 
-                    <p className="text-xs text-stone-700 leading-relaxed">{z.storyVi}</p>
-
-                    <div className="rounded-2xl bg-[#FAF6F0] px-3 py-2 space-y-1 text-[11px]">
-                      <p>
-                        <b className="text-amber-700">Hương đầu:</b>{' '}
-                        {z.authenticNotes.top.join(', ')}
-                      </p>
-                      <p>
-                        <b className="text-pink-700">Hương giữa:</b>{' '}
-                        {z.authenticNotes.heart.join(', ')}
-                      </p>
-                      <p>
-                        <b className="text-violet-700">Hương cuối:</b>{' '}
-                        {z.authenticNotes.base.join(', ')}
-                      </p>
-                    </div>
-
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span className="text-[11px] font-bold text-stone-500">
                         {z.priceRangeVi}
@@ -481,6 +482,29 @@ export function ShelfBrowserDrawer() {
                       >
                         Nạp công thức cung này →
                       </button>
+                    </div>
+
+                    {/* Hover Description Popover */}
+                    <div
+                      className={`pointer-events-none absolute left-0 right-0 z-30 rounded-2xl bg-[#1C1626] text-white p-3.5 shadow-xl border border-orange-400/30 space-y-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-150 ${
+                        idx < 2 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                      }`}
+                    >
+                      <p className="text-[11.5px] text-white/95 leading-relaxed">{z.storyVi}</p>
+                      <div className="rounded-xl bg-white/10 px-2.5 py-2 space-y-1 text-[10.5px]">
+                        <p>
+                          <b className="text-amber-300">Hương đầu:</b>{' '}
+                          {z.authenticNotes.top.join(', ')}
+                        </p>
+                        <p>
+                          <b className="text-pink-300">Hương giữa:</b>{' '}
+                          {z.authenticNotes.heart.join(', ')}
+                        </p>
+                        <p>
+                          <b className="text-violet-300">Hương cuối:</b>{' '}
+                          {z.authenticNotes.base.join(', ')}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 );
@@ -528,18 +552,26 @@ export function ShelfBrowserDrawer() {
           }`}
         >
           <div className="w-full md:flex-1">
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-black uppercase tracking-wide text-[#7C4A21]">
-                {isTrayDragOver
-                  ? '✨ Thả lọ tinh dầu vào khay gỗ ngay!'
-                  : `Khay Gỗ Đựng Tinh Dầu (${drops.length}/3 Lọ)`}
+                {trayFullNotice
+                  ? 'Khay đã đủ 3/3 lọ — bỏ bớt 1 lọ để đổi mùi!'
+                  : isTrayDragOver
+                    ? '✨ Thả lọ tinh dầu vào khay gỗ ngay!'
+                    : `Khay Gỗ Đựng Tinh Dầu (${drops.length}/3 Lọ)`}
               </span>
               {shelfMode === 'zodiac' && (
                 <a
-                  href={ZODIAC_COLLECTION_URL}
+                  href={buildOfficialCheckoutUrl({
+                    campaign: 'shelf_zodiac',
+                    content: recommendedZodiacId || 'collection',
+                    baseUrl: recommendedZodiacId
+                      ? ZODIAC_PRODUCT_MAP[recommendedZodiacId]?.sourceUrl
+                      : undefined,
+                  })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#C2410C] hover:underline"
+                  className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#C2410C] hover:underline shrink-0"
                 >
                   Trang BST Miyako
                   <ExternalLink className="w-3 h-3" />
@@ -598,24 +630,15 @@ export function ShelfBrowserDrawer() {
             </div>
           </div>
 
-          <div className="w-full md:w-auto flex items-center justify-between md:justify-end gap-3 shrink-0">
-            <div className="flex items-center gap-2 rounded-2xl bg-white/90 px-3 py-1.5 border border-[#DEC4A1]">
-              <FragranceWheelSVG drops={drops} size={58} interactive={false} />
-              <div>
-                <p className="text-[10px] font-bold text-stone-500">Hòa quyện</p>
-                <p className="text-xs font-black text-[#1E1726]">
-                  {liveEvaluation.harmonyScore}/100
-                </p>
-              </div>
-            </div>
-
+          <div className="w-full md:w-auto flex items-center justify-end gap-3 shrink-0">
             <button
               type="button"
+              disabled={drops.length === 0}
               onClick={() => goToZone('bench')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-3 text-xs font-black text-white shadow-md hover:brightness-105 transition whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 sm:py-3 text-xs font-black text-white shadow-md hover:brightness-105 disabled:opacity-45 transition whitespace-nowrap"
             >
-              Vào Bàn Pha Chế
-              <ArrowRight className="w-4 h-4" />
+              {drops.length === 0 ? 'Chọn ít nhất 1 lọ hương' : 'Vào Bàn Pha Chế'}
+              {drops.length > 0 && <ArrowRight className="w-4 h-4" />}
             </button>
           </div>
         </div>

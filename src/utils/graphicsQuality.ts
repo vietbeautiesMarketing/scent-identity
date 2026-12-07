@@ -9,6 +9,8 @@ export const GRAPHICS_TIER_ORDER: readonly GraphicsTier[] = [
   'ultra',
 ] as const;
 
+export const MAX_AUTO_GRAPHICS_TIER: GraphicsTier = 'medium';
+
 export function getLowerGraphicsTier(tier: GraphicsTier): GraphicsTier | null {
   const idx = GRAPHICS_TIER_ORDER.indexOf(tier);
   return idx > 0 ? GRAPHICS_TIER_ORDER[idx - 1] : null;
@@ -183,44 +185,6 @@ const WEAK_GPU_PATTERNS = [
   'powervr',
 ];
 
-const ULTRA_GPU_PATTERNS = [
-  'rtx 307',
-  'rtx 308',
-  'rtx 309',
-  'rtx 407',
-  'rtx 408',
-  'rtx 409',
-  'rtx 50',
-  'rx 68',
-  'rx 69',
-  'rx 78',
-  'rx 79',
-  'rx 90',
-  'apple m3 max',
-  'apple m3 ultra',
-  'apple m4 pro',
-  'apple m4 max',
-  'apple m4 ultra',
-  'apple m5',
-];
-
-const STRONG_GPU_PATTERNS = [
-  'apple m1',
-  'apple m2',
-  'apple m3',
-  'apple m4',
-  'apple m5',
-  'rtx',
-  'gtx 16',
-  'gtx 107',
-  'gtx 108',
-  'radeon rx',
-  'radeon pro',
-  'geforce',
-  'arc(tm)',
-  'intel(r) arc',
-];
-
 export function classifyHardwareToTier(signals: HardwareSignals): {
   tier: GraphicsTier;
   reasonVi: string;
@@ -257,33 +221,10 @@ export function classifyHardwareToTier(signals: HardwareSignals): {
     };
   }
 
-  const isUltraGpu = ULTRA_GPU_PATTERNS.some((p) => gpu.includes(p));
-  if (
-    isUltraGpu &&
-    signals.cores >= 10 &&
-    (signals.deviceMemoryGb ?? 8) >= 16 &&
-    signals.maxTextureSize >= 16384
-  ) {
-    return {
-      tier: 'ultra',
-      reasonVi: 'GPU đầu bảng được phát hiện — tự động bật Cực Cao cho chất lượng hình ảnh tối đa.',
-    };
-  }
-
-  const isStrongGpu =
-    STRONG_GPU_PATTERNS.some((p) => gpu.includes(p)) ||
-    (gpu.includes('apple gpu') && signals.cores >= 8);
-
-  if (isStrongGpu && signals.cores >= 6 && (signals.deviceMemoryGb ?? 8) >= 8) {
-    return {
-      tier: 'high',
-      reasonVi: 'GPU mạnh được phát hiện — tự động bật đồ họa Cao (phản chiếu & kính pha lê).',
-    };
-  }
-
   return {
-    tier: 'medium',
-    reasonVi: 'Cấu hình phổ thông — tự động chọn mức Trung Bình cân bằng đẹp và mượt.',
+    tier: MAX_AUTO_GRAPHICS_TIER,
+    reasonVi:
+      'Tự động giữ tối đa ở mức Trung Bình để luôn mượt (chủ động chọn Cao hoặc Cực Cao nếu muốn).',
   };
 }
 

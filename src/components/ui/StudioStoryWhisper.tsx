@@ -1,18 +1,20 @@
 import { ArrowRight, Compass, ExternalLink, Sparkles, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import {
   recommendZodiacForProfile,
   VISITOR_SPACE_OPTIONS,
   VISITOR_STYLE_OPTIONS,
-  ZODIAC_COLLECTION_URL,
   ZODIAC_ELEMENT_META,
   ZODIAC_PRODUCT_MAP,
   ZodiacId,
 } from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { buildOfficialCheckoutUrl } from '../../utils/checkoutUrl';
+import { useMobileTouchMode } from './MobileTouchControls';
 
 export function StudioStoryWhisper() {
+  const isTouchMode = useMobileTouchMode();
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const hasCompletedOnboarding = useWorkshopStore((s) => s.hasCompletedOnboarding);
   const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
@@ -23,6 +25,7 @@ export function StudioStoryWhisper() {
   const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
   const visitorProfile = useWorkshopStore((s) => s.visitorProfile);
   const recommendedZodiacId = useWorkshopStore((s) => s.recommendedZodiacId);
+  const claimedVoucher = useWorkshopStore((s) => s.claimedVoucher);
   const playerName = useWorkshopStore((s) => s.playerName);
 
   const answerDiscoveryStyle = useWorkshopStore((s) => s.answerDiscoveryStyle);
@@ -34,6 +37,16 @@ export function StudioStoryWhisper() {
   const openOnboarding = useWorkshopStore((s) => s.openOnboarding);
 
   const [selectedCandidateId, setSelectedCandidateId] = useState<ZodiacId | null>(null);
+  const autoDismissedMobileRef = useRef(false);
+
+  useEffect(() => {
+    if (isTouchMode && hasCompletedOnboarding && !autoDismissedMobileRef.current) {
+      autoDismissedMobileRef.current = true;
+      if (discoveryStage === 'ask_style' || discoveryStage === 'ask_space') {
+        dismissWhisper();
+      }
+    }
+  }, [isTouchMode, hasCompletedOnboarding, discoveryStage, dismissWhisper]);
 
   useEffect(() => {
     if (isZodiacRevealOpen) {
@@ -180,7 +193,14 @@ export function StudioStoryWhisper() {
                 Đổi thông tin
               </button>
               <a
-                href={ZODIAC_COLLECTION_URL}
+                href={buildOfficialCheckoutUrl({
+                  campaign: 'zodiac_reveal',
+                  content: activeZodiac.id,
+                  voucherCode: claimedVoucher?.code,
+                  discountPercent: claimedVoucher?.discountPercent,
+                  scentName: activeZodiac.nameVi,
+                  baseUrl: activeZodiac.sourceUrl,
+                })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 rounded-full bg-white border border-stone-200 hover:border-orange-300 px-3 py-2 text-[11px] font-extrabold text-stone-700 transition"
@@ -218,7 +238,7 @@ export function StudioStoryWhisper() {
 
   if (discoveryStage === 'ask_style') {
     return (
-      <div className="pointer-events-auto fixed top-[60px] right-3 sm:right-4 z-30 w-[316px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
+      <div className="pointer-events-auto fixed top-[118px] inset-x-4 mx-auto sm:inset-x-auto sm:top-[60px] sm:right-4 z-30 w-auto sm:w-[340px] max-w-[340px] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#C2410C]">
@@ -265,7 +285,7 @@ export function StudioStoryWhisper() {
 
   if (discoveryStage === 'ask_space') {
     return (
-      <div className="pointer-events-auto fixed top-[60px] right-3 sm:right-4 z-30 w-[316px] sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
+      <div className="pointer-events-auto fixed top-[118px] inset-x-4 mx-auto sm:inset-x-auto sm:top-[60px] sm:right-4 z-30 w-auto sm:w-[340px] max-w-[340px] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#C2410C]">

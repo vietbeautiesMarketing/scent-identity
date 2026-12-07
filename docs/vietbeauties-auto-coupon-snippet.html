@@ -1,0 +1,127 @@
+<!--
+  MIYAKO HOME SCENT STUDIO -> VIETBEAUTIES.VN AUTO-COUPON HANDOFF
+  Dán đoạn <script> bên dưới vào phần Footer Scripts / Custom Code (tương tự script miyako_bespoke_note đang dùng trên vietbeauties.vn).
+  Chức năng:
+  1. Bắt tham số ?coupon=miyako50 hoặc ?coupon=miyako20 khi khách đi từ game sang trang sản phẩm trên vietbeauties.vn.
+  2. Lưu tạm vào localStorage (7 ngày).
+  3. Khi khách vào Giỏ hàng (/gio-hang/) hoặc Trang Thanh Toán (/thanh-toan/), tự động điền mã vào ô coupon và bấm áp dụng 1 lần.
+  4. Tự động xóa mã tạm sau khi đặt hàng thành công (order-received).
+-->
+<script>
+(function () {
+  var STORAGE_KEY = "miyako_auto_coupon";
+  var APPLIED_FLAG_KEY = "miyako_auto_coupon_tried";
+  var TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  var ALLOWED_COUPONS = ["miyako20", "miyako50"];
+
+  // 1. Bắt ?coupon=... từ Mini Game sang vietbeauties.vn
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var incomingCoupon = (params.get("coupon") || "").trim().toLowerCase();
+    if (ALLOWED_COUPONS.indexOf(incomingCoupon) !== -1) {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          code: incomingCoupon,
+          savedAt: Date.now(),
+        })
+      );
+      sessionStorage.removeItem(APPLIED_FLAG_KEY);
+    }
+  } catch (e) {}
+
+  // 2. Xóa mã tạm khi khách đã hoàn tất đơn hàng
+  if (
+    window.location.href.indexOf("order-received") !== -1 ||
+    (document.body && document.body.classList.contains("woocommerce-order-received"))
+  ) {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(APPLIED_FLAG_KEY);
+    } catch (e) {}
+    return;
+  }
+
+  function getSavedCoupon() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.code) return null;
+      if (parsed.savedAt && Date.now() - parsed.savedAt > TTL_MS) {
+        localStorage.removeItem(STORAGE_KEY);
+        return null;
+      }
+      return String(parsed.code).trim().toLowerCase();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isCouponAlreadyApplied(code) {
+    var appliedTags = document.querySelectorAll(
+      ".woocommerce-remove-coupon[data-coupon], .cart-discount [data-coupon]"
+    );
+    for (var i = 0; i < appliedTags.length; i++) {
+      var c = (appliedTags[i].getAttribute("data-coupon") || "").trim().toLowerCase();
+      if (c === code) return true;
+    }
+    var discountRows = document.querySelectorAll(".cart-discount th, .cart-discount td");
+    for (var j = 0; j < discountRows.length; j++) {
+      if ((discountRows[j].textContent || "").toLowerCase().indexOf(code) !== -1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // 3. Tự động điền và áp dụng mã ở Giỏ hàng / Thanh toán
+  function autoFillAndApplyCoupon() {
+    var code = getSavedCoupon();
+    if (!code) return;
+
+    var couponInput =
+      document.getElementById("coupon_code") ||
+      document.querySelector('input[name="coupon_code"]');
+    if (!couponInput) return;
+
+    // Điền sẵn vào ô mã giảm giá nếu ô đang trống
+    if (!couponInput.value.trim()) {
+      couponInput.value = code;
+      couponInput.dispatchEvent(new Event("input", { bubbles: true }));
+      couponInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    if (isCouponAlreadyApplied(code)) {
+      return;
+    }
+
+    // Tránh lặp vô tận nếu mã chưa đạt điều kiện đơn hàng
+    try {
+      if (sessionStorage.getItem(APPLIED_FLAG_KEY) === code) return;
+      sessionStorage.setItem(APPLIED_FLAG_KEY, code);
+    } catch (e) {}
+
+    var form = couponInput.closest("form");
+    var applyBtn = form
+      ? form.querySelector('button[name="apply_coupon"], input[name="apply_coupon"]')
+      : document.querySelector('button[name="apply_coupon"], input[name="apply_coupon"]');
+
+    if (applyBtn) {
+      setTimeout(function () {
+        applyBtn.click();
+      }, 250);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", autoFillAndApplyCoupon);
+  } else {
+    autoFillAndApplyCoupon();
+  }
+
+  if (window.jQuery) {
+    window.jQuery(document.body).on("updated_checkout updated_wc_div", autoFillAndApplyCoupon);
+  }
+})();
+</script>

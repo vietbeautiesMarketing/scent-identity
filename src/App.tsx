@@ -17,6 +17,7 @@ import { StartScreenOverlay } from './components/ui/StartScreenOverlay';
 import { StudioStoryWhisper } from './components/ui/StudioStoryWhisper';
 import { TopHUD } from './components/ui/TopHUD';
 import { VisitorOnboardingModal } from './components/ui/VisitorOnboardingModal';
+import { VoucherRewardModal } from './components/ui/VoucherRewardModal';
 import { WorkshopChatPanel } from './components/ui/WorkshopChatPanel';
 import { useWorkshopStore } from './store/useWorkshopStore';
 
@@ -132,6 +133,7 @@ export function App() {
           <CraftingBenchPanel />
           <ShowcaseSidebar />
           <BottomTrayBar />
+          <VoucherRewardModal />
           <ScentIdentityModal />
           <ShowcaseInspectModal />
           <BotLiveInspectModal />

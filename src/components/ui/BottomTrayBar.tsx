@@ -1,17 +1,19 @@
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { SCENT_NOTE_MAP } from '../../data/scentNotes';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { useMobileTouchMode } from './MobileTouchControls';
 
 export function BottomTrayBar() {
   const drops = useWorkshopStore((s) => s.drops);
   const toggleNoteOnTray = useWorkshopStore((s) => s.toggleNoteOnTray);
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
+  const isTouchMode = useMobileTouchMode();
 
-  if (activeZone !== 'roam') return null;
+  if (isTouchMode || activeZone !== 'roam') return null;
 
   return (
-    <div className="pointer-events-auto fixed bottom-[148px] right-3 sm:bottom-4 sm:right-4 z-30 glass-card rounded-3xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-24px)]">
+    <div className="pointer-events-auto flex fixed bottom-4 right-4 z-30 glass-card rounded-3xl px-3 py-2 items-center gap-2 max-w-[calc(100vw-24px)]">
       <div className="flex items-center gap-1.5">
         {[0, 1, 2].map((slotIdx) => {
           const drop = drops[slotIdx];

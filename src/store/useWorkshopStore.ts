@@ -7,6 +7,7 @@ import {
   STUDIO_MISSION_MAP,
 } from '../data/missions';
 import { SCENT_NOTE_MAP } from '../data/scentNotes';
+import { generateVoucherDeck, VoucherOffer } from '../data/vouchers';
 import {
   createDefaultDiffuserDesign,
   evaluateBlend,
@@ -59,6 +60,7 @@ import {
   GraphicsMode,
   GraphicsTier,
   loadSavedGraphicsMode,
+  MAX_AUTO_GRAPHICS_TIER,
   saveGraphicsMode,
 } from '../utils/graphicsQuality';
 
@@ -144,6 +146,9 @@ interface WorkshopState {
   showcaseItems: CraftedDiffuser[];
   latestCreatedDiffuser: CraftedDiffuser | null;
   isIdentityModalOpen: boolean;
+  isVoucherPopupOpen: boolean;
+  voucherDeck: VoucherOffer[];
+  claimedVoucher: VoucherOffer | null;
   inspectedDiffuserId: string | null;
 
   // Exterior Garden Bots, Benches & Isolated Garden Chat
@@ -234,6 +239,9 @@ interface WorkshopState {
 
   completeDiffuserCreation: () => void;
   closeIdentityModal: () => void;
+  openVoucherPopup: () => void;
+  claimVoucher: (voucherId: string) => void;
+  closeVoucherPopup: (openIdentityAfter?: boolean) => void;
   openShowcaseInspect: (diffuserId: string | null) => void;
   toggleLikeDiffuser: (diffuserId: string) => void;
   cloneDiffuserFormula: (diffuser: CraftedDiffuser) => void;
@@ -254,11 +262,7 @@ interface WorkshopState {
   setLiveFps: (fps: number) => void;
 }
 
-const INITIAL_DROPS: FormulaDrop[] = [
-  { noteId: 'bergamot', drops: 0 },
-  { noteId: 'white_tea', drops: 0 },
-  { noteId: 'sandalwood', drops: 0 },
-];
+const INITIAL_DROPS: FormulaDrop[] = [];
 
 const INITIAL_DESIGN: DiffuserDesign = createDefaultDiffuserDesign();
 
@@ -314,7 +318,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   activeChallengeId: WORKSHOP_CHALLENGES[0].id,
 
   completedMissionIds: [],
-  isMissionPanelOpen: true,
+  isMissionPanelOpen: !initialCompactViewport,
   missionPanelTab: 'story',
 
   selectedFamilyFilter: 'all',
@@ -333,6 +337,9 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   showcaseItems: presenceService.getInitialShowcaseItems(),
   latestCreatedDiffuser: null,
   isIdentityModalOpen: false,
+  isVoucherPopupOpen: false,
+  voucherDeck: [],
+  claimedVoucher: null,
   inspectedDiffuserId: null,
 
   gardenBots: gardenBotService.getParticipants(),
@@ -624,6 +631,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       nearbyGardenSeatId: null,
       inspectedBotId: null,
       inspectedDiffuserId: null,
+      isVoucherPopupOpen: false,
+      isIdentityModalOpen: false,
     }));
 
     window.setTimeout(() => {
@@ -1127,7 +1136,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   completeDiffuserCreation: () => {
     const state = get();
     const pouredDrops = state.drops.filter((d) => d.drops > 0);
-    if (pouredDrops.length === 0) {
+    const totalDrops = pouredDrops.reduce((sum, d) => sum + d.drops, 0);
+    if (totalDrops < 5) {
       return;
     }
 
@@ -1177,16 +1187,25 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       linkedDiffuserName: finalDesign.customName,
     };
 
+    const nextResetDesign = createDefaultDiffuserDesign();
+    const voucherDeck = generateVoucherDeck();
+
     soundEngine.playSuccessFanfare();
     presenceService.publishCreation(created);
     presenceService.sendPlayerCelebrationReaction(created);
 
     set((prev) => ({
-      design: finalDesign,
+      activeZone: 'roam',
+      drops: [],
+      design: nextResetDesign,
+      liveEvaluation: recalculate([], nextResetDesign),
       latestCreatedDiffuser: created,
       showcaseItems: [created, ...prev.showcaseItems].slice(0, 12),
       chatMessages: [...prev.chatMessages, playerAnnouncement].slice(-40),
-      isIdentityModalOpen: true,
+      voucherDeck,
+      claimedVoucher: null,
+      isVoucherPopupOpen: true,
+      isIdentityModalOpen: false,
       completedMissionIds: appendCompletedMission(
         prev.completedMissionIds,
         'craft_first_diffuser'
@@ -1195,6 +1214,32 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   },
 
   closeIdentityModal: () => set({ isIdentityModalOpen: false }),
+
+  openVoucherPopup: () =>
+    set((state) => ({
+      voucherDeck:
+        state.voucherDeck.length === 6
+          ? state.voucherDeck
+          : generateVoucherDeck(),
+      isVoucherPopupOpen: true,
+      isIdentityModalOpen: false,
+    })),
+
+  claimVoucher: (voucherId) => {
+    const state = get();
+    const picked = state.voucherDeck.find((v) => v.id === voucherId);
+    if (!picked) return;
+    soundEngine.playSuccessFanfare();
+    set({ claimedVoucher: picked });
+  },
+
+  closeVoucherPopup: (openIdentityAfter = false) =>
+    set((state) => ({
+      isVoucherPopupOpen: false,
+      isIdentityModalOpen: openIdentityAfter
+        ? Boolean(state.latestCreatedDiffuser)
+        : state.isIdentityModalOpen,
+    })),
 
   openShowcaseInspect: (inspectedDiffuserId) => {
     if (inspectedDiffuserId) {
@@ -1364,7 +1409,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     if (st.graphicsMode !== 'auto') return;
     const nextTier = getHigherGraphicsTier(st.resolvedGraphicsTier);
     if (!nextTier) return;
-    if (st.isMobileDevice && nextTier === 'ultra') return;
+    if (compareGraphicsTier(nextTier, MAX_AUTO_GRAPHICS_TIER) > 0) return;
     if (st.autoUpgradeCeiling && compareGraphicsTier(nextTier, st.autoUpgradeCeiling) > 0) {
       return;
     }

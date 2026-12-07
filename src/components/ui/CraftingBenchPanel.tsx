@@ -19,17 +19,15 @@ import { WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import { matchFormulaToZodiac } from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import {
-  BotanicalAccent,
   ReedCount,
   ReedStyle,
-  VesselShape,
 } from '../../types/fragrance';
 import { FragranceWheelSVG } from './FragranceWheelSVG';
 import { OilDropperBottleSVG } from './ShelfBrowserDrawer';
 
 const REED_STYLE_OPTIONS: { id: ReedStyle; label: string }[] = [
-  { id: 'natural_rattan', label: 'Que mây tự nhiên' },
   { id: 'black_fiber', label: 'Que sợi đen' },
+  { id: 'natural_rattan', label: 'Que mây tự nhiên' },
   { id: 'wavy_art', label: 'Que uốn nghệ thuật' },
 ];
 
@@ -37,14 +35,6 @@ const REED_COUNTS: { count: ReedCount; label: string; room: string }[] = [
   { count: 3, label: '3 Que', room: 'Bàn học (Dịu nhẹ)' },
   { count: 5, label: '5 Que', room: 'Phòng ngủ (Cân bằng)' },
   { count: 7, label: '7 Que', room: 'Phòng khách (Tỏa mạnh)' },
-];
-
-const ACCENT_OPTIONS: { id: BotanicalAccent; label: string; emoji: string }[] = [
-  { id: 'eucalyptus', label: 'Khuynh diệp', emoji: '🌿' },
-  { id: 'sola_flower', label: 'Hoa Sola', emoji: '🌼' },
-  { id: 'dried_orange', label: 'Cam khô', emoji: '🍊' },
-  { id: 'bunny_tail', label: 'Đuôi thỏ', emoji: '🌾' },
-  { id: 'none', label: 'Tối giản', emoji: '✨' },
 ];
 
 function InteractiveMixingBeakerSVG({
@@ -172,31 +162,41 @@ function InteractiveMixingBeakerSVG({
 }
 
 function InteractiveDiffuserPreviewSVG({
-  vesselShape,
-  collarHex,
   liquidColorHex,
   reedStyle,
   reedCount,
-  botanicalAccent,
-  labelTitle,
-  labelSubtitle,
+  topPct,
+  heartPct,
+  basePct,
   isDropTarget,
 }: {
-  vesselShape: VesselShape;
-  collarHex: string;
   liquidColorHex: string;
   reedStyle: ReedStyle;
   reedCount: ReedCount;
-  botanicalAccent: BotanicalAccent;
-  labelTitle: string;
-  labelSubtitle: string;
+  topPct: number;
+  heartPct: number;
+  basePct: number;
   isDropTarget: boolean;
 }) {
-  const reedColor = reedStyle === 'black_fiber' ? '#1E1B2E' : '#D7B384';
+  const reedColor =
+    reedStyle === 'natural_rattan'
+      ? '#C79F6D'
+      : reedStyle === 'wavy_art'
+        ? '#8B6D4E'
+        : '#3E3024';
+  const reedHighlight =
+    reedStyle === 'natural_rattan' ? '#E9CFA9' : '#7C624B';
+
+  const spread = reedCount === 7 ? 7.5 : reedCount === 5 ? 9.5 : 12;
   const angles = Array.from({ length: reedCount }, (_, idx) => {
     const mid = (reedCount - 1) / 2;
-    return (idx - mid) * 8;
+    return (idx - mid) * spread;
   });
+
+  const hasFormula = topPct + heartPct + basePct > 0;
+  const formulaLabel = hasFormula
+    ? `CÔNG THỨC ${topPct} - ${heartPct} - ${basePct}`
+    : 'CÔNG THỨC 40 - 30 - 30';
 
   return (
     <svg
@@ -204,117 +204,177 @@ function InteractiveDiffuserPreviewSVG({
       height="255"
       viewBox="0 0 220 255"
       fill="none"
-      aria-label="Bình khuếch tán hoàn chỉnh"
+      aria-label="Bình khuếch tán Miyako Home"
       className={`transition-transform duration-200 ${isDropTarget ? 'scale-105' : ''}`}
     >
-      <ellipse cx="110" cy="240" rx="64" ry="10" fill="#D6B08C" fillOpacity="0.32" />
+      <defs>
+        <linearGradient id="miyakoGlassGrad" x1="36" y1="120" x2="184" y2="236" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1B1714" />
+          <stop offset="45%" stopColor="#2A221C" />
+          <stop offset="100%" stopColor="#110E0C" />
+        </linearGradient>
+        <linearGradient id="miyakoGoldCollar" x1="86" y1="100" x2="134" y2="100" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#9A691E" />
+          <stop offset="28%" stopColor="#E6C166" />
+          <stop offset="52%" stopColor="#FFF0B8" />
+          <stop offset="76%" stopColor="#D4A344" />
+          <stop offset="100%" stopColor="#855814" />
+        </linearGradient>
+      </defs>
 
-      {/* Reed Sticks Fanned Out */}
+      {/* Soft Tabletop Shadow */}
+      <ellipse cx="110" cy="240" rx="74" ry="9" fill="#8C6B4F" fillOpacity="0.28" />
+
+      {/* Reed Sticks Fanned Out From Inside Gold Collar */}
       {angles.map((deg, idx) => (
-        <g key={idx} transform={`rotate(${deg} 110 135)`}>
+        <g key={idx} transform={`rotate(${deg} 110 104)`}>
           {reedStyle === 'wavy_art' ? (
             <path
-              d="M110 138 Q103 95 112 60 T108 16"
+              d="M110 104 Q103 72 112 45 T108 16"
               stroke={reedColor}
-              strokeWidth="4"
+              strokeWidth="3.6"
               strokeLinecap="round"
               fill="none"
             />
           ) : (
-            <line
-              x1="110"
-              y1="138"
-              x2="110"
-              y2="16"
-              stroke={reedColor}
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
+            <>
+              <line
+                x1="110"
+                y1="104"
+                x2="110"
+                y2="16"
+                stroke={reedColor}
+                strokeWidth="3.8"
+                strokeLinecap="round"
+              />
+              <line
+                x1="109.2"
+                y1="102"
+                x2="109.2"
+                y2="17"
+                stroke={reedHighlight}
+                strokeWidth="1"
+                strokeOpacity="0.65"
+                strokeLinecap="round"
+              />
+            </>
           )}
         </g>
       ))}
 
-      {/* Botanical Accent */}
-      {botanicalAccent === 'sola_flower' && (
-        <g transform="translate(132, 68)">
-          <circle cx="0" cy="0" r="14" fill="#FFFDF9" stroke="#FDBA74" strokeWidth="1.5" />
-          <circle cx="0" cy="0" r="5" fill="#FDE68A" />
-        </g>
-      )}
-      {botanicalAccent === 'eucalyptus' && (
-        <g transform="translate(80, 72) rotate(-18)">
-          <line x1="0" y1="45" x2="0" y2="-10" stroke="#15803D" strokeWidth="2.5" />
-          <ellipse cx="-8" cy="18" rx="7" ry="4" fill="#86EFAC" />
-          <ellipse cx="8" cy="6" rx="7" ry="4" fill="#4ADE80" />
-          <ellipse cx="-6" cy="-4" rx="6" ry="3.5" fill="#86EFAC" />
-        </g>
-      )}
-      {botanicalAccent === 'dried_orange' && (
-        <g transform="translate(132, 88)">
-          <circle cx="0" cy="0" r="13" fill="#FB923C" stroke="#C2410C" strokeWidth="1.5" />
-          <circle cx="0" cy="0" r="9" fill="#FED7AA" />
-        </g>
-      )}
-      {botanicalAccent === 'bunny_tail' && (
-        <g transform="translate(82, 66) rotate(-14)">
-          <line x1="0" y1="50" x2="0" y2="0" stroke="#D7B384" strokeWidth="2" />
-          <ellipse cx="0" cy="0" rx="6" ry="14" fill="#FEF3C7" stroke="#E7C99B" strokeWidth="1" />
-        </g>
-      )}
-
-      {/* Drop Target Ring on Neck */}
+      {/* Drop Target Halo Around Collar */}
       {isDropTarget && (
         <circle
           cx="110"
-          cy="118"
+          cy="102"
           r="30"
           fill="#FFEDD5"
-          fillOpacity="0.65"
+          fillOpacity="0.6"
           stroke="#F97316"
           strokeWidth="2.5"
           strokeDasharray="4 4"
         />
       )}
 
-      {/* Vessel Shape */}
-      {vesselShape === 'cube' ? (
-        <>
-          <rect x="58" y="132" width="104" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2" />
-          <rect x="64" y="156" width="92" height="68" rx="10" fill={liquidColorHex} fillOpacity="0.88" />
-        </>
-      ) : vesselShape === 'ceramic' ? (
-        <>
-          <path d="M74 132 H146 L158 218 C158 228 148 232 136 232 H84 C72 232 62 228 62 218 Z" fill="#FAF4EC" stroke="#E7D8C5" strokeWidth="2" />
-          <path d="M66 196 H154 L158 218 C158 228 148 232 136 232 H84 C72 232 62 228 62 218 Z" fill={liquidColorHex} fillOpacity="0.85" />
-        </>
-      ) : (
-        <>
-          <path d="M84 128 H136 L156 154 V216 C156 226 146 232 134 232 H86 C74 232 64 226 64 216 V154 Z" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2" />
-          <rect x="68" y="160" width="84" height="66" rx="12" fill={liquidColorHex} fillOpacity="0.86" />
-          {vesselShape === 'ribbed' && (
-            <g stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="2">
-              <line x1="82" y1="156" x2="82" y2="226" />
-              <line x1="96" y1="156" x2="96" y2="226" />
-              <line x1="124" y1="156" x2="124" y2="226" />
-              <line x1="138" y1="156" x2="138" y2="226" />
-            </g>
-          )}
-        </>
-      )}
+      {/* Metallic Gold Cylindrical Cap / Collar */}
+      <rect
+        x="86"
+        y="86"
+        width="48"
+        height="31"
+        rx="4"
+        fill="url(#miyakoGoldCollar)"
+        stroke="#F6DF9D"
+        strokeOpacity="0.6"
+        strokeWidth="0.9"
+      />
+      <rect x="86" y="113.5" width="48" height="2.5" fill="#70480D" fillOpacity="0.5" />
 
-      {/* Collar Finish */}
-      <rect x="90" y="114" width="40" height="18" rx="5" fill={collarHex} stroke="#94A3B8" strokeWidth="1.2" />
+      {/* Signature Wide Smoked-Black Glass Body */}
+      <path
+        d="M84 116 H136 L173 125 C180 127 184 132 184 139 V220 C184 229 177 234 167 234 H53 C43 234 36 229 36 220 V139 C36 132 40 127 47 125 Z"
+        fill="url(#miyakoGlassGrad)"
+        stroke="#E7E5E4"
+        strokeOpacity="0.82"
+        strokeWidth="1.6"
+      />
 
-      {/* Front Miyako Paper Label */}
-      <rect x="78" y="168" width="64" height="44" rx="6" fill="#FFFDF9" stroke="#E7E5E4" strokeWidth="1.2" />
-      <text x="110" y="182" textAnchor="middle" fill="#F97316" fontSize="6.5" fontWeight="900">
+      {/* Subtle Inner Liquid Tint & Heavy Glass Base Edge */}
+      <rect
+        x="40"
+        y="138"
+        width="140"
+        height="84"
+        rx="8"
+        fill={liquidColorHex}
+        fillOpacity="0.1"
+      />
+      <line
+        x1="44"
+        y1="226"
+        x2="176"
+        y2="226"
+        stroke="#D6D3D1"
+        strokeOpacity="0.45"
+        strokeWidth="1.2"
+      />
+
+      {/* Left Vertical Glossy Glass Specular Highlight */}
+      <line
+        x1="44"
+        y1="136"
+        x2="44"
+        y2="218"
+        stroke="#FFFFFF"
+        strokeOpacity="0.34"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <line
+        x1="50"
+        y1="142"
+        x2="50"
+        y2="210"
+        stroke="#FFFFFF"
+        strokeOpacity="0.14"
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
+
+      {/* Direct Luxury Typography Printed on Bottle */}
+      <text
+        x="170"
+        y="188"
+        textAnchor="end"
+        fill="#FFFFFF"
+        fontFamily="Georgia, 'Times New Roman', serif"
+        fontSize="13"
+        fontWeight="700"
+        letterSpacing="1.1"
+      >
         MIYAKO HOME
       </text>
-      <text x="110" y="194" textAnchor="middle" fill="#1C1626" fontSize="7.5" fontWeight="800">
-        {labelTitle.slice(0, 16)}
+      <text
+        x="170"
+        y="202"
+        textAnchor="end"
+        fill="#E7E5E4"
+        fontSize="8.8"
+        fontWeight="500"
+        letterSpacing="0.2"
+      >
+        Luxury Perfume for home
       </text>
-      <text x="110" y="204" textAnchor="middle" fill="#78716C" fontSize="5.2" fontWeight="600">
-        {labelSubtitle.slice(0, 22)}
+      <text
+        x="170"
+        y="216"
+        textAnchor="end"
+        fill="#E5B95C"
+        fontSize="7.4"
+        fontWeight="800"
+        letterSpacing="0.9"
+      >
+        {formulaLabel}
       </text>
     </svg>
   );
@@ -347,12 +407,22 @@ export function CraftingBenchPanel() {
   const pourTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (activeZone === 'bench') {
+      setTab('blend');
+      setHasStirred(false);
+      setShowBlotterReport(false);
+    }
+  }, [activeZone]);
+
+  useEffect(() => {
     return () => {
       if (pourTimerRef.current) window.clearTimeout(pourTimerRef.current);
     };
   }, []);
 
   if (activeZone !== 'bench') return null;
+
+  const canAdvanceFromBlend = liveEvaluation.totalDrops >= 5;
 
   const triggerPourAnimation = (noteId: string) => {
     const note = SCENT_NOTE_MAP[noteId];
@@ -375,8 +445,6 @@ export function CraftingBenchPanel() {
     window.setTimeout(() => setIsStirring(false), 850);
   };
 
-  const collarHex = '#D6B08C';
-
   const topNotes = drops
     .map((d) => SCENT_NOTE_MAP[d.noteId])
     .filter((n) => n && n.layer === 'top')
@@ -396,28 +464,29 @@ export function CraftingBenchPanel() {
     <div
       role="dialog"
       aria-label="Bàn pha chế tinh dầu tương tác Miyako Home"
-      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#1C1626]/45 p-2.5 sm:p-5"
+      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#1C1626]/45 p-0 sm:p-5"
     >
-      <div className="w-full max-w-5xl max-h-[92vh] rounded-[28px] bg-[#FFFDF9] border-2 border-orange-200/90 shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-[28px] bg-[#FFFDF9] border-0 sm:border-2 sm:border-orange-200/90 shadow-2xl flex flex-col overflow-hidden">
         {/* Top Banner */}
-        <div className="bg-[#1C1626] px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#FB923C]">
-              BÀN PHA CHẾ TƯƠNG TÁC • QUY TRÌNH TEST HƯƠNG
+        <div className="bg-[#1C1626] px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#FB923C] truncate">
+              BÀN PHA CHẾ • TEST HƯƠNG MIYAKO
             </h2>
-            <p className="text-[10.5px] font-bold text-white/90 mt-0.5">
+            <p className="hidden sm:block text-[10.5px] font-bold text-white/90 mt-0.5">
               Kéo lọ tinh dầu vào bình thủy tinh để rót từng giọt, khuấy đều và tự tay cắm que
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => goToZone('shelf')}
               className="inline-flex items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 px-3 py-1.5 text-[11px] font-extrabold text-white transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Lấy thêm từ Kệ 48 Hương
+              <span className="sm:hidden">Kệ 48 Hương</span>
+              <span className="hidden sm:inline">Lấy thêm từ Kệ 48 Hương</span>
             </button>
             <button
               type="button"
@@ -431,40 +500,53 @@ export function CraftingBenchPanel() {
         </div>
 
         {/* 3-Step Studio Navigation */}
-        <div className="px-5 py-2.5 bg-[#FAF6F0] border-b border-stone-200/80 grid grid-cols-3 gap-2">
+        <div className="px-3.5 sm:px-5 py-2 sm:py-2.5 bg-[#FAF6F0] border-b border-stone-200/80 grid grid-cols-3 gap-1.5 sm:gap-2">
           {[
-            { id: 'blend' as const, label: '1. Rót & Khuấy Hương' },
-            { id: 'vessel' as const, label: '2. Cắm Que & Decor' },
-            { id: 'finish' as const, label: '3. Nhãn & Hoàn Tất' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                soundEngine.playUiClick();
-                setTab(item.id);
-              }}
-              className={`rounded-2xl py-2 text-xs font-extrabold transition ${
-                tab === item.id
-                  ? 'bg-[#1C1626] text-white shadow-sm'
-                  : 'bg-white text-stone-600 border border-stone-200 hover:border-orange-300'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+            { id: 'blend' as const, label: '1. Rót & Khuấy' },
+            { id: 'vessel' as const, label: '2. Cắm Que' },
+            { id: 'finish' as const, label: '3. Hoàn Tất' },
+          ].map((item) => {
+            const locked = item.id !== 'blend' && !canAdvanceFromBlend;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={locked}
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  setTab(item.id);
+                }}
+                className={`rounded-2xl py-2 px-1 text-[11px] sm:text-xs font-extrabold transition ${
+                  tab === item.id
+                    ? 'bg-[#1C1626] text-white shadow-sm'
+                    : 'bg-white text-stone-600 border border-stone-200 hover:border-orange-300 disabled:opacity-45'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Two-Column Lab Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-3 sm:gap-4">
           {/* LEFT: Tactile Lab Stage */}
-          <div className="rounded-3xl bg-gradient-to-b from-[#FFF8EE] via-[#FFF3E3] to-[#FDEBD6] border border-orange-200/80 p-4 flex flex-col items-center justify-between gap-3">
+          <div className="rounded-3xl bg-gradient-to-b from-[#FFF8EE] via-[#FFF3E3] to-[#FDEBD6] border border-orange-200/80 p-3 sm:p-4 flex flex-col items-center justify-between gap-2.5 sm:gap-3">
             {tab === 'blend' && (
               <>
                 <div className="w-full">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-black uppercase tracking-wide text-[#9A5B25]">
-                      Lọ tinh dầu trên khay ({drops.length}/3) — Kéo thả vào bình hoặc bấm vào lọ để nhỏ từng giọt
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                    <span className="text-[10.5px] sm:text-[11px] font-black uppercase tracking-wide text-[#9A5B25]">
+                      Lọ trên khay ({drops.length}/3) • Chạm lọ để nhỏ +1 giọt
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                        canAdvanceFromBlend
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-orange-100 text-[#C2410C]'
+                      }`}
+                    >
+                      {liveEvaluation.totalDrops}/5 giọt tối thiểu
                     </span>
                   </div>
 
@@ -639,34 +721,31 @@ export function CraftingBenchPanel() {
                     if (cnt === 3 || cnt === 5 || cnt === 7) {
                       updateDesign({ reedCount: cnt });
                     }
-                  } else if (raw.startsWith('accent:')) {
-                    updateDesign({ botanicalAccent: raw.slice(7) as BotanicalAccent });
                   }
                 }}
                 className="w-full flex-1 flex flex-col items-center justify-center gap-3 py-2"
               >
                 <span className="rounded-full bg-white/90 border border-orange-200 px-3 py-1 text-[11px] font-extrabold text-[#9A5B25]">
                   {tab === 'vessel'
-                    ? 'Kéo bó que hoặc nhánh hoa thả thẳng vào cổ bình bên dưới!'
-                    : 'Xem trước bình khuếch tán & nhãn dán Miyako Home'}
+                    ? 'Kéo bó que thả thẳng vào cổ bình bên dưới!'
+                    : 'Xem trước bình khuếch tán Miyako Home'}
                 </span>
 
                 <InteractiveDiffuserPreviewSVG
-                  vesselShape={design.vesselShape}
-                  collarHex={collarHex}
                   liquidColorHex={liveEvaluation.blendedColorHex}
                   reedStyle={design.reedStyle}
                   reedCount={design.reedCount}
-                  botanicalAccent={design.botanicalAccent}
-                  labelTitle={design.customName || liveEvaluation.archetype.titleVi}
-                  labelSubtitle={design.tagline || 'MIYAKO HOME STUDIO'}
+                  topPct={liveEvaluation.topPct}
+                  heartPct={liveEvaluation.heartPct}
+                  basePct={liveEvaluation.basePct}
                   isDropTarget={isDiffuserDropTarget}
                 />
 
                 <div className="w-full rounded-2xl bg-white/90 border border-orange-200 p-3 flex items-center justify-between gap-2 text-xs">
-                  <div>
-                    <p className="font-black text-[#1E1726]">
-                      {zodiacMatch.zodiac.symbol} Gần nhất với BST {zodiacMatch.zodiac.nameVi} ({zodiacMatch.matchPct}%)
+                  <div className="min-w-0">
+                    <p className="font-black text-[#1E1726] truncate">
+                      {design.customName ? `${design.customName} • ` : ''}
+                      {zodiacMatch.zodiac.symbol} BST {zodiacMatch.zodiac.nameVi} ({zodiacMatch.matchPct}%)
                     </p>
                     <p className="text-[11px] text-stone-600">{liveEvaluation.recommendedRoomVi}</p>
                   </div>
@@ -790,7 +869,7 @@ export function CraftingBenchPanel() {
             {tab === 'vessel' && (
               <div className="space-y-3">
                 <div className="rounded-2xl bg-[#FAF6F0] border border-stone-200 p-3 text-xs text-stone-700">
-                  <b className="text-[#1C1626]">Form bình chuẩn Miyako Home:</b> sử dụng dáng bình cố định của studio — bạn hãy tự chọn loại que, số que và nhánh hoa cắm kèm nhé!
+                  <b className="text-[#1C1626]">Form bình chuẩn Miyako Home:</b> sử dụng dáng bình thủy tinh đen nắp vàng đồng đặc trưng — bạn hãy tự chọn loại que và số que tán hương nhé!
                 </div>
 
                 <div>
@@ -833,32 +912,6 @@ export function CraftingBenchPanel() {
                         <p className="text-[9.5px] text-studio-muted leading-tight mt-0.5">
                           {rc.room}
                         </p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs font-extrabold text-studio-ink mb-1.5">
-                    Nhánh hoa & Decor cắm kèm (kéo vào bình!)
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ACCENT_OPTIONS.map((acc) => (
-                      <button
-                        key={acc.id}
-                        type="button"
-                        draggable
-                        onDragStart={(e) =>
-                          e.dataTransfer.setData('text/plain', `accent:${acc.id}`)
-                        }
-                        onClick={() => updateDesign({ botanicalAccent: acc.id })}
-                        className={`rounded-full px-3 py-1.5 text-[11px] font-bold border transition cursor-grab active:cursor-grabbing ${
-                          design.botanicalAccent === acc.id
-                            ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
-                            : 'bg-white border-stone-200 text-studio-ink'
-                        }`}
-                      >
-                        {acc.emoji} {acc.label}
                       </button>
                     ))}
                   </div>
@@ -936,26 +989,31 @@ export function CraftingBenchPanel() {
               {tab !== 'finish' ? (
                 <button
                   type="button"
+                  disabled={tab === 'blend' && !canAdvanceFromBlend}
                   onClick={() => {
                     soundEngine.playUiClick();
                     setTab(tab === 'blend' ? 'vessel' : 'finish');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1C1626] text-white py-3 text-xs font-extrabold hover:brightness-110 transition"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1C1626] text-white py-3 text-xs font-extrabold hover:brightness-110 disabled:opacity-45 transition"
                 >
-                  {tab === 'blend' ? 'Tiếp: Cắm Que & Decor' : 'Tiếp: Dán Nhãn Hoàn Tất'}
-                  <ArrowRight className="w-4 h-4" />
+                  {tab === 'blend'
+                    ? canAdvanceFromBlend
+                      ? 'Tiếp: Cắm Que Tán Hương'
+                      : `Hãy nhỏ tối thiểu 5 giọt (${liveEvaluation.totalDrops}/5)`
+                    : 'Tiếp: Dán Nhãn Hoàn Tất'}
+                  {!(tab === 'blend' && !canAdvanceFromBlend) && <ArrowRight className="w-4 h-4" />}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={completeDiffuserCreation}
-                  disabled={liveEvaluation.totalDrops === 0}
+                  disabled={!canAdvanceFromBlend}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white py-3 text-xs font-black shadow-md hover:brightness-105 disabled:opacity-50 transition"
                 >
                   <Sparkles className="w-4 h-4" />
-                  {liveEvaluation.totalDrops === 0
-                    ? 'Hãy nhỏ ít nhất 1 giọt ở Bước 1'
-                    : 'Hoàn Tất & Đặt Lên Bàn Trưng Bày'}
+                  {!canAdvanceFromBlend
+                    ? `Hãy nhỏ tối thiểu 5 giọt ở Bước 1 (${liveEvaluation.totalDrops}/5)`
+                    : 'Hoàn Tất & Mở Quà Tặng'}
                 </button>
               )}
             </div>

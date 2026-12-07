@@ -21,6 +21,7 @@ import { WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import { ZODIAC_PRODUCT_MAP } from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS, GraphicsMode } from '../../utils/graphicsQuality';
+import { useMobileTouchMode } from './MobileTouchControls';
 
 function FpsBadge() {
   const liveFps = useWorkshopStore((s) => s.liveFps);
@@ -32,6 +33,7 @@ function FpsBadge() {
 }
 
 export function TopHUD() {
+  const isTouchMode = useMobileTouchMode();
   const sceneArea = useWorkshopStore((s) => s.sceneArea);
   const gameMode = useWorkshopStore((s) => s.gameMode);
   const setGameMode = useWorkshopStore((s) => s.setGameMode);
@@ -98,19 +100,19 @@ export function TopHUD() {
   };
 
   return (
-    <div className="pointer-events-none fixed top-0 left-0 right-0 z-30 flex items-start justify-between gap-1.5 sm:gap-2 px-3 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:pt-3">
+    <div
+      className={`pointer-events-none fixed top-0 left-0 right-0 z-40 flex items-start justify-between gap-2 px-4 ${
+        isTouchMode ? 'pt-[max(0.875rem,env(safe-area-inset-top))]' : 'pt-3'
+      }`}
+    >
       {/* Left: Unified Collapsible Studio Mission Widget (Studio interior only) */}
-      <div className="pointer-events-auto">
+      <div className={`pointer-events-auto relative ${isTouchMode ? 'flex-1 min-w-0' : 'flex-none'}`}>
         {sceneArea === 'interior' ? (
           <section
             aria-label="Bảng nhiệm vụ Studio"
-            className={`transition-all duration-200 ${
-              isMissionPanelOpen
-                ? 'w-[calc(100vw-24px)] max-w-[318px] glass-card rounded-3xl p-2.5 space-y-2.5 shadow-xl'
-                : 'max-w-[calc(100vw-164px)] sm:max-w-none w-auto sm:w-[318px] rounded-full'
-            }`}
+            className={`relative ${isTouchMode ? 'w-full' : 'w-[318px]'}`}
           >
-            {/* Unified Long Header Bar (Always visible, toggles expand/collapse) */}
+            {/* Unified Long Header Bar (Fixed width filling remaining row space, toggles dropdown cleanly) */}
             <button
               type="button"
               onClick={toggleMissionPanel}
@@ -120,11 +122,7 @@ export function TopHUD() {
                   ? 'Thu gọn bảng nhiệm vụ'
                   : 'Mở rộng bảng nhiệm vụ'
               }
-              className={`miyako-banner w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition hover:brightness-110 ${
-                isMissionPanelOpen
-                  ? 'rounded-2xl'
-                  : 'rounded-full shadow-lg'
-              }`}
+              className="miyako-banner w-full text-left px-3.5 py-2 flex items-center justify-between gap-2 rounded-full shadow-lg min-h-[40px] transition hover:brightness-110"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-base shrink-0">
@@ -132,8 +130,11 @@ export function TopHUD() {
                 </span>
                 <div className="min-w-0">
                   <p className="miyako-title text-[10.5px] truncate flex items-center gap-1.5">
-                    <span className="sm:hidden">NHIỆM VỤ</span>
-                    <span className="hidden sm:inline">NHIỆM VỤ STUDIO MIYAKO</span>
+                    <span>
+                      {isTouchMode
+                        ? `NHIỆM VỤ (${completedCount}/${totalMissionCount})`
+                        : 'NHIỆM VỤ STUDIO MIYAKO'}
+                    </span>
                     {gameMode === 'challenge' && (
                       <span
                         title="Đang nhận đơn đặt hàng không gian"
@@ -141,11 +142,13 @@ export function TopHUD() {
                       />
                     )}
                   </p>
-                  <p className="miyako-subtitle text-[8.5px] truncate">
-                    {allMissionsDone
-                      ? 'ĐÃ HOÀN THÀNH TOÀN BỘ LỘ TRÌNH'
-                      : `${completedCount}/${totalMissionCount} BƯỚC • ${missionProgressPct}% HOÀN TẤT`}
-                  </p>
+                  {!isTouchMode && (
+                    <p className="miyako-subtitle text-[8.5px] truncate">
+                      {allMissionsDone
+                        ? 'ĐÃ HOÀN THÀNH TOÀN BỘ LỘ TRÌNH'
+                        : `${completedCount}/${totalMissionCount} BƯỚC • ${missionProgressPct}% HOÀN TẤT`}
+                    </p>
+                  )}
                 </div>
               </div>
               <span className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center text-white/90 shrink-0">
@@ -159,7 +162,13 @@ export function TopHUD() {
 
             {/* Expanded Mission Content */}
             {isMissionPanelOpen && (
-              <>
+              <div
+                className={`absolute left-0 glass-card rounded-3xl p-2.5 space-y-2.5 shadow-xl z-50 ${
+                  isTouchMode
+                    ? 'top-12 w-[calc(100vw-32px)] max-w-[340px]'
+                    : 'top-[54px] w-[318px]'
+                }`}
+              >
                 {/* Smooth Progress Bar */}
                 <div className="h-1.5 w-full rounded-full bg-stone-200/80 overflow-hidden">
                   <div
@@ -394,29 +403,34 @@ export function TopHUD() {
                     )}
                   </div>
                 )}
-              </>
+              </div>
             )}
           </section>
         ) : null}
       </div>
 
       {/* Right: Khám Phá 12 Cung (Studio) + Avatar Customize + Settings */}
-      <div className="pointer-events-auto relative flex items-center gap-1.5 shrink-0">
+      <div className={`pointer-events-auto relative flex items-center shrink-0 ${isTouchMode ? 'gap-2' : 'gap-1.5'}`}>
           {sceneArea === 'interior' && (
             <button
               type="button"
               onClick={handleOpenZodiacDiscovery}
               title="Khám phá dấu hương 12 cung hoàng đạo phù hợp với bạn"
-              className="neo-pill flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap"
+              className={`relative neo-pill flex items-center gap-1 rounded-full text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap ${
+                isTouchMode ? 'h-10 px-3' : 'px-2.5 py-1.5'
+              }`}
             >
+              {isTouchMode && (discoveryStage === 'ask_style' || discoveryStage === 'ask_space') && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#F97316]" />
+                </span>
+              )}
               <span>{recommendedZodiac ? recommendedZodiac.symbol : '✨'}</span>
-              {recommendedZodiac ? (
-                <span>{recommendedZodiac.nameVi}</span>
-              ) : (
-                <>
-                  <span className="sm:hidden">12 Cung</span>
-                  <span className="hidden sm:inline">Khám Phá 12 Cung</span>
-                </>
+              {!isTouchMode && (
+                <span>
+                  {recommendedZodiac ? recommendedZodiac.nameVi : 'Khám Phá 12 Cung'}
+                </span>
               )}
             </button>
           )}
@@ -427,14 +441,18 @@ export function TopHUD() {
               setIsSettingsOpen(false);
               setIsProfileOpen((v) => !v);
             }}
-            className="neo-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-bold text-studio-ink hover:bg-white"
+            className={`neo-pill flex items-center gap-1.5 rounded-full text-[11px] font-bold text-studio-ink hover:bg-white ${
+              isTouchMode ? 'h-10 px-3' : 'px-2.5 py-1.5'
+            }`}
           >
             <span
               className="w-2.5 h-2.5 rounded-full border border-white shadow-sm"
               style={{ backgroundColor: playerOutfitHex }}
             />
-            <UserCheck className="w-3.5 h-3.5 text-[#F97316]" />
-            <span className="hidden sm:inline max-w-[84px] truncate">{playerName}</span>
+            <UserCheck className={`${isTouchMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-[#F97316]`} />
+            {!isTouchMode && (
+              <span className="max-w-[84px] truncate">{playerName}</span>
+            )}
           </button>
 
           <button
@@ -447,16 +465,24 @@ export function TopHUD() {
             }}
             title="Cài đặt đồ họa & âm thanh"
             aria-label="Cài đặt đồ họa và âm thanh"
-            className={`group neo-pill flex items-center justify-center w-9 h-9 rounded-full hover:bg-white ${
-              isSettingsOpen ? 'bg-white ring-2 ring-orange-300' : ''
-            }`}
+            className={`group neo-pill flex items-center justify-center rounded-full hover:bg-white ${
+              isTouchMode ? 'w-10 h-10' : 'w-9 h-9'
+            } ${isSettingsOpen ? 'bg-white ring-2 ring-orange-300' : ''}`}
           >
-            <Settings className="w-4 h-4 text-studio-ink transition-transform duration-300 group-hover:rotate-45" />
+            <Settings
+              className={`${
+                isTouchMode ? 'w-[18px] h-[18px]' : 'w-4 h-4'
+              } text-studio-ink transition-transform duration-300 group-hover:rotate-45`}
+            />
           </button>
 
           {/* Unified Gear Settings Popover (Ultra-compact, hover-only descriptions) */}
           {isSettingsOpen && (
-            <div className="glass-card absolute right-0 top-11 w-60 sm:w-64 rounded-3xl p-3.5 z-50 space-y-2.5">
+            <div
+              className={`glass-card absolute right-0 top-12 rounded-3xl p-3.5 z-50 space-y-2.5 shadow-2xl ${
+                isTouchMode ? 'w-[min(calc(100vw-32px),292px)]' : 'w-64'
+              }`}
+            >
               <div className="flex items-center justify-between">
                 <p className="text-xs font-extrabold text-studio-ink flex items-center gap-1.5">
                   <Settings className="w-3.5 h-3.5 text-[#F97316]" />
@@ -517,7 +543,7 @@ export function TopHUD() {
                         mode: 'auto' as GraphicsMode,
                         title: 'Tự động',
                         badge: activePreset.shortLabelVi,
-                        desc: `${graphicsReasonVi} (Tự động nâng/hạ theo FPS)`,
+                        desc: `${graphicsReasonVi} (Tự động tối đa Trung Bình theo FPS)`,
                       },
                       {
                         mode: 'ultra_low' as GraphicsMode,
@@ -557,7 +583,9 @@ export function TopHUD() {
                         key={opt.mode}
                         type="button"
                         onClick={() => setGraphicsMode(opt.mode)}
-                        className={`group relative w-full flex items-center justify-between gap-1 rounded-2xl px-2.5 py-2 border transition ${
+                        className={`group relative w-full flex items-center justify-between gap-1.5 rounded-2xl px-3 py-2 border transition ${
+                          opt.mode === 'auto' ? 'col-span-2' : ''
+                        } ${
                           selected
                             ? 'bg-orange-50 border-orange-400 shadow-sm'
                             : 'bg-white/85 border-stone-200/80 hover:border-orange-200'
@@ -645,7 +673,11 @@ export function TopHUD() {
           )}
 
           {isProfileOpen && (
-            <div className="glass-card absolute right-0 top-11 w-64 rounded-3xl p-4 z-50">
+            <div
+              className={`glass-card absolute right-0 top-12 rounded-3xl p-4 z-50 shadow-2xl ${
+                isTouchMode ? 'w-[min(calc(100vw-32px),270px)]' : 'w-64'
+              }`}
+            >
               <p className="text-xs font-extrabold text-studio-ink mb-2">
                 Tùy chỉnh nhân vật Workshop
               </p>

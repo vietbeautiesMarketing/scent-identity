@@ -23,7 +23,12 @@ describe('Miyako Home 48-oil catalog & 12 Zodiac Sign Collection', () => {
     const ids = new Set(ZODIAC_COLLECTION.map((z) => z.id));
     expect(ids.size).toBe(12);
 
+    const urls = new Set(ZODIAC_COLLECTION.map((z) => z.sourceUrl));
+    expect(urls.size).toBe(12);
+
     for (const zodiac of ZODIAC_COLLECTION) {
+      expect(zodiac.sourceUrl).toMatch(/^https:\/\/vietbeauties\.vn\/san-pham\/tinh-dau-khuech-tan-miyako-/);
+      expect(zodiac.recommendedDesign.botanicalAccent).toBe('none');
       expect(zodiac.authenticNotes.top.length).toBeGreaterThan(0);
       expect(zodiac.authenticNotes.heart.length).toBeGreaterThan(0);
       expect(zodiac.authenticNotes.base.length).toBeGreaterThan(0);

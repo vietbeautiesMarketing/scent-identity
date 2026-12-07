@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
+  adjustCameraYaw,
   adjustCameraZoom,
   getDefaultCameraZoom,
   INTERIOR_SPAWN,
@@ -68,35 +69,91 @@ export function CameraRig() {
     };
 
     let lastPinchDist: number | null = null;
-    const getTouchDist = (touches: TouchList) =>
-      Math.hypot(
-        touches[0].clientX - touches[1].clientX,
-        touches[0].clientY - touches[1].clientY
-      );
+    let dragTouchId: number | null = null;
+    let dragStartX = 0;
+    let lastDragX = 0;
+    let dragMoved = false;
+
+    const getCanvasTouches = (touches: TouchList) =>
+      Array.from(touches).filter((t) => t.target === dom);
+
+    const getTouchDist = (a: Touch, b: Touch) =>
+      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
     const onTouchStart = (e: TouchEvent) => {
-      if (e.target !== dom) return;
-      lastPinchDist = e.touches.length === 2 ? getTouchDist(e.touches) : null;
-    };
-    const onTouchMove = (e: TouchEvent) => {
-      if (e.touches.length !== 2) {
-        lastPinchDist = null;
-        return;
-      }
       const st = useWorkshopStore.getState();
       if (st.gamePhase !== 'playing' || st.activeZone !== 'roam') {
         lastPinchDist = null;
+        dragTouchId = null;
         return;
       }
-      const dist = getTouchDist(e.touches);
-      if (lastPinchDist !== null) {
-        const deltaDist = dist - lastPinchDist;
-        adjustCameraZoom(-deltaDist * 0.0028);
-      }
-      lastPinchDist = dist;
-    };
-    const onTouchEnd = (e: TouchEvent) => {
-      if (e.touches.length < 2) {
+      const domTouches = getCanvasTouches(e.touches);
+      if (domTouches.length >= 2) {
+        lastPinchDist = getTouchDist(domTouches[0], domTouches[1]);
+        dragTouchId = null;
+        dragMoved = false;
+      } else if (domTouches.length === 1 && e.target === dom) {
         lastPinchDist = null;
+        const t = domTouches[0];
+        dragTouchId = t.identifier;
+        dragStartX = t.clientX;
+        lastDragX = t.clientX;
+        dragMoved = false;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const st = useWorkshopStore.getState();
+      if (st.gamePhase !== 'playing' || st.activeZone !== 'roam') {
+        lastPinchDist = null;
+        dragTouchId = null;
+        return;
+      }
+
+      const domTouches = getCanvasTouches(e.touches);
+      if (domTouches.length >= 2) {
+        dragTouchId = null;
+        const dist = getTouchDist(domTouches[0], domTouches[1]);
+        if (lastPinchDist !== null) {
+          const deltaDist = dist - lastPinchDist;
+          adjustCameraZoom(-deltaDist * 0.0028);
+        }
+        lastPinchDist = dist;
+        return;
+      }
+
+      lastPinchDist = null;
+      if (dragTouchId === null) return;
+
+      const activeTouch = domTouches.find((t) => t.identifier === dragTouchId);
+      if (!activeTouch) return;
+
+      const totalDx = Math.abs(activeTouch.clientX - dragStartX);
+      if (!dragMoved && totalDx > 6) {
+        dragMoved = true;
+      }
+      if (dragMoved) {
+        const dx = activeTouch.clientX - lastDragX;
+        adjustCameraYaw(dx * 0.0055);
+        motionBridge.cameraControl.lastCameraSwipeAt = performance.now();
+      }
+      lastDragX = activeTouch.clientX;
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      const domTouches = getCanvasTouches(e.touches);
+      if (domTouches.length < 2) {
+        lastPinchDist = null;
+      }
+      if (
+        dragTouchId !== null &&
+        !domTouches.some((t) => t.identifier === dragTouchId)
+      ) {
+        if (dragMoved) {
+          motionBridge.cameraControl.lastCameraSwipeAt = performance.now();
+        }
+        dragTouchId = null;
+        dragMoved = false;
       }
     };
 

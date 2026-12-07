@@ -6,6 +6,7 @@ import {
   getLowerGraphicsTier,
   GRAPHICS_PRESETS,
   GRAPHICS_TIER_ORDER,
+  MAX_AUTO_GRAPHICS_TIER,
 } from '../graphicsQuality';
 
 describe('graphicsQuality presets and auto-detection', () => {
@@ -53,7 +54,7 @@ describe('graphicsQuality presets and auto-detection', () => {
     ).toBe('medium');
   });
 
-  it('selects high tier for strong GPUs and ultra tier for flagship desktop GPUs', () => {
+  it('caps auto-detection for strong and flagship desktop GPUs at medium unless user selects higher manually', () => {
     expect(
       classifyHardwareToTier({
         rendererString: 'Apple M3 Pro',
@@ -62,7 +63,7 @@ describe('graphicsQuality presets and auto-detection', () => {
         isMobile: false,
         maxTextureSize: 16384,
       }).tier
-    ).toBe('high');
+    ).toBe(MAX_AUTO_GRAPHICS_TIER);
 
     expect(
       classifyHardwareToTier({
@@ -72,7 +73,7 @@ describe('graphicsQuality presets and auto-detection', () => {
         isMobile: false,
         maxTextureSize: 16384,
       }).tier
-    ).toBe('high');
+    ).toBe('medium');
 
     expect(
       classifyHardwareToTier({
@@ -82,7 +83,7 @@ describe('graphicsQuality presets and auto-detection', () => {
         isMobile: false,
         maxTextureSize: 16384,
       }).tier
-    ).toBe('ultra');
+    ).toBe('medium');
 
     expect(
       classifyHardwareToTier({
@@ -92,7 +93,7 @@ describe('graphicsQuality presets and auto-detection', () => {
         isMobile: false,
         maxTextureSize: 16384,
       }).tier
-    ).toBe('ultra');
+    ).toBe('medium');
   });
 
   it('maintains strictly increasing fidelity across all 5 tiers and tier-step helpers', () => {

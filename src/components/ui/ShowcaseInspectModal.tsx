@@ -1,14 +1,17 @@
-import { FlaskConical, Heart, Wind, X } from 'lucide-react';
+import { ExternalLink, FlaskConical, Heart, ShoppingBag, Wind, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import { SCENT_NOTE_MAP } from '../../data/scentNotes';
+import { matchFormulaToZodiac } from '../../data/zodiacCollection';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { buildOfficialCheckoutUrl } from '../../utils/checkoutUrl';
 import { FragranceWheelSVG } from './FragranceWheelSVG';
 
 export function ShowcaseInspectModal() {
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
+  const claimedVoucher = useWorkshopStore((s) => s.claimedVoucher);
   const toggleLikeDiffuser = useWorkshopStore((s) => s.toggleLikeDiffuser);
   const cloneDiffuserFormula = useWorkshopStore((s) => s.cloneDiffuserFormula);
 
@@ -22,6 +25,16 @@ export function ShowcaseInspectModal() {
 
   const diffuser = showcaseItems.find((item) => item.id === inspectedDiffuserId);
   if (!diffuser) return null;
+
+  const matchedZodiac = matchFormulaToZodiac(diffuser.drops, diffuser.evaluation.vibeVector);
+  const checkoutUrl = buildOfficialCheckoutUrl({
+    campaign: 'showcase_inspect',
+    content: matchedZodiac.zodiac.id,
+    voucherCode: claimedVoucher?.code,
+    discountPercent: claimedVoucher?.discountPercent,
+    scentName: diffuser.design.customName,
+    baseUrl: matchedZodiac.zodiac.sourceUrl,
+  });
 
   const handleSniff = () => {
     soundEngine.playSniffChime();
@@ -127,11 +140,11 @@ export function ShowcaseInspectModal() {
         </div>
 
         {/* Actions */}
-        <div className="mt-4 flex items-center justify-between gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => toggleLikeDiffuser(diffuser.id)}
-            className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold border transition ${
+            className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold border transition ${
               diffuser.likedByLocal
                 ? 'bg-rose-50 border-rose-300 text-rose-600'
                 : 'bg-white border-stone-200 text-studio-ink hover:bg-stone-50'
@@ -143,14 +156,27 @@ export function ShowcaseInspectModal() {
             Thả tim ({diffuser.likes})
           </button>
 
-          <button
-            type="button"
-            onClick={() => cloneDiffuserFormula(diffuser)}
-            className="flex items-center gap-1.5 rounded-full bg-[#1C1626] text-white px-4 py-2 text-xs font-extrabold hover:bg-[#F97316] transition"
-          >
-            <FlaskConical className="w-4 h-4" />
-            Pha Thử Theo Công Thức Này
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => cloneDiffuserFormula(diffuser)}
+              className="flex items-center gap-1.5 rounded-full bg-[#1C1626] text-white px-3.5 py-2 text-xs font-extrabold hover:bg-stone-800 transition"
+            >
+              <FlaskConical className="w-4 h-4" />
+              Pha Thử
+            </button>
+
+            <a
+              href={checkoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white px-4 py-2 text-xs font-black shadow-sm hover:brightness-105 transition"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              Mua Tại Web Chính
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
         </div>
       </div>
     </div>

@@ -21,7 +21,7 @@ export function createDefaultDiffuserDesign(): DiffuserDesign {
     collarStyle: 'oak',
     reedStyle: 'natural_rattan',
     reedCount: 5,
-    botanicalAccent: 'eucalyptus',
+    botanicalAccent: 'none',
     customName: '',
     tagline: 'Hand-blended in Scent Identity Studio',
   };

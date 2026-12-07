@@ -217,6 +217,7 @@ export const motionBridge = {
   cameraControl: {
     zoom: 1.0,
     yawOffset: 0,
+    lastCameraSwipeAt: 0,
   },
 };
 

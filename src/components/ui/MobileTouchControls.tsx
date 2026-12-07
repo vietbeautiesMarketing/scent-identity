@@ -1,31 +1,23 @@
 import {
   Armchair,
   ArrowUp,
-  ChevronLeft,
-  ChevronRight,
   DoorOpen,
   FlaskConical,
   MessageCircle,
-  RotateCcw,
   Sparkles,
   Store,
   Zap,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import {
-  adjustCameraYaw,
-  adjustCameraZoom,
   motionBridge,
-  resetCameraControl,
   resetTouchInput,
   triggerPlayerJump,
 } from '../../state/motionBridge';
 import { CourtyardMascotId, useWorkshopStore } from '../../store/useWorkshopStore';
 
-const STICK_MAX_RADIUS = 40;
+const STICK_MAX_RADIUS = 42;
 
 const COURTYARD_MASCOT_NAMES: Record<CourtyardMascotId, string> = {
   chi_nha: 'Chị Nhã',
@@ -76,6 +68,7 @@ export function MobileTouchControls() {
   const activeCourtyardMascotDialogue = useWorkshopStore((s) => s.activeCourtyardMascotDialogue);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
+  const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
   const inspectedBotId = useWorkshopStore((s) => s.inspectedBotId);
   const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
@@ -118,6 +111,7 @@ export function MobileTouchControls() {
         isChatOpen ||
         isGuideDialogueOpen ||
         isIdentityModalOpen ||
+        isVoucherPopupOpen ||
         Boolean(inspectedDiffuserId) ||
         Boolean(inspectedBotId) ||
         isOnboardingOpen ||
@@ -359,73 +353,8 @@ export function MobileTouchControls() {
 
   return (
     <>
-      {/* Top-Right Compact Camera Controls: Zoom In/Out & Pan Left/Reset/Right */}
-      <div className="pointer-events-auto fixed right-3 top-[58px] safe-top z-30 flex items-center gap-1 rounded-full bg-[#1C1626]/70 backdrop-blur-md border border-white/30 px-1.5 py-1 shadow-lg">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playUiClick();
-            adjustCameraZoom(-0.16);
-          }}
-          aria-label="Phóng to góc nhìn"
-          title="Phóng to"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-white/95 hover:bg-white/15 active:scale-90 transition"
-        >
-          <ZoomIn className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playUiClick();
-            adjustCameraZoom(0.16);
-          }}
-          aria-label="Thu nhỏ góc nhìn"
-          title="Thu nhỏ"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-white/95 hover:bg-white/15 active:scale-90 transition"
-        >
-          <ZoomOut className="w-4 h-4" />
-        </button>
-        <span className="w-px h-4 bg-white/25 mx-0.5" aria-hidden="true" />
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playUiClick();
-            adjustCameraYaw(0.42);
-          }}
-          aria-label="Xoay góc nhìn sang trái"
-          title="Nhìn sang trái"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-white/95 hover:bg-white/15 active:scale-90 transition"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playUiClick();
-            resetCameraControl();
-          }}
-          aria-label="Đưa góc nhìn về chính giữa"
-          title="Góc nhìn mặc định"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-[#FDBA74] hover:bg-white/15 active:scale-90 transition"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playUiClick();
-            adjustCameraYaw(-0.42);
-          }}
-          aria-label="Xoay góc nhìn sang phải"
-          title="Nhìn sang phải"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-white/95 hover:bg-white/15 active:scale-90 transition"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
-
       {/* Bottom-Left: Multi-touch Analog Thumbstick */}
-      <div className="pointer-events-auto fixed left-4 bottom-4 safe-bottom z-30">
+      <div className="pointer-events-auto fixed left-5 bottom-6 safe-bottom z-30">
         <div
           role="slider"
           aria-label="Cần điều khiển di chuyển nhân vật"
@@ -435,46 +364,46 @@ export function MobileTouchControls() {
           onPointerUp={handleStickUp}
           onPointerCancel={handleStickUp}
           onLostPointerCapture={handleStickUp}
-          className={`touch-none relative w-[116px] h-[116px] rounded-full bg-[#1C1626]/45 backdrop-blur-md border-2 flex items-center justify-center shadow-xl transition-colors ${
+          className={`touch-none relative w-[120px] h-[120px] rounded-full bg-[#1C1626]/45 backdrop-blur-md border-2 flex items-center justify-center shadow-xl transition-colors ${
             thumb.outerRim || sprintLocked
               ? 'border-[#FB923C] ring-4 ring-orange-400/30'
               : 'border-white/45'
           }`}
         >
           {/* Subtle directional guide dots */}
-          <span className="pointer-events-none absolute top-2 text-[9px] font-black text-white/55">▲</span>
-          <span className="pointer-events-none absolute bottom-2 text-[9px] font-black text-white/55">▼</span>
-          <span className="pointer-events-none absolute left-2.5 text-[9px] font-black text-white/55">◀</span>
-          <span className="pointer-events-none absolute right-2.5 text-[9px] font-black text-white/55">▶</span>
+          <span className="pointer-events-none absolute top-2 text-[10px] font-black text-white/55">▲</span>
+          <span className="pointer-events-none absolute bottom-2 text-[10px] font-black text-white/55">▼</span>
+          <span className="pointer-events-none absolute left-2.5 text-[10px] font-black text-white/55">◀</span>
+          <span className="pointer-events-none absolute right-2.5 text-[10px] font-black text-white/55">▶</span>
 
           {/* Inner reference ring */}
-          <div className="pointer-events-none w-[64px] h-[64px] rounded-full border border-white/20" />
+          <div className="pointer-events-none w-[70px] h-[70px] rounded-full border border-white/20" />
 
           {/* Movable Thumbstick Nub */}
           <div
             style={{
               transform: `translate3d(${thumb.x}px, ${thumb.y}px, 0)`,
             }}
-            className={`pointer-events-none absolute w-12 h-12 rounded-full border-2 border-white shadow-[0_4px_14px_rgba(249,115,22,0.55)] flex items-center justify-center transition-colors ${
+            className={`pointer-events-none absolute w-[52px] h-[52px] rounded-full border-2 border-white shadow-[0_4px_14px_rgba(249,115,22,0.55)] flex items-center justify-center transition-colors ${
               thumb.outerRim
                 ? 'bg-gradient-to-br from-[#FDBA74] to-[#EA580C]'
                 : 'bg-gradient-to-br from-[#FB923C] to-[#F97316]'
             }`}
           >
-            <div className="w-3.5 h-3.5 rounded-full bg-white/85" />
+            <div className="w-4 h-4 rounded-full bg-white/85" />
           </div>
         </div>
       </div>
 
       {/* Bottom-Right: Contextual Vietnamese Action Pills + Sprint + Jump */}
-      <div className="pointer-events-none fixed right-4 bottom-4 safe-bottom z-30 flex flex-col items-end gap-2">
+      <div className="pointer-events-none fixed right-5 bottom-6 safe-bottom z-30 flex flex-col items-end gap-2.5">
         {(primaryAction || talkAction) && (
           <div className="pointer-events-auto flex flex-col items-end gap-2 mb-0.5">
             {talkAction && (
               <button
                 type="button"
                 onClick={talkAction.onPress}
-                className="miyako-banner min-h-[44px] px-4 py-2 rounded-full flex items-center gap-2 text-xs font-extrabold text-amber-100 shadow-xl active:scale-95 transition"
+                className="miyako-banner min-h-[48px] px-5 py-2.5 rounded-full flex items-center gap-2 text-[13px] font-extrabold text-amber-100 shadow-xl active:scale-95 transition"
               >
                 <MessageCircle className="w-4 h-4 text-[#FB923C] shrink-0" />
                 <span className="whitespace-nowrap">{talkAction.label}</span>
@@ -484,7 +413,7 @@ export function MobileTouchControls() {
               <button
                 type="button"
                 onClick={primaryAction.onPress}
-                className="min-h-[44px] px-4 py-2 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white border-2 border-white/80 shadow-[0_4px_16px_rgba(249,115,22,0.45)] flex items-center gap-2 text-xs font-black active:scale-95 transition"
+                className="min-h-[48px] px-5 py-2.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white border-2 border-white/85 shadow-[0_4px_16px_rgba(249,115,22,0.45)] flex items-center gap-2 text-[13px] font-black active:scale-95 transition"
               >
                 {primaryAction.icon}
                 <span className="whitespace-nowrap">{primaryAction.label}</span>
@@ -493,30 +422,30 @@ export function MobileTouchControls() {
           </div>
         )}
 
-        <div className="pointer-events-auto flex items-center gap-2.5">
+        <div className="pointer-events-auto flex items-center gap-3">
           <button
             type="button"
             onClick={toggleSprint}
             aria-label="Bật hoặc tắt chạy nhanh"
             aria-pressed={sprintLocked || thumb.outerRim}
-            className={`touch-none w-12 h-12 rounded-full border-2 flex flex-col items-center justify-center shadow-lg active:scale-95 transition ${
+            className={`touch-none w-[54px] h-[54px] rounded-full border-2 flex flex-col items-center justify-center shadow-lg active:scale-95 transition ${
               sprintLocked || thumb.outerRim
                 ? 'bg-gradient-to-br from-[#FB923C] to-[#EA580C] border-white text-white ring-4 ring-orange-400/35'
-                : 'bg-[#1C1626]/75 backdrop-blur-md border-white/45 text-white/90'
+                : 'bg-[#1C1626]/75 backdrop-blur-md border-white/45 text-white/95'
             }`}
           >
-            <Zap className="w-4 h-4" />
-            <span className="text-[8.5px] font-black leading-none mt-0.5">Chạy</span>
+            <Zap className="w-[18px] h-[18px]" />
+            <span className="text-[9.5px] font-black leading-none mt-0.5">Chạy</span>
           </button>
 
           <button
             type="button"
             onClick={handleJump}
             aria-label="Nhảy"
-            className="touch-none w-14 h-14 rounded-full bg-gradient-to-br from-[#FB923C] to-[#F97316] border-2 border-white text-white shadow-[0_6px_18px_rgba(249,115,22,0.5)] flex flex-col items-center justify-center active:scale-90 transition"
+            className="touch-none w-[64px] h-[64px] rounded-full bg-gradient-to-br from-[#FB923C] to-[#F97316] border-2 border-white text-white shadow-[0_6px_18px_rgba(249,115,22,0.5)] flex flex-col items-center justify-center active:scale-90 transition"
           >
-            <ArrowUp className="w-5 h-5 stroke-[2.6]" />
-            <span className="text-[9.5px] font-black leading-none">Nhảy</span>
+            <ArrowUp className="w-6 h-6 stroke-[2.6]" />
+            <span className="text-[10.5px] font-black leading-none">Nhảy</span>
           </button>
         </div>
       </div>

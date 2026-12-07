@@ -84,6 +84,8 @@ export function WorkshopRoom() {
   const lastNearGuideRef = useRef(false);
 
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
+  const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
+  const closeVoucherPopup = useWorkshopStore((s) => s.closeVoucherPopup);
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
   const inspectedBotId = useWorkshopStore((s) => s.inspectedBotId);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
@@ -103,6 +105,7 @@ export function WorkshopRoom() {
       activeZone === 'bench' ||
       activeZone === 'shelf' ||
       isIdentityModalOpen ||
+      isVoucherPopupOpen ||
       inspectedDiffuserId ||
       inspectedBotId ||
       isGuideDialogueOpen ||
@@ -115,6 +118,7 @@ export function WorkshopRoom() {
     gamePhase,
     activeZone,
     isIdentityModalOpen,
+    isVoucherPopupOpen,
     inspectedDiffuserId,
     inspectedBotId,
     isGuideDialogueOpen,
@@ -154,6 +158,7 @@ export function WorkshopRoom() {
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
         closeIdentityModal();
+        closeVoucherPopup(false);
         openShowcaseInspect(null);
         openBotInspect(null);
         setGuideDialogueOpen(false);
@@ -172,6 +177,7 @@ export function WorkshopRoom() {
         st.activeZone === 'bench' ||
         st.activeZone === 'shelf' ||
         st.isIdentityModalOpen ||
+        st.isVoucherPopupOpen ||
         st.inspectedDiffuserId ||
         st.inspectedBotId ||
         st.isGuideDialogueOpen ||
@@ -292,6 +298,7 @@ export function WorkshopRoom() {
   }, [
     closeIdentityModal,
     closeOnboarding,
+    closeVoucherPopup,
     exitStudioToCourtyard,
     goToZone,
     openBotInspect,
@@ -310,6 +317,7 @@ export function WorkshopRoom() {
       st.activeZone === 'bench' ||
       st.activeZone === 'shelf' ||
       st.isIdentityModalOpen ||
+      st.isVoucherPopupOpen ||
       Boolean(st.inspectedDiffuserId) ||
       Boolean(st.inspectedBotId) ||
       st.isGuideDialogueOpen ||
@@ -546,6 +554,9 @@ export function WorkshopRoom() {
 
   const handleFloorClick = (e: ThreeEvent<MouseEvent>) => {
     if (gamePhase !== 'playing' || activeZone !== 'roam') return;
+    if (performance.now() - motionBridge.cameraControl.lastCameraSwipeAt < 250) {
+      return;
+    }
     e.stopPropagation();
     clearMovementKeys();
     standUpFromStool();

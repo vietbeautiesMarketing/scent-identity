@@ -543,6 +543,9 @@ export function StudioCourtyard3D() {
 
   const handleWalkClick = (e: ThreeEvent<MouseEvent>) => {
     if (gamePhase !== 'playing' || isTransitioningArea) return;
+    if (performance.now() - motionBridge.cameraControl.lastCameraSwipeAt < 250) {
+      return;
+    }
     e.stopPropagation();
     clearMovementKeys();
     standUpFromGardenSeat();
