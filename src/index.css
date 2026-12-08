@@ -410,3 +410,21 @@
 .animate-reed-sway {
   animation: reedSway 2.2s ease-in-out infinite;
 }
+
+@keyframes tutorialGlowPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(251, 146, 60, 0.92),
+      0 0 18px 4px rgba(249, 115, 22, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(253, 186, 116, 0.98),
+      0 0 28px 8px rgba(249, 115, 22, 0.8);
+  }
+}
+
+.tutorial-glow-ring {
+  animation: tutorialGlowPulse 1.55s ease-in-out infinite;
+}

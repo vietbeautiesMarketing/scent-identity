@@ -22,6 +22,7 @@ import {
   ReedCount,
   ReedStyle,
 } from '../../../types/fragrance';
+import { getActiveStudioTutorialStep } from '../../../utils/studioTutorial';
 import { FragranceWheelSVG } from './FragranceWheelSVG';
 import { OilDropperBottleSVG } from './ShelfBrowserDrawer';
 
@@ -393,6 +394,15 @@ export function CraftingBenchPanel() {
   const randomizeDiffuserName = useWorkshopStore((s) => s.randomizeDiffuserName);
   const liveEvaluation = useWorkshopStore((s) => s.liveEvaluation);
   const completeDiffuserCreation = useWorkshopStore((s) => s.completeDiffuserCreation);
+  const hasCompletedStudioTutorial = useWorkshopStore((s) => s.hasCompletedStudioTutorial);
+  const gamePhase = useWorkshopStore((s) => s.gamePhase);
+  const sceneArea = useWorkshopStore((s) => s.sceneArea);
+  const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
+  const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
+  const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
+  const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
+  const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
+  const completedMissionIds = useWorkshopStore((s) => s.completedMissionIds);
 
   const [tab, setTab] = useState<'blend' | 'vessel' | 'finish'>('blend');
   const [showBlotterReport, setShowBlotterReport] = useState(false);
@@ -558,13 +568,47 @@ export function CraftingBenchPanel() {
                       <button
                         type="button"
                         onClick={() => goToZone('shelf')}
-                        className="mt-2 rounded-full bg-[#F97316] text-white px-4 py-1.5 text-xs font-extrabold"
+                        className={`mt-2 rounded-full bg-[#F97316] text-white px-4 py-1.5 text-xs font-extrabold ${
+                          getActiveStudioTutorialStep({
+                            hasCompletedStudioTutorial,
+                            gamePhase,
+                            sceneArea,
+                            isTransitioningArea,
+                            isOnboardingOpen,
+                            isIdentityModalOpen,
+                            isVoucherPopupOpen,
+                            isZodiacRevealOpen,
+                            dropsCount: drops.length,
+                            totalDrops: liveEvaluation.totalDrops,
+                            completedMissionIds,
+                          })?.id === 'pour_oils'
+                            ? 'tutorial-glow-ring'
+                            : ''
+                        }`}
                       >
                         Mở Kệ 48 Tinh Dầu
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-3 gap-2">
+                    <div
+                      className={`grid grid-cols-3 gap-2 rounded-2xl transition ${
+                        getActiveStudioTutorialStep({
+                          hasCompletedStudioTutorial,
+                          gamePhase,
+                          sceneArea,
+                          isTransitioningArea,
+                          isOnboardingOpen,
+                          isIdentityModalOpen,
+                          isVoucherPopupOpen,
+                          isZodiacRevealOpen,
+                          dropsCount: drops.length,
+                          totalDrops: liveEvaluation.totalDrops,
+                          completedMissionIds,
+                        })?.id === 'pour_oils'
+                          ? 'tutorial-glow-ring p-1.5 bg-orange-50/70'
+                          : ''
+                      }`}
+                    >
                       {drops.map((d) => {
                         const note = SCENT_NOTE_MAP[d.noteId];
                         if (!note) return null;
@@ -994,7 +1038,24 @@ export function CraftingBenchPanel() {
                     soundEngine.playUiClick();
                     setTab(tab === 'blend' ? 'vessel' : 'finish');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1C1626] text-white py-3 text-xs font-extrabold hover:brightness-110 disabled:opacity-45 transition"
+                  className={`w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1C1626] text-white py-3 text-xs font-extrabold hover:brightness-110 disabled:opacity-45 transition ${
+                    getActiveStudioTutorialStep({
+                      hasCompletedStudioTutorial,
+                      gamePhase,
+                      sceneArea,
+                      isTransitioningArea,
+                      isOnboardingOpen,
+                      isIdentityModalOpen,
+                      isVoucherPopupOpen,
+                      isZodiacRevealOpen,
+                      dropsCount: drops.length,
+                      totalDrops: liveEvaluation.totalDrops,
+                      completedMissionIds,
+                    })?.id === 'style_and_craft' &&
+                    ((tab === 'blend' && canAdvanceFromBlend) || tab === 'vessel')
+                      ? 'tutorial-glow-ring'
+                      : ''
+                  }`}
                 >
                   {tab === 'blend'
                     ? canAdvanceFromBlend
@@ -1008,7 +1069,24 @@ export function CraftingBenchPanel() {
                   type="button"
                   onClick={completeDiffuserCreation}
                   disabled={!canAdvanceFromBlend}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white py-3 text-xs font-black shadow-md hover:brightness-105 disabled:opacity-50 transition"
+                  className={`w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white py-3 text-xs font-black shadow-md hover:brightness-105 disabled:opacity-50 transition ${
+                    getActiveStudioTutorialStep({
+                      hasCompletedStudioTutorial,
+                      gamePhase,
+                      sceneArea,
+                      isTransitioningArea,
+                      isOnboardingOpen,
+                      isIdentityModalOpen,
+                      isVoucherPopupOpen,
+                      isZodiacRevealOpen,
+                      dropsCount: drops.length,
+                      totalDrops: liveEvaluation.totalDrops,
+                      completedMissionIds,
+                    })?.id === 'style_and_craft' &&
+                    canAdvanceFromBlend
+                      ? 'tutorial-glow-ring'
+                      : ''
+                  }`}
                 >
                   <Sparkles className="w-4 h-4" />
                   {!canAdvanceFromBlend

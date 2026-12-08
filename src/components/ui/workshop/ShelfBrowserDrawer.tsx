@@ -24,6 +24,7 @@ import {
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { MainFamily, PyramidLayer, ScentNote } from '../../../types/fragrance';
 import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
+import { getActiveStudioTutorialStep } from '../../../utils/studioTutorial';
 
 const LAYER_LABELS: Record<PyramidLayer, { label: string; badge: string }> = {
   top: { label: 'Đầu (Top)', badge: 'bg-amber-100 text-amber-800' },
@@ -101,6 +102,15 @@ export function ShelfBrowserDrawer() {
   const setHoveredNoteId = useWorkshopStore((s) => s.setHoveredNoteId);
   const recommendedZodiacId = useWorkshopStore((s) => s.recommendedZodiacId);
   const applyZodiacPreset = useWorkshopStore((s) => s.applyZodiacPreset);
+  const hasCompletedStudioTutorial = useWorkshopStore((s) => s.hasCompletedStudioTutorial);
+  const gamePhase = useWorkshopStore((s) => s.gamePhase);
+  const sceneArea = useWorkshopStore((s) => s.sceneArea);
+  const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
+  const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
+  const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
+  const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
+  const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
+  const completedMissionIds = useWorkshopStore((s) => s.completedMissionIds);
 
   const [shelfMode, setShelfMode] = useState<'oils' | 'zodiac'>('oils');
   const [elementFilter, setElementFilter] = useState<ZodiacElement | 'all'>('all');
@@ -111,6 +121,20 @@ export function ShelfBrowserDrawer() {
   const [trayFullNotice, setTrayFullNotice] = useState(false);
 
   if (activeZone !== 'shelf') return null;
+
+  const activeTutorialStep = getActiveStudioTutorialStep({
+    hasCompletedStudioTutorial,
+    gamePhase,
+    sceneArea,
+    isTransitioningArea,
+    isOnboardingOpen,
+    isIdentityModalOpen,
+    isVoucherPopupOpen,
+    isZodiacRevealOpen,
+    dropsCount: drops.length,
+    totalDrops: drops.reduce((sum, d) => sum + d.drops, 0),
+    completedMissionIds,
+  });
 
   const handleToggleTrayNote = (noteId: string) => {
     const isAlreadyOnTray = selectedIds.has(noteId);
@@ -552,6 +576,12 @@ export function ShelfBrowserDrawer() {
           }`}
         >
           <div className="w-full md:flex-1">
+            {activeTutorialStep?.id === 'pick_oils' && (
+              <div className="mb-2 rounded-xl bg-[#1C1626] text-white px-3 py-1.5 text-[11px] font-bold flex items-center gap-1.5 tutorial-glow-ring">
+                <Sparkles className="w-3.5 h-3.5 text-[#FB923C] shrink-0" />
+                <span>{activeTutorialStep.panelHintVi}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-black uppercase tracking-wide text-[#7C4A21]">
                 {trayFullNotice
@@ -591,7 +621,9 @@ export function ShelfBrowserDrawer() {
                       className={`h-16 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center text-center px-1 transition ${
                         isTrayDragOver
                           ? 'border-orange-500 bg-white text-[#C2410C] animate-pulse'
-                          : 'border-[#C9A87E] bg-[#FAF0E1]/80 text-[#9A744B]'
+                          : activeTutorialStep?.id === 'pick_oils' && slotIdx === drops.length
+                            ? 'tutorial-glow-ring border-orange-400 bg-white text-[#C2410C]'
+                            : 'border-[#C9A87E] bg-[#FAF0E1]/80 text-[#9A744B]'
                       }`}
                     >
                       <span className="text-[10px] font-extrabold">Ô {slotIdx + 1}</span>
@@ -635,7 +667,9 @@ export function ShelfBrowserDrawer() {
               type="button"
               disabled={drops.length === 0}
               onClick={() => goToZone('bench')}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 sm:py-3 text-xs font-black text-white shadow-md hover:brightness-105 disabled:opacity-45 transition whitespace-nowrap"
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 sm:py-3 text-xs font-black text-white shadow-md hover:brightness-105 disabled:opacity-45 transition whitespace-nowrap ${
+                activeTutorialStep?.id === 'pour_oils' ? 'tutorial-glow-ring' : ''
+              }`}
             >
               {drops.length === 0 ? 'Chọn ít nhất 1 lọ hương' : 'Vào Bàn Pha Chế'}
               {drops.length > 0 && <ArrowRight className="w-4 h-4" />}

@@ -15,19 +15,46 @@ import { ShelfBrowserDrawer } from './components/ui/workshop/ShelfBrowserDrawer'
 import { ShowcaseInspectModal } from './components/ui/modals/ShowcaseInspectModal';
 import { StartScreenOverlay } from './components/ui/screens/StartScreenOverlay';
 import { StudioStoryWhisper } from './components/ui/hud/StudioStoryWhisper';
+import { StudioTutorialBanner } from './components/ui/hud/StudioTutorialBanner';
 import { TopHUD } from './components/ui/hud/TopHUD';
+import { useWorkshopStore } from './store/useWorkshopStore';
+import { getActiveStudioTutorialStep } from './utils/studioTutorial';
 import { VisitorOnboardingModal } from './components/ui/modals/VisitorOnboardingModal';
 import { VoucherRewardModal } from './components/ui/modals/VoucherRewardModal';
 import { WorkshopChatPanel } from './components/ui/hud/WorkshopChatPanel';
-import { useWorkshopStore } from './store/useWorkshopStore';
 
 function ShowcaseSidebar() {
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
+  const hasCompletedStudioTutorial = useWorkshopStore((s) => s.hasCompletedStudioTutorial);
+  const gamePhase = useWorkshopStore((s) => s.gamePhase);
+  const sceneArea = useWorkshopStore((s) => s.sceneArea);
+  const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
+  const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
+  const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
+  const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
+  const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
+  const drops = useWorkshopStore((s) => s.drops);
+  const completedMissionIds = useWorkshopStore((s) => s.completedMissionIds);
 
   if (activeZone !== 'showcase') return null;
+
+  const activeTutorialStep = getActiveStudioTutorialStep({
+    hasCompletedStudioTutorial,
+    gamePhase,
+    sceneArea,
+    isTransitioningArea,
+    isOnboardingOpen,
+    isIdentityModalOpen,
+    isVoucherPopupOpen,
+    isZodiacRevealOpen,
+    dropsCount: drops.length,
+    totalDrops: drops.reduce((sum, d) => sum + d.drops, 0),
+    completedMissionIds,
+  });
+  const highlightFirstShowcase = activeTutorialStep?.id === 'explore_showcase';
 
   return (
     <aside className="pointer-events-auto fixed inset-x-3 bottom-3 top-auto max-h-[60dvh] w-auto sm:inset-x-auto sm:top-[72px] sm:bottom-4 sm:right-[74px] sm:w-[360px] sm:max-h-none z-20 sm:max-w-[calc(100vw-84px)] glass-card rounded-3xl p-4 flex flex-col gap-3 overflow-hidden">
@@ -51,12 +78,16 @@ function ShowcaseSidebar() {
       </div>
 
       <div className="flex-1 overflow-y-auto pr-1 space-y-2">
-        {showcaseItems.map((item) => (
+        {showcaseItems.map((item, idx) => (
           <button
             key={item.id}
             type="button"
             onClick={() => openShowcaseInspect(item.id)}
-            className="w-full text-left rounded-2xl bg-white/90 hover:bg-pink-50/70 border border-stone-200/80 p-3 transition flex items-center gap-3"
+            className={`w-full text-left rounded-2xl bg-white/90 hover:bg-pink-50/70 border p-3 transition flex items-center gap-3 ${
+              highlightFirstShowcase && idx === 0
+                ? 'tutorial-glow-ring border-orange-400'
+                : 'border-stone-200/80'
+            }`}
           >
             <div
               className="w-10 h-10 rounded-2xl shrink-0 flex items-center justify-center text-lg shadow-inner border border-white"
@@ -127,6 +158,7 @@ export function App() {
 
       {gamePhase === 'playing' && sceneArea === 'interior' && (
         <>
+          <StudioTutorialBanner />
           <RightStationRail />
           <WorkshopChatPanel channel="studio" />
           <ShelfBrowserDrawer />

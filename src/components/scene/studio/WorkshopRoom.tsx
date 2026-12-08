@@ -33,6 +33,7 @@ import { FragranceShelf3D } from './FragranceShelf3D';
 import { ShowcaseTable3D } from './ShowcaseTable3D';
 import { StudioDecor3D } from './StudioDecor3D';
 import { StudioGuide3D } from './StudioGuide3D';
+import { StudioTutorialGlow3D } from './StudioTutorialGlow3D';
 import { Workbenches3D } from './Workbenches3D';
 
 export function WorkshopRoom() {
@@ -724,6 +725,9 @@ export function WorkshopRoom() {
 
       {/* Autonomous Studio Guide Mascot patrolling & helping visitors */}
       <StudioGuide3D />
+
+      {/* First-Time Interactive Glowing Tutorial Beacon & Trail */}
+      <StudioTutorialGlow3D />
 
       {/* 4 Autonomous Gen Z Bots (clicking opens live crafting peek!) */}
       {bots.map((bot) => (

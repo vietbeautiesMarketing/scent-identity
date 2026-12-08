@@ -69,6 +69,10 @@ import {
   loadSavedGraphicsMode,
   saveGraphicsMode,
 } from '../utils/graphicsQuality';
+import {
+  loadStudioTutorialDone,
+  saveStudioTutorialDone,
+} from '../utils/studioTutorial';
 
 export type StationZone = 'roam' | 'shelf' | 'bench' | 'showcase';
 export type GameMode = 'free' | 'challenge';
@@ -110,6 +114,7 @@ interface WorkshopState {
   visitorProfile: VisitorProfile | null;
   recommendedZodiacId: ZodiacId | null;
   hasCompletedOnboarding: boolean;
+  hasCompletedStudioTutorial: boolean;
   isOnboardingOpen: boolean;
   discoveryStage: 'not_started' | 'ask_style' | 'ask_space' | 'revealed';
   isWhisperDismissed: boolean;
@@ -190,6 +195,7 @@ interface WorkshopState {
   setGuideDialogueOpen: (open: boolean) => void;
   openOnboarding: () => void;
   closeOnboarding: (markCompleted?: boolean) => void;
+  dismissStudioTutorial: () => void;
   completeStep1CheckIn: (input: {
     name: string;
     gender: VisitorGender;
@@ -319,6 +325,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   visitorProfile: null,
   recommendedZodiacId: null,
   hasCompletedOnboarding: false,
+  hasCompletedStudioTutorial: loadStudioTutorialDone(),
   isOnboardingOpen: false,
   discoveryStage: 'not_started',
   isWhisperDismissed: false,
@@ -473,6 +480,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
           ? 'ask_style'
           : state.discoveryStage,
     })),
+
+  dismissStudioTutorial: () => {
+    soundEngine.playUiClick();
+    saveStudioTutorialDone();
+    set({ hasCompletedStudioTutorial: true });
+  },
 
   completeStep1CheckIn: (input) => {
     const cleanName = input.name.trim() || get().playerName;
@@ -998,7 +1011,17 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     );
     if (!newlyCompleted) return;
     soundEngine.playMissionComplete();
-    set({ completedMissionIds: nextCompleted });
+    const shouldFinishTutorial =
+      missionId === 'explore_showcase' &&
+      nextCompleted.includes('craft_first_diffuser') &&
+      !state.hasCompletedStudioTutorial;
+    if (shouldFinishTutorial) {
+      saveStudioTutorialDone();
+    }
+    set({
+      completedMissionIds: nextCompleted,
+      ...(shouldFinishTutorial ? { hasCompletedStudioTutorial: true } : {}),
+    });
   },
 
   triggerMissionAction: (missionId) => {
@@ -1345,21 +1368,32 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   toggleLikeDiffuser: (diffuserId) => {
     soundEngine.playHeartLike();
-    set((state) => ({
-      showcaseItems: state.showcaseItems.map((item) => {
-        if (item.id !== diffuserId) return item;
-        const nextLiked = !item.likedByLocal;
-        return {
-          ...item,
-          likedByLocal: nextLiked,
-          likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)),
-        };
-      }),
-      completedMissionIds: appendCompletedMission(
+    set((state) => {
+      const nextCompleted = appendCompletedMission(
         state.completedMissionIds,
         'explore_showcase'
-      ).nextCompleted,
-    }));
+      ).nextCompleted;
+      const shouldFinishTutorial =
+        nextCompleted.includes('explore_showcase') &&
+        nextCompleted.includes('craft_first_diffuser') &&
+        !state.hasCompletedStudioTutorial;
+      if (shouldFinishTutorial) {
+        saveStudioTutorialDone();
+      }
+      return {
+        showcaseItems: state.showcaseItems.map((item) => {
+          if (item.id !== diffuserId) return item;
+          const nextLiked = !item.likedByLocal;
+          return {
+            ...item,
+            likedByLocal: nextLiked,
+            likes: Math.max(0, item.likes + (nextLiked ? 1 : -1)),
+          };
+        }),
+        completedMissionIds: nextCompleted,
+        ...(shouldFinishTutorial ? { hasCompletedStudioTutorial: true } : {}),
+      };
+    });
   },
 
   cloneDiffuserFormula: (diffuser) => {

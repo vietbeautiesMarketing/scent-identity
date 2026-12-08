@@ -2,6 +2,7 @@ import { Compass, FlaskConical, MapPin, Sparkles, Store, X } from 'lucide-react'
 import { useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { StationZone, useWorkshopStore } from '../../../store/useWorkshopStore';
+import { getActiveStudioTutorialStep } from '../../../utils/studioTutorial';
 import { useMobileTouchMode } from './MobileTouchControls';
 
 const STATION_ITEMS: { id: StationZone; label: string; icon: JSX.Element }[] = [
@@ -14,8 +15,36 @@ const STATION_ITEMS: { id: StationZone; label: string; icon: JSX.Element }[] = [
 export function RightStationRail() {
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const goToZone = useWorkshopStore((s) => s.goToZone);
+  const hasCompletedStudioTutorial = useWorkshopStore((s) => s.hasCompletedStudioTutorial);
+  const gamePhase = useWorkshopStore((s) => s.gamePhase);
+  const sceneArea = useWorkshopStore((s) => s.sceneArea);
+  const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
+  const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
+  const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
+  const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
+  const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
+  const drops = useWorkshopStore((s) => s.drops);
+  const completedMissionIds = useWorkshopStore((s) => s.completedMissionIds);
   const isTouchMode = useMobileTouchMode();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const activeTutorialStep = getActiveStudioTutorialStep({
+    hasCompletedStudioTutorial,
+    gamePhase,
+    sceneArea,
+    isTransitioningArea,
+    isOnboardingOpen,
+    isIdentityModalOpen,
+    isVoucherPopupOpen,
+    isZodiacRevealOpen,
+    dropsCount: drops.length,
+    totalDrops: drops.reduce((sum, d) => sum + d.drops, 0),
+    completedMissionIds,
+  });
+  const glowTargetZone =
+    activeTutorialStep && activeZone !== activeTutorialStep.targetZone
+      ? activeTutorialStep.targetZone
+      : null;
 
   if (isTouchMode) {
     return (
@@ -32,7 +61,7 @@ export function RightStationRail() {
             mobileMenuOpen
               ? 'bg-[#1C1626] text-[#FB923C] border-orange-400/50'
               : 'neo-pill text-studio-ink'
-          }`}
+          } ${glowTargetZone ? 'tutorial-glow-ring' : ''}`}
         >
           {mobileMenuOpen ? <X className="w-[18px] h-[18px]" /> : <MapPin className="w-[18px] h-[18px] text-[#F97316]" />}
         </button>
@@ -53,7 +82,9 @@ export function RightStationRail() {
                   className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-extrabold transition ${
                     isActive
                       ? 'bg-gradient-to-r from-[#FB923C] to-[#F97316] text-white shadow-sm'
-                      : 'text-studio-ink hover:bg-orange-50'
+                      : glowTargetZone === item.id
+                        ? 'tutorial-glow-ring bg-orange-50 text-[#C2410C]'
+                        : 'text-studio-ink hover:bg-orange-50'
                   }`}
                 >
                   {item.icon}
@@ -83,7 +114,9 @@ export function RightStationRail() {
             className={`group relative w-10 h-10 rounded-full flex items-center justify-center transition ${
               isActive
                 ? 'bg-gradient-to-br from-[#FB923C] to-[#F97316] text-white shadow-sm'
-                : 'text-studio-ink hover:bg-orange-50'
+                : glowTargetZone === item.id
+                  ? 'tutorial-glow-ring bg-orange-50 text-[#F97316]'
+                  : 'text-studio-ink hover:bg-orange-50'
             }`}
           >
             {item.icon}
