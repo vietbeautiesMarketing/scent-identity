@@ -641,3 +641,114 @@ export function getGardenGrassTexture(): THREE.CanvasTexture | null {
     1
   );
 }
+
+/** Seamless running-bond sandstone paving-brick diffuse + bump map pair for exterior sidewalks */
+export function getSidewalkBrickTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  const rows = 8;
+  const cols = 4;
+  const grout = 6;
+  const brickShades = ['#DFD2C0', '#D8C7B2', '#E5D9C8', '#D2C0AA', '#E8DED0', '#CEBEA8'];
+
+  const hash = (r: number, c: number, k: number) => {
+    const s = Math.sin((r + 1) * 91.7 + (c + 1) * 23.1 + k * 41.3) * 43758.5453;
+    return s - Math.floor(s);
+  };
+
+  const map = makeCanvasTexture('sidewalk_brick_map', 512, 512, (ctx, w, h) => {
+    const brickW = w / cols;
+    const brickH = h / rows;
+
+    // Sandy mortar grout base + fine grit
+    ctx.fillStyle = '#9A8E7F';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      const gx = hash(i, 1, 1) * w;
+      const gy = hash(i, 2, 2) * h;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(225, 214, 198, 0.28)' : 'rgba(92, 78, 64, 0.24)';
+      ctx.fillRect(gx, gy, 1.5, 1.5);
+    }
+
+    for (let r = 0; r < rows; r++) {
+      const y = r * brickH + grout / 2;
+      const bh = brickH - grout;
+      const xOffset = (r % 2) * (brickW / 2);
+
+      for (let c = -1; c <= cols; c++) {
+        const wc = ((c % cols) + cols) % cols;
+        const x = c * brickW + xOffset + grout / 2;
+        const bw = brickW - grout;
+        if (x + bw < 0 || x > w) continue;
+
+        const shadeIdx = Math.floor(hash(r, wc, 3) * brickShades.length);
+        ctx.fillStyle = brickShades[shadeIdx];
+        ctx.fillRect(x, y, bw, bh);
+
+        // Top-left sunlit bevel highlight & bottom-right chamfer shadow
+        ctx.fillStyle = 'rgba(255, 250, 242, 0.32)';
+        ctx.fillRect(x, y, bw, 3);
+        ctx.fillRect(x, y, 3, bh);
+        ctx.fillStyle = 'rgba(72, 56, 42, 0.22)';
+        ctx.fillRect(x, y + bh - 3, bw, 3);
+        ctx.fillRect(x + bw - 3, y, 3, bh);
+
+        // Fine stone mineral speckles inside each brick
+        for (let s = 0; s < 26; s++) {
+          const sx = x + 4 + hash(r * 13 + s, wc, 5) * (bw - 8);
+          const sy = y + 4 + hash(r * 19 + s, wc, 7) * (bh - 8);
+          const sz = 1 + hash(s, r + wc, 9) * 1.4;
+          ctx.fillStyle =
+            s % 3 === 0 ? 'rgba(255, 252, 246, 0.28)' : 'rgba(110, 92, 74, 0.2)';
+          ctx.fillRect(sx, sy, sz, sz);
+        }
+      }
+    }
+  });
+
+  const bumpMap = makeCanvasTexture('sidewalk_brick_bump', 512, 512, (ctx, w, h) => {
+    const brickW = w / cols;
+    const brickH = h / rows;
+
+    // Deep recessed mortar joints
+    ctx.fillStyle = 'rgb(35, 35, 35)';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let r = 0; r < rows; r++) {
+      const y = r * brickH + grout / 2;
+      const bh = brickH - grout;
+      const xOffset = (r % 2) * (brickW / 2);
+
+      for (let c = -1; c <= cols; c++) {
+        const wc = ((c % cols) + cols) % cols;
+        const x = c * brickW + xOffset + grout / 2;
+        const bw = brickW - grout;
+        if (x + bw < 0 || x > w) continue;
+
+        const baseVal = Math.round(203 + hash(r, wc, 11) * 24);
+        ctx.fillStyle = `rgb(${baseVal}, ${baseVal}, ${baseVal})`;
+        ctx.fillRect(x, y, bw, bh);
+
+        // Chamfered bevel drop near brick edges
+        ctx.strokeStyle = 'rgb(145, 145, 145)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, bw - 2, bh - 2);
+
+        // Subtle stone micro-grain in bump
+        for (let s = 0; s < 18; s++) {
+          const sx = x + 4 + hash(r * 17 + s, wc, 13) * (bw - 8);
+          const sy = y + 4 + hash(r * 23 + s, wc, 15) * (bh - 8);
+          ctx.fillStyle = s % 2 === 0 ? 'rgb(232, 232, 232)' : 'rgb(180, 180, 180)';
+          ctx.fillRect(sx, sy, 1.5, 1.5);
+        }
+      }
+    }
+  });
+
+  if (!map || !bumpMap) return null;
+  map.anisotropy = 16;
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.anisotropy = 16;
+  return { map, bumpMap };
+}

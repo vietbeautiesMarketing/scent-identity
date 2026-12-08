@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
+import { getSidewalkBrickTextures } from '../../../utils/studioTextures';
 
 const SIDEWALK_Y = 0.055;
 const ROAD_Y = 0.018;
@@ -8,7 +9,7 @@ const LAMP_X_POSITIONS = [-8.6, -3.4, 3.4, 8.6] as const;
 const BOLLARD_X_POSITIONS = [-4.6, -2.15, 2.15, 4.6] as const;
 const CROSSWALK_STRIPE_X = [-1.2, -0.6, 0, 0.6, 1.2] as const;
 const LANE_DASH_X = [-15.6, -13.0, -10.4, -7.8, -5.2, -2.8, 2.8, 5.2, 7.8, 10.4, 13.0, 15.6] as const;
-const SEAM_X_POSITIONS = [-15, -12, -9, -6, -3, 3, 6, 9, 12, 15] as const;
+const CURB_JOINT_X = Array.from({ length: 25 }, (_, i) => -18 + i * 1.5);
 
 function StreetTree({ position }: { position: [number, number, number] }) {
   return (
@@ -175,9 +176,42 @@ function MiyakoPostbox({ position }: { position: [number, number, number] }) {
  * outside the Miyako Home garden fence (z >= 11.95).
  */
 export const CourtyardSidewalk3D = memo(function CourtyardSidewalk3D() {
+  const brickSets = useMemo(() => {
+    const base = getSidewalkBrickTextures();
+    if (!base) return null;
+
+    const cloneSet = (rx: number, ry: number) => {
+      const map = base.map.clone();
+      map.repeat.set(rx, ry);
+      map.needsUpdate = true;
+      const bumpMap = base.bumpMap.clone();
+      bumpMap.repeat.set(rx, ry);
+      bumpMap.needsUpdate = true;
+      return { map, bumpMap };
+    };
+
+    return {
+      main: cloneSet(22, 2.2),
+      apron: cloneSet(2.2, 2.4),
+      opposite: cloneSet(24, 2.0),
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (!brickSets) return;
+      brickSets.main.map.dispose();
+      brickSets.main.bumpMap.dispose();
+      brickSets.apron.map.dispose();
+      brickSets.apron.bumpMap.dispose();
+      brickSets.opposite.map.dispose();
+      brickSets.opposite.bumpMap.dispose();
+    };
+  }, [brickSets]);
+
   return (
     <group>
-      {/* Main front sidewalk pavement (z = 11.95 .. 15.65) */}
+      {/* Main front paving-brick sidewalk (z = 11.95 .. 15.65) */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, SIDEWALK_Y, 13.8]}
@@ -185,7 +219,10 @@ export const CourtyardSidewalk3D = memo(function CourtyardSidewalk3D() {
       >
         <planeGeometry args={[38, 3.7]} />
         <meshStandardMaterial
-          color="#EFE7DC"
+          map={brickSets?.main.map ?? undefined}
+          bumpMap={brickSets?.main.bumpMap ?? undefined}
+          bumpScale={0.032}
+          color="#FFFFFF"
           roughness={0.88}
           polygonOffset
           polygonOffsetFactor={-1}
@@ -193,7 +230,7 @@ export const CourtyardSidewalk3D = memo(function CourtyardSidewalk3D() {
         />
       </mesh>
 
-      {/* Welcome stone apron directly outside the open garden gate */}
+      {/* Framed welcome stone apron directly outside the open garden gate */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, SIDEWALK_Y + 0.002, 13.65]}
@@ -201,54 +238,38 @@ export const CourtyardSidewalk3D = memo(function CourtyardSidewalk3D() {
       >
         <planeGeometry args={[3.0, 3.3]} />
         <meshStandardMaterial
-          color="#E7DCCB"
-          roughness={0.86}
+          map={brickSets?.apron.map ?? undefined}
+          bumpMap={brickSets?.apron.bumpMap ?? undefined}
+          bumpScale={0.028}
+          color="#F7EDE0"
+          roughness={0.85}
           polygonOffset
           polygonOffsetFactor={-2}
           polygonOffsetUnits={-2}
         />
       </mesh>
-
-      {/* Horizontal paving joint seam line */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, SIDEWALK_Y + 0.003, 13.8]}
-        receiveShadow
-      >
-        <planeGeometry args={[38, 0.05]} />
-        <meshStandardMaterial
-          color="#DFD4C3"
-          roughness={0.92}
-          polygonOffset
-          polygonOffsetFactor={-2}
-          polygonOffsetUnits={-2}
-        />
-      </mesh>
-
-      {/* Vertical paving joint seam lines along the sidewalk */}
-      {SEAM_X_POSITIONS.map((x) => (
+      {[-1.53, 1.53].map((bx) => (
         <mesh
-          key={`seam_${x}`}
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[x, SIDEWALK_Y + 0.003, 13.8]}
+          key={`apron_border_${bx}`}
+          position={[bx, SIDEWALK_Y + 0.005, 13.65]}
           receiveShadow
         >
-          <planeGeometry args={[0.05, 3.7]} />
-          <meshStandardMaterial
-            color="#DFD4C3"
-            roughness={0.92}
-            polygonOffset
-            polygonOffsetFactor={-2}
-            polygonOffsetUnits={-2}
-          />
+          <boxGeometry args={[0.1, 0.012, 3.34]} />
+          <meshStandardMaterial color="#D5C8B7" roughness={0.86} />
         </mesh>
       ))}
 
-      {/* Raised front stone curbstone */}
+      {/* Raised front granite curbstone & mortar block joints */}
       <mesh position={[0, 0.055, 15.65]} castShadow receiveShadow>
         <boxGeometry args={[38, 0.11, 0.26]} />
         <meshStandardMaterial color="#DDD3C5" roughness={0.82} />
       </mesh>
+      {CURB_JOINT_X.map((cx) => (
+        <mesh key={`curb_joint_${cx}`} position={[cx, 0.058, 15.652]}>
+          <boxGeometry args={[0.032, 0.112, 0.266]} />
+          <meshStandardMaterial color="#9E9283" roughness={0.95} />
+        </mesh>
+      ))}
 
       {/* Avenue asphalt roadway (z = 15.75 .. 21.75) */}
       <mesh
@@ -310,7 +331,10 @@ export const CourtyardSidewalk3D = memo(function CourtyardSidewalk3D() {
       >
         <planeGeometry args={[42, 3.4]} />
         <meshStandardMaterial
-          color="#ECE4D8"
+          map={brickSets?.opposite.map ?? undefined}
+          bumpMap={brickSets?.opposite.bumpMap ?? undefined}
+          bumpScale={0.028}
+          color="#FAF5EE"
           roughness={0.88}
           polygonOffset
           polygonOffsetFactor={-1}

@@ -96,6 +96,8 @@ interface WorkshopState {
   gamePhase: GamePhase;
   sceneArea: SceneArea;
   isTransitioningArea: boolean;
+  loadingMode: 'intro' | 'transition' | null;
+  isIntroReady: boolean;
   loadingDestination: SceneArea | null;
   transitionLabel: string;
   loadingSubtitle: string;
@@ -181,6 +183,7 @@ interface WorkshopState {
 
   // Actions
   startGame: () => void;
+  dismissIntroLoading: () => void;
   setNearStudioDoor: (near: boolean) => void;
   setNearExitDoor: (near: boolean) => void;
   setNearGuide: (near: boolean) => void;
@@ -289,10 +292,21 @@ function recalculate(drops: FormulaDrop[], design: DiffuserDesign): BlendEvaluat
   return evaluateBlend(drops, design);
 }
 
+let introAutoDismissTimer: number | null = null;
+
+function clearIntroAutoDismissTimer() {
+  if (introAutoDismissTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(introAutoDismissTimer);
+    introAutoDismissTimer = null;
+  }
+}
+
 export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   gamePhase: 'title',
   sceneArea: 'courtyard',
   isTransitioningArea: false,
+  loadingMode: null,
+  isIntroReady: false,
   loadingDestination: null,
   transitionLabel: 'MIYAKO HOME GARDEN',
   loadingSubtitle: 'ĐỘC BẢN - CHUYÊN SÂU',
@@ -370,13 +384,16 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   startGame: () => {
     if (get().isTransitioningArea) return;
+    clearIntroAutoDismissTimer();
     soundEngine.unlockAndStart();
     soundEngine.playBottlePick();
     set((state) => ({
       isTransitioningArea: true,
+      loadingMode: 'intro',
+      isIntroReady: false,
       loadingDestination: 'courtyard',
       transitionLabel: 'MIYAKO HOME GARDEN',
-      loadingSubtitle: 'KHÔNG GIAN TRẢI NGHIỆM • ĐANG MỞ SÂN VƯỜN',
+      loadingSubtitle: 'KHÔNG GIAN TRẢI NGHIỆM • SÂN VƯỜN & STUDIO HƯƠNG THƠM',
       loadingTipIndex: state.loadingTipIndex + 1,
     }));
 
@@ -406,8 +423,33 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     }, 550);
 
     window.setTimeout(() => {
-      set({ isTransitioningArea: false, loadingDestination: null });
-    }, 1250);
+      if (get().loadingMode === 'intro') {
+        set({ isIntroReady: true });
+      }
+    }, 950);
+
+    introAutoDismissTimer = window.setTimeout(() => {
+      introAutoDismissTimer = null;
+      if (get().loadingMode === 'intro') {
+        set({
+          isTransitioningArea: false,
+          loadingDestination: null,
+          loadingMode: null,
+          isIntroReady: false,
+        });
+      }
+    }, 4600);
+  },
+
+  dismissIntroLoading: () => {
+    clearIntroAutoDismissTimer();
+    soundEngine.playBottlePick();
+    set({
+      isTransitioningArea: false,
+      loadingDestination: null,
+      loadingMode: null,
+      isIntroReady: false,
+    });
   },
 
   setNearStudioDoor: (isNearStudioDoor) => set({ isNearStudioDoor }),
@@ -575,6 +617,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     soundEngine.playSniffChime();
     set((state) => ({
       isTransitioningArea: true,
+      loadingMode: 'transition',
+      isIntroReady: false,
       loadingDestination: 'interior',
       transitionLabel: 'MIYAKO HOME STUDIO',
       loadingSubtitle: 'QUY TRÌNH TEST HƯƠNG • ĐỘC BẢN - CHUYÊN SÂU',
@@ -612,6 +656,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     window.setTimeout(() => {
       set({
         isTransitioningArea: false,
+        loadingMode: null,
+        isIntroReady: false,
         loadingDestination: null,
         isOnboardingOpen: !get().hasCompletedOnboarding,
       });
@@ -623,6 +669,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     soundEngine.playSniffChime();
     set((state) => ({
       isTransitioningArea: true,
+      loadingMode: 'transition',
+      isIntroReady: false,
       loadingDestination: 'courtyard',
       transitionLabel: 'MIYAKO HOME GARDEN',
       loadingSubtitle: 'KHÔNG GIAN SÂN VƯỜN • THƯ THÁI & GIAO LƯU',
@@ -662,7 +710,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     }, 550);
 
     window.setTimeout(() => {
-      set({ isTransitioningArea: false, loadingDestination: null });
+      set({
+        isTransitioningArea: false,
+        loadingMode: null,
+        isIntroReady: false,
+        loadingDestination: null,
+      });
     }, 1250);
   },
 
