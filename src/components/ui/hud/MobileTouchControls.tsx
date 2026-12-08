@@ -3,6 +3,7 @@ import {
   ArrowUp,
   DoorOpen,
   FlaskConical,
+  Gift,
   MessageCircle,
   Sparkles,
   Store,
@@ -88,12 +89,14 @@ export function MobileTouchControls() {
 
   // Interior contextual prompts & actions
   const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
+  const isNearGiftCorner = useWorkshopStore((s) => s.isNearGiftCorner);
   const seatedStoolId = useWorkshopStore((s) => s.seatedStoolId);
   const nearbyStoolId = useWorkshopStore((s) => s.nearbyStoolId);
   const nearbyZone = useWorkshopStore((s) => s.nearbyZone);
   const isNearGuide = useWorkshopStore((s) => s.isNearGuide);
   const nearbyBotId = useWorkshopStore((s) => s.nearbyBotId);
   const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
+  const setGiftCardOpen = useWorkshopStore((s) => s.setGiftCardOpen);
   const sitOnStool = useWorkshopStore((s) => s.sitOnStool);
   const standUpFromStool = useWorkshopStore((s) => s.standUpFromStool);
   const goToZone = useWorkshopStore((s) => s.goToZone);
@@ -305,6 +308,12 @@ export function MobileTouchControls() {
           soundEngine.playUiClick();
           sitOnStool(nearbyStoolId);
         },
+      };
+    } else if (isNearGiftCorner) {
+      primaryAction = {
+        label: 'Mở Quà 2026',
+        icon: <Gift className="w-4 h-4 shrink-0" />,
+        onPress: () => setGiftCardOpen(true),
       };
     } else if (isNearExitDoor) {
       primaryAction = {

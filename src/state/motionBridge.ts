@@ -109,6 +109,11 @@ export const OBSTACLES: ObstacleBox[] = [
   { id: 'bar_cart', minX: -9.3, maxX: -7.2, minZ: -4.7, maxZ: -3.25, topY: 0.94 },
   // Bottom-Left Studio Christmas Tree at [-6.3, 5.25]
   { id: 'christmas_tree', minX: -7.2, maxX: -5.4, minZ: 4.35, maxZ: 6.15 },
+  // Bottom-Right Studio Gift Box Cluster (jumpable & standable)
+  { id: 'gift_box_large', minX: 5.87, maxX: 7.63, minZ: 4.0, maxZ: 5.7, topY: 0.88 },
+  { id: 'gift_box_medium', minX: 4.75, maxX: 6.21, minZ: 4.23, maxZ: 5.67, topY: 0.58 },
+  { id: 'gift_box_tall', minX: 6.24, maxX: 7.66, minZ: 3.02, maxZ: 4.42, topY: 1.26 },
+  { id: 'gift_box_small', minX: 5.14, maxX: 6.3, minZ: 3.35, maxZ: 4.49, topY: 0.42 },
 ];
 
 export const STUDIO_PLATFORMS: PlatformSurface[] = [
@@ -118,6 +123,10 @@ export const STUDIO_PLATFORMS: PlatformSurface[] = [
   { id: 'showcase_table_top', minX: 5.42, maxX: 7.28, minZ: -1.0, maxZ: 1.9, topY: 0.85 },
   { id: 'showcase_riser_top', minX: 6.06, maxX: 6.88, minZ: -0.54, maxZ: 1.44, topY: 0.95 },
   { id: 'bar_cart_top', minX: -8.6, maxX: -7.36, minZ: -4.55, maxZ: -3.52, topY: 0.94 },
+  { id: 'gift_box_large_top', minX: 6.03, maxX: 7.47, minZ: 4.16, maxZ: 5.54, topY: 0.88 },
+  { id: 'gift_box_medium_top', minX: 4.91, maxX: 6.05, minZ: 4.39, maxZ: 5.51, topY: 0.58 },
+  { id: 'gift_box_tall_top', minX: 6.4, maxX: 7.5, minZ: 3.18, maxZ: 4.26, topY: 1.26 },
+  { id: 'gift_box_small_top', minX: 5.3, maxX: 6.14, minZ: 3.51, maxZ: 4.33, topY: 0.42 },
   ...STUDIO_STOOLS.map((stool) => ({
     id: `${stool.id}_top`,
     minX: stool.position[0] - 0.28,
@@ -854,6 +863,10 @@ export function detectNearbyBot(x: number, z: number): string | null {
 
 export function isNearStudioGuide(x: number, z: number): boolean {
   return Math.hypot(x - motionBridge.guidePos[0], z - motionBridge.guidePos[2]) <= 2.35;
+}
+
+export function isNearGiftCorner(x: number, z: number): boolean {
+  return x >= 4.2 && x <= 8.4 && z >= 2.95 && z <= 6.1;
 }
 
 export function isGardenSeatOccupiedByBot(seatId: string): boolean {

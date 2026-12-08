@@ -8,6 +8,7 @@ import {
   detectNearbyStool,
   detectNearbyZone,
   getSupportHeight,
+  isNearGiftCorner,
   isNearInteriorExit,
   isNearStudioGuide,
   motionBridge,
@@ -32,6 +33,7 @@ import { Avatar3D } from '../characters/Avatar3D';
 import { FragranceShelf3D } from './FragranceShelf3D';
 import { ShowcaseTable3D } from './ShowcaseTable3D';
 import { StudioDecor3D } from './StudioDecor3D';
+import { StudioGiftCorner3D } from './StudioGiftCorner3D';
 import { StudioGuide3D } from './StudioGuide3D';
 import { StudioTutorialGlow3D } from './StudioTutorialGlow3D';
 import { Workbenches3D } from './Workbenches3D';
@@ -55,6 +57,8 @@ export function WorkshopRoom() {
   const setNearExitDoor = useWorkshopStore((s) => s.setNearExitDoor);
   const setNearGuide = useWorkshopStore((s) => s.setNearGuide);
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
+  const setNearGiftCorner = useWorkshopStore((s) => s.setNearGiftCorner);
+  const setGiftCardOpen = useWorkshopStore((s) => s.setGiftCardOpen);
   const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
   const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
   const closeIdentityModal = useWorkshopStore((s) => s.closeIdentityModal);
@@ -85,6 +89,7 @@ export function WorkshopRoom() {
   const lastBotRef = useRef<string | null>(null);
   const lastExitDoorRef = useRef(false);
   const lastNearGuideRef = useRef(false);
+  const lastNearGiftRef = useRef(false);
 
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
   const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
@@ -92,6 +97,7 @@ export function WorkshopRoom() {
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
   const inspectedBotId = useWorkshopStore((s) => s.inspectedBotId);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
+  const isGiftCardOpen = useWorkshopStore((s) => s.isGiftCardOpen);
   const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
   const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
   const closeOnboarding = useWorkshopStore((s) => s.closeOnboarding);
@@ -112,6 +118,7 @@ export function WorkshopRoom() {
       inspectedDiffuserId ||
       inspectedBotId ||
       isGuideDialogueOpen ||
+      isGiftCardOpen ||
       isOnboardingOpen ||
       isZodiacRevealOpen
     ) {
@@ -125,6 +132,7 @@ export function WorkshopRoom() {
     inspectedDiffuserId,
     inspectedBotId,
     isGuideDialogueOpen,
+    isGiftCardOpen,
     isOnboardingOpen,
     isZodiacRevealOpen,
   ]);
@@ -165,6 +173,7 @@ export function WorkshopRoom() {
         openShowcaseInspect(null);
         openBotInspect(null);
         setGuideDialogueOpen(false);
+        setGiftCardOpen(false);
         if (useWorkshopStore.getState().isOnboardingOpen) closeOnboarding(true);
         setZodiacRevealOpen(false);
         standUpFromStool();
@@ -184,6 +193,7 @@ export function WorkshopRoom() {
         st.inspectedDiffuserId ||
         st.inspectedBotId ||
         st.isGuideDialogueOpen ||
+        st.isGiftCardOpen ||
         st.isOnboardingOpen ||
         st.isZodiacRevealOpen
       ) {
@@ -229,6 +239,8 @@ export function WorkshopRoom() {
             goToZone(st.nearbyZone);
           } else if (st.nearbyStoolId) {
             sitOnStool(st.nearbyStoolId);
+          } else if (st.isNearGiftCorner) {
+            setGiftCardOpen(true);
           } else if (st.isNearExitDoor) {
             exitStudioToCourtyard();
           }
@@ -531,6 +543,12 @@ export function WorkshopRoom() {
         lastNearGuideRef.current = detectedGuide;
         setNearGuide(detectedGuide);
       }
+
+      const detectedGiftCorner = isNearGiftCorner(px, pz);
+      if (detectedGiftCorner !== lastNearGiftRef.current) {
+        lastNearGiftRef.current = detectedGiftCorner;
+        setNearGiftCorner(detectedGiftCorner);
+      }
     } else {
       if (lastNearbyRef.current !== null) {
         lastNearbyRef.current = null;
@@ -551,6 +569,10 @@ export function WorkshopRoom() {
       if (lastNearGuideRef.current) {
         lastNearGuideRef.current = false;
         setNearGuide(false);
+      }
+      if (lastNearGiftRef.current) {
+        lastNearGiftRef.current = false;
+        setNearGiftCorner(false);
       }
     }
   });
@@ -702,6 +724,9 @@ export function WorkshopRoom() {
 
       {/* Rich Cozy Atelier Decor */}
       <StudioDecor3D />
+
+      {/* Bottom-Right Jumpable & Interactive 2026 Gift Box Cluster */}
+      <StudioGiftCorner3D />
 
       {/* 4-Bay Arched Fragrance Shelf */}
       <FragranceShelf3D />

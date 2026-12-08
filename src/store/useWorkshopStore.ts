@@ -110,6 +110,8 @@ interface WorkshopState {
   isNearExitDoor: boolean;
   isNearGuide: boolean;
   isGuideDialogueOpen: boolean;
+  isNearGiftCorner: boolean;
+  isGiftCardOpen: boolean;
   hasEnteredStudio: boolean;
   visitorProfile: VisitorProfile | null;
   recommendedZodiacId: ZodiacId | null;
@@ -193,6 +195,8 @@ interface WorkshopState {
   setNearExitDoor: (near: boolean) => void;
   setNearGuide: (near: boolean) => void;
   setGuideDialogueOpen: (open: boolean) => void;
+  setNearGiftCorner: (near: boolean) => void;
+  setGiftCardOpen: (open: boolean) => void;
   openOnboarding: () => void;
   closeOnboarding: (markCompleted?: boolean) => void;
   dismissStudioTutorial: () => void;
@@ -321,6 +325,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   isNearExitDoor: false,
   isNearGuide: false,
   isGuideDialogueOpen: false,
+  isNearGiftCorner: false,
+  isGiftCardOpen: false,
   hasEnteredStudio: false,
   visitorProfile: null,
   recommendedZodiacId: null,
@@ -463,6 +469,16 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   setNearExitDoor: (isNearExitDoor) => set({ isNearExitDoor }),
   setNearGuide: (isNearGuide) => set({ isNearGuide }),
   setGuideDialogueOpen: (isGuideDialogueOpen) => set({ isGuideDialogueOpen }),
+  setNearGiftCorner: (isNearGiftCorner) => set({ isNearGiftCorner }),
+  setGiftCardOpen: (open) => {
+    const currentlyOpen = get().isGiftCardOpen;
+    if (open) {
+      soundEngine.playSuccessFanfare();
+    } else if (currentlyOpen) {
+      soundEngine.playUiClick();
+    }
+    set({ isGiftCardOpen: open });
+  },
 
   openOnboarding: () =>
     set({
@@ -693,6 +709,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       isNearExitDoor: false,
       isNearGuide: false,
       isGuideDialogueOpen: false,
+      isNearGiftCorner: false,
+      isGiftCardOpen: false,
       isOnboardingOpen: false,
       seatedStoolId: null,
       seatedGardenSeatId: null,

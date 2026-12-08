@@ -6,6 +6,7 @@ import { BottomTrayBar } from './components/ui/hud/BottomTrayBar';
 import { BotLiveInspectModal } from './components/ui/modals/BotLiveInspectModal';
 import { CraftingBenchPanel } from './components/ui/workshop/CraftingBenchPanel';
 import { CourtyardMascotDialogueModal } from './components/ui/modals/CourtyardMascotDialogueModal';
+import { GiftGreetingModal } from './components/ui/modals/GiftGreetingModal';
 import { GuideDialogueModal } from './components/ui/modals/GuideDialogueModal';
 import { LoadingScreenOverlay } from './components/ui/screens/LoadingScreenOverlay';
 import { MobileTouchControls } from './components/ui/hud/MobileTouchControls';
@@ -170,6 +171,7 @@ export function App() {
           <ShowcaseInspectModal />
           <BotLiveInspectModal />
           <GuideDialogueModal />
+          <GiftGreetingModal />
           <VisitorOnboardingModal />
           <StudioStoryWhisper />
         </>
