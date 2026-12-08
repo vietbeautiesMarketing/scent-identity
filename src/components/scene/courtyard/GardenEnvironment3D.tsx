@@ -3,7 +3,13 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS, GraphicsTier } from '../../../utils/graphicsQuality';
-import { getGardenGravelTexture, getGardenGrassTexture } from '../../../utils/studioTextures';
+import {
+  getGardenGrassTexture,
+  getGardenGravelTexture,
+  getRoofTileTextures,
+  getStoneTrimTextures,
+  getStuccoPlasterTextures,
+} from '../../../utils/studioTextures';
 
 const ENVIRONMENT_URL = '/models/Miyako_Environment.glb';
 const SIGNBOARD_LOGO_URL = '/miyako-signboard-logo.jpg';
@@ -896,6 +902,10 @@ export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
     });
   }, []);
 
+  const stuccoTex = useMemo(() => getStuccoPlasterTextures(), []);
+  const roofTex = useMemo(() => getRoofTileTextures(), []);
+  const stoneTrimTex = useMemo(() => getStoneTrimTextures(), []);
+
   useEffect(() => {
     const glassMaterial = getTiledGlassMaterial();
 
@@ -936,6 +946,48 @@ export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
         return;
       }
 
+      if ((object.name === 'Env_Wall_Cream' || object.name === 'Env_Hero_Cream') && stuccoTex) {
+        ensureBoxProjectedUVs(object.geometry, 0.35);
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if (material instanceof THREE.MeshStandardMaterial) {
+            material.map = stuccoTex.map;
+            material.bumpMap = stuccoTex.bumpMap;
+            material.bumpScale = 0.025;
+            material.roughness = 0.88;
+            material.needsUpdate = true;
+          }
+        }
+      }
+
+      if ((object.name === 'Env_Roof_Coral' || object.name === 'Env_Hero_Roof') && roofTex) {
+        ensureBoxProjectedUVs(object.geometry, 0.48);
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if (material instanceof THREE.MeshStandardMaterial) {
+            material.map = roofTex.map;
+            material.bumpMap = roofTex.bumpMap;
+            material.bumpScale = 0.036;
+            material.roughness = 0.84;
+            material.needsUpdate = true;
+          }
+        }
+      }
+
+      if ((object.name === 'Env_Wall_Trim' || object.name === 'Env_Hero_Trim') && stoneTrimTex) {
+        ensureBoxProjectedUVs(object.geometry, 0.5);
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if (material instanceof THREE.MeshStandardMaterial) {
+            material.map = stoneTrimTex.map;
+            material.bumpMap = stoneTrimTex.bumpMap;
+            material.bumpScale = 0.018;
+            material.roughness = 0.82;
+            material.needsUpdate = true;
+          }
+        }
+      }
+
       if (object.name === 'Env_Lamp_Glow' || object.name === 'Env_Hero_Glow') {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const material of materials) {
@@ -965,7 +1017,7 @@ export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
         }
       }
     });
-  }, [scene, resolvedTier, gravelMaterial, grassMaterial]);
+  }, [scene, resolvedTier, gravelMaterial, grassMaterial, stuccoTex, roofTex, stoneTrimTex]);
 
   return (
     <group>

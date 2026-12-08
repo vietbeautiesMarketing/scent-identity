@@ -194,6 +194,16 @@ export function StudioCourtyard3D() {
   const lastNearDoorRef = useRef(false);
   const lastGardenSeatRef = useRef<string | null>(null);
   const lastCourtyardMascotRef = useRef<CourtyardMascotId | null>(null);
+  const prevTruckPosRef = useRef({
+    x: motionBridge.deliveryTruck.x,
+    z: motionBridge.deliveryTruck.z,
+  });
+
+  useEffect(() => {
+    return () => {
+      soundEngine.stopCourtyardAmbience();
+    };
+  }, []);
 
   const clearMovementKeys = () => {
     keysPressed.current = {};
@@ -454,7 +464,29 @@ export function StudioCourtyard3D() {
     motionBridge.playerRunning = motionBridge.playerMoving && running;
 
     if (motionBridge.playerMoving && !motionBridge.playerJumping && !blocked) {
-      soundEngine.playFootstep(motionBridge.playerRunning);
+      soundEngine.playFootstep(motionBridge.playerRunning, 'courtyard');
+    }
+
+    // Live environmental courtyard ambience: wind, Koi pond water & moving pickup truck
+    const truckDx = motionBridge.deliveryTruck.x - prevTruckPosRef.current.x;
+    const truckDz = motionBridge.deliveryTruck.z - prevTruckPosRef.current.z;
+    prevTruckPosRef.current.x = motionBridge.deliveryTruck.x;
+    prevTruckPosRef.current.z = motionBridge.deliveryTruck.z;
+    if (st.gamePhase === 'playing' && !st.isTransitioningArea) {
+      const distToTruck = Math.hypot(
+        motionBridge.playerPos[0] - motionBridge.deliveryTruck.x,
+        motionBridge.playerPos[2] - motionBridge.deliveryTruck.z
+      );
+      const truckProximity = Math.max(0, 1 - distToTruck / 11);
+      const truckDisp = Math.hypot(truckDx, truckDz);
+      const truckSpeed =
+        dt > 0 && truckDisp > 0.012 ? Math.min(1, truckDisp / (dt * 4.2)) : 0;
+      soundEngine.updateCourtyardAmbience({
+        truckSpeed,
+        truckProximity,
+      });
+    } else {
+      soundEngine.stopCourtyardAmbience();
     }
 
     if (blocked) {

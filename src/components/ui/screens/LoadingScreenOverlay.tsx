@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
-const INTRO_DURATION_MS = 4450;
+const INTRO_DURATION_MS = 8200;
 
 interface LoadingBeat {
   id: number;
@@ -54,9 +54,11 @@ const AMBIENT_SPARKS = [
 export function LoadingScreenOverlay() {
   const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
   const loadingMode = useWorkshopStore((s) => s.loadingMode);
+  const isIntroReady = useWorkshopStore((s) => s.isIntroReady);
   const transitionLabel = useWorkshopStore((s) => s.transitionLabel);
   const loadingSubtitle = useWorkshopStore((s) => s.loadingSubtitle);
   const loadingTipIndex = useWorkshopStore((s) => s.loadingTipIndex);
+  const dismissIntroLoading = useWorkshopStore((s) => s.dismissIntroLoading);
 
   const [progress, setProgress] = useState(0);
   const [manualBeat, setManualBeat] = useState<number | null>(null);
@@ -76,8 +78,8 @@ export function LoadingScreenOverlay() {
     const tick = (now: number) => {
       const elapsed = now - start;
       const linear = Math.min(1, elapsed / INTRO_DURATION_MS);
-      // Smooth ease-in-out progress 0 -> 100
-      const eased = 1 - Math.pow(1 - linear, 1.45);
+      // Smooth gentle progress 0 -> 100 so each of the 3 beats is comfortable to read
+      const eased = 1 - Math.pow(1 - linear, 1.1);
       setProgress(Math.round(eased * 100));
       if (linear < 1) {
         rafId = window.requestAnimationFrame(tick);
@@ -87,6 +89,18 @@ export function LoadingScreenOverlay() {
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
   }, [isTransitioningArea, isIntroMode]);
+
+  useEffect(() => {
+    if (!isTransitioningArea || !isIntroMode || !isIntroReady) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        dismissIntroLoading();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isTransitioningArea, isIntroMode, isIntroReady, dismissIntroLoading]);
 
   const autoBeat = progress < 34 ? 0 : progress < 68 ? 1 : 2;
   const activeBeatIdx = manualBeat ?? autoBeat;
@@ -332,6 +346,13 @@ export function LoadingScreenOverlay() {
             <span>Đang mở thế giới Miyako...</span>
             <span>{progress}%</span>
           </div>
+          <p
+            className={`mt-2 text-[11px] font-semibold text-stone-500 transition-opacity duration-300 ${
+              isIntroReady ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            Nhấn <kbd className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-black text-stone-700 border border-orange-200">Space</kbd> để bỏ qua
+          </p>
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { memo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { soundEngine } from '../../../audio/soundEngine';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
@@ -556,7 +557,21 @@ export const BotCat3D = memo(function BotCat3D() {
   });
 
   return (
-    <group ref={rootRef} position={[BOT_START_POS[0], 0.05, BOT_START_POS[1]]}>
+    <group
+      ref={rootRef}
+      position={[BOT_START_POS[0], 0.05, BOT_START_POS[1]]}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        soundEngine.playCatMeow();
+      }}
+    >
       <BotCatModel isWalking={isWalking} isCurled={isCurled} isPurring={isCurled} />
 
       <Html position={[0, 0.42, 0]} center zIndexRange={[2, 0]}>

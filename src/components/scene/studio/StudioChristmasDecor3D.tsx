@@ -2,6 +2,7 @@ import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { soundEngine } from '../../../audio/soundEngine';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS } from '../../../utils/graphicsQuality';
 import { SoftLightWashPlane, WarmGlowHalo } from './StudioLightEffects';
@@ -168,7 +169,20 @@ function StudioChristmasTree3D({
   }, [lightLevel]);
 
   return (
-    <group position={[-7.85, 0, 5.25]}>
+    <group
+      position={[-6.3, 0, 5.25]}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        soundEngine.playChristmasTreeChime();
+      }}
+    >
       {/* Soft Warm Floor Glow Under the Christmas Tree */}
       {lightLevel >= 2 && (
         <SoftLightWashPlane

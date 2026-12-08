@@ -78,15 +78,17 @@ function FramedPoster({
 
 function MiyakoBoutiqueSignboard({
   position,
+  scale = 1,
   lightLevel,
 }: {
   position: [number, number, number];
+  scale?: number;
   lightLevel: LightLevel;
 }) {
   const logoTex = useTexture('/miyako-signboard-logo.jpg');
 
   return (
-    <group position={position}>
+    <group position={position} scale={scale}>
       {/* Warm Backlit Glow Disc */}
       <mesh position={[0, 0, -0.02]} raycast={NO_RAYCAST}>
         <circleGeometry args={[0.88, 36]} />
@@ -726,20 +728,31 @@ export const StudioDecor3D = memo(function StudioDecor3D() {
 
   return (
     <group>
-      {/* Back-Wall Circular Miyako Home Signboard Centered Above Shelves */}
-      <MiyakoBoutiqueSignboard position={[0, 4.18, -5.62]} lightLevel={lightLevel} />
+      {/* Back-Wall Circular Miyako Home Signboard Centered Above Shelves (clear of top beam) */}
+      <MiyakoBoutiqueSignboard position={[0, 3.88, -5.54]} scale={0.84} lightLevel={lightLevel} />
 
-      {/* Draped Festoon String-Light Garlands (scaled by graphics tier) */}
+      {/* Draped Festoon String-Light Garlands (split on back wall so wires frame the logo cleanly) */}
       <FestoonStringLights
         zPos={-5.35}
         startX={-7.8}
-        endX={7.8}
-        baseY={4.08}
-        sagAmount={0.24}
-        bulbCount={lightLevel === 0 ? 9 : 17}
+        endX={-1.15}
+        baseY={4.25}
+        sagAmount={0.22}
+        bulbCount={lightLevel === 0 ? 5 : 8}
         lightLevel={lightLevel}
         animatedLights={animatedLights}
         phaseOffset={0}
+      />
+      <FestoonStringLights
+        zPos={-5.35}
+        startX={1.15}
+        endX={7.8}
+        baseY={4.25}
+        sagAmount={0.22}
+        bulbCount={lightLevel === 0 ? 5 : 8}
+        lightLevel={lightLevel}
+        animatedLights={animatedLights}
+        phaseOffset={0.8}
       />
       {lightLevel >= 1 && (
         <FestoonStringLights

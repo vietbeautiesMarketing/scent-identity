@@ -411,33 +411,74 @@ export function getPosterTexture(
   });
 }
 
-/** Minimalist pastel architectural window grid texture for low-poly city backdrop */
+/** Detailed architectural window grid + cornice + plaster texture for city backdrop buildings */
 export function getBuildingFacadeTexture(): THREE.CanvasTexture | null {
   return makeCanvasTexture(
     'city_facade',
-    256,
-    256,
+    512,
+    512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#FAF8F5';
       ctx.fillRect(0, 0, w, h);
+
+      // Subtle plaster grain
+      for (let i = 0; i < 650; i++) {
+        const s1 = Math.sin(i * 17.3) * 43758.5453;
+        const s2 = Math.sin(i * 53.7) * 43758.5453;
+        const gx = (s1 - Math.floor(s1)) * w;
+        const gy = (s2 - Math.floor(s2)) * h;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.4)' : 'rgba(150,140,130,0.08)';
+        ctx.fillRect(gx, gy, 2, 2);
+      }
 
       const cols = 4;
       const rows = 4;
-      const padX = 14;
-      const padY = 14;
+      const padX = 28;
+      const padY = 30;
       const winW = (w - padX * (cols + 1)) / cols;
       const winH = (h - padY * (rows + 1)) / rows;
 
       for (let r = 0; r < rows; r++) {
+        const rowTop = padY + r * (winH + padY);
+        // Subtle horizontal floor cornice band above each floor
+        ctx.fillStyle = 'rgba(180, 168, 154, 0.22)';
+        ctx.fillRect(0, rowTop - 16, w, 5);
+
         for (let c = 0; c < cols; c++) {
           const x = padX + c * (winW + padX);
-          const y = padY + r * (winH + padY);
-          const isWarmLit = (r * 3 + c) % 4 === 0;
-          ctx.fillStyle = isWarmLit ? '#FEF3C7' : '#E2E8F0';
+          const y = rowTop;
+          const isWarmLit = (r * 3 + c) % 4 === 0 || (r === 2 && c === 1);
+
+          // Window frame border
+          ctx.fillStyle = '#E6DFD5';
+          ctx.fillRect(x - 4, y - 4, winW + 8, winH + 8);
+
+          if (isWarmLit) {
+            const grad = ctx.createLinearGradient(x, y, x, y + winH);
+            grad.addColorStop(0, '#FEF08A');
+            grad.addColorStop(1, '#FDBA74');
+            ctx.fillStyle = grad;
+          } else {
+            const grad = ctx.createLinearGradient(x, y, x, y + winH);
+            grad.addColorStop(0, '#CBD5E1');
+            grad.addColorStop(1, '#E2E8F0');
+            ctx.fillStyle = grad;
+          }
           ctx.fillRect(x, y, winW, winH);
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x, y, winW, winH);
+
+          // Cross mullions
+          ctx.strokeStyle = 'rgba(255, 253, 249, 0.72)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(x + winW / 2, y);
+          ctx.lineTo(x + winW / 2, y + winH);
+          ctx.moveTo(x, y + winH * 0.48);
+          ctx.lineTo(x + winW, y + winH * 0.48);
+          ctx.stroke();
+
+          // Stone window sill below
+          ctx.fillStyle = '#D6CDC0';
+          ctx.fillRect(x - 6, y + winH + 2, winW + 12, 6);
         }
       }
     },
@@ -750,5 +791,249 @@ export function getSidewalkBrickTextures(): {
   map.anisotropy = 16;
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.anisotropy = 16;
+  return { map, bumpMap };
+}
+
+/** Seamless neutral cream stucco plaster + subtle stone-panel joint textures for exterior walls */
+export function getStuccoPlasterTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  const hash = (a: number, b: number) => {
+    const s = Math.sin(a * 73.1 + b * 37.9) * 43758.5453;
+    return s - Math.floor(s);
+  };
+
+  const map = makeCanvasTexture('stucco_plaster_map', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#F7F3EC';
+    ctx.fillRect(0, 0, w, h);
+
+    // Soft trowel plaster variations
+    for (let i = 0; i < 85; i++) {
+      const px = hash(i, 1) * w;
+      const py = hash(i, 2) * h;
+      const rad = 28 + hash(i, 3) * 52;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 253, 249, 0.35)' : 'rgba(218, 204, 188, 0.2)';
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const ox = px + dx * w;
+          const oy = py + dy * h;
+          if (ox < -90 || ox > w + 90 || oy < -90 || oy > h + 90) continue;
+          ctx.beginPath();
+          ctx.arc(ox, oy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Subtle architectural ashlar stone-panel course lines
+    ctx.strokeStyle = 'rgba(176, 158, 138, 0.22)';
+    ctx.lineWidth = 2;
+    for (let r = 1; r <= 4; r++) {
+      const y = (h / 4) * r - 1;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    for (let r = 0; r < 4; r++) {
+      const y0 = (h / 4) * r;
+      const y1 = y0 + h / 4;
+      const off = (r % 2) * (w / 4);
+      for (let c = 0; c < 2; c++) {
+        const x = (c * (w / 2) + off) % w;
+        ctx.beginPath();
+        ctx.moveTo(x, y0);
+        ctx.lineTo(x, y1);
+        ctx.stroke();
+      }
+    }
+
+    // Fine mineral speckles
+    for (let i = 0; i < 700; i++) {
+      const sx = hash(i, 5) * w;
+      const sy = hash(i, 6) * h;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.35)' : 'rgba(145,130,115,0.14)';
+      ctx.fillRect(sx, sy, 1.5, 1.5);
+    }
+  });
+
+  const bumpMap = makeCanvasTexture('stucco_plaster_bump', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = 'rgb(185, 185, 185)';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 85; i++) {
+      const px = hash(i, 1) * w;
+      const py = hash(i, 2) * h;
+      const rad = 24 + hash(i, 3) * 46;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(218,218,218,0.28)' : 'rgba(155,155,155,0.25)';
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const ox = px + dx * w;
+          const oy = py + dy * h;
+          if (ox < -90 || ox > w + 90 || oy < -90 || oy > h + 90) continue;
+          ctx.beginPath();
+          ctx.arc(ox, oy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Recessed panel joint grooves
+    ctx.strokeStyle = 'rgb(95, 95, 95)';
+    ctx.lineWidth = 3;
+    for (let r = 1; r <= 4; r++) {
+      const y = (h / 4) * r - 1;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    for (let r = 0; r < 4; r++) {
+      const y0 = (h / 4) * r;
+      const y1 = y0 + h / 4;
+      const off = (r % 2) * (w / 4);
+      for (let c = 0; c < 2; c++) {
+        const x = (c * (w / 2) + off) % w;
+        ctx.beginPath();
+        ctx.moveTo(x, y0);
+        ctx.lineTo(x, y1);
+        ctx.stroke();
+      }
+    }
+  });
+
+  if (!map || !bumpMap) return null;
+  map.anisotropy = 16;
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.anisotropy = 16;
+  return { map, bumpMap };
+}
+
+/** Seamless neutral shingle/roof-tile diffuse + bump map pair that multiplies with roof material colors */
+export function getRoofTileTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  const rows = 10;
+  const cols = 8;
+  const hash = (r: number, c: number, k: number) => {
+    const s = Math.sin((r + 1) * 61.3 + (c + 1) * 19.7 + k * 31.1) * 43758.5453;
+    return s - Math.floor(s);
+  };
+
+  const map = makeCanvasTexture('roof_tile_map', 512, 512, (ctx, w, h) => {
+    const tw = w / cols;
+    const th = h / rows;
+    ctx.fillStyle = '#EAE6E1';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let r = 0; r < rows; r++) {
+      const y = r * th;
+      const xOff = (r % 2) * (tw / 2);
+      for (let c = -1; c <= cols; c++) {
+        const wc = ((c % cols) + cols) % cols;
+        const x = c * tw + xOff;
+        if (x + tw < 0 || x > w) continue;
+
+        const v = Math.round(230 + hash(r, wc, 1) * 22);
+        ctx.fillStyle = `rgb(${v}, ${v - 4}, ${v - 7})`;
+        ctx.fillRect(x + 1, y + 1, tw - 2, th - 3);
+
+        // Top highlight & dark overlapping bottom lip
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.fillRect(x + 1, y + 1, tw - 2, 3);
+        ctx.fillStyle = 'rgba(65, 50, 45, 0.28)';
+        ctx.fillRect(x, y + th - 4, tw, 4);
+        ctx.fillStyle = 'rgba(80, 65, 58, 0.2)';
+        ctx.fillRect(x, y, 2, th);
+      }
+    }
+  });
+
+  const bumpMap = makeCanvasTexture('roof_tile_bump', 512, 512, (ctx, w, h) => {
+    const tw = w / cols;
+    const th = h / rows;
+    ctx.fillStyle = 'rgb(70, 70, 70)';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let r = 0; r < rows; r++) {
+      const y = r * th;
+      const xOff = (r % 2) * (tw / 2);
+      for (let c = -1; c <= cols; c++) {
+        const wc = ((c % cols) + cols) % cols;
+        const x = c * tw + xOff;
+        if (x + tw < 0 || x > w) continue;
+
+        const base = Math.round(185 + hash(r, wc, 2) * 28);
+        const grad = ctx.createLinearGradient(x, y, x, y + th);
+        grad.addColorStop(0, `rgb(${base - 35}, ${base - 35}, ${base - 35})`);
+        grad.addColorStop(0.85, `rgb(${base + 20}, ${base + 20}, ${base + 20})`);
+        grad.addColorStop(1, 'rgb(45, 45, 45)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x + 1.5, y, tw - 3, th);
+      }
+    }
+  });
+
+  if (!map || !bumpMap) return null;
+  map.anisotropy = 16;
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.anisotropy = 16;
+  return { map, bumpMap };
+}
+
+/** Seamless carved limestone / travertine trim textures for cornices and pilasters */
+export function getStoneTrimTextures(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  const hash = (a: number, b: number) => {
+    const s = Math.sin(a * 41.9 + b * 89.3) * 43758.5453;
+    return s - Math.floor(s);
+  };
+
+  const map = makeCanvasTexture('stone_trim_map', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#F3EFE9';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 350; i++) {
+      const sx = hash(i, 1) * w;
+      const sy = hash(i, 2) * h;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.32)' : 'rgba(130,115,100,0.14)';
+      ctx.fillRect(sx, sy, 2, 1.5);
+    }
+
+    ctx.strokeStyle = 'rgba(155, 140, 125, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(w / 2 + 1, 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(w / 2 + 1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
+  });
+
+  const bumpMap = makeCanvasTexture('stone_trim_bump', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = 'rgb(200, 200, 200)';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 250; i++) {
+      const sx = hash(i, 3) * w;
+      const sy = hash(i, 4) * h;
+      ctx.fillStyle = i % 2 === 0 ? 'rgb(225,225,225)' : 'rgb(160,160,160)';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+
+    ctx.strokeStyle = 'rgb(100, 100, 100)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1, 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(w / 2 + 1, 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
+    ctx.strokeRect(w / 2 + 1, h / 2 + 1, w / 2 - 2, h / 2 - 2);
+  });
+
+  if (!map || !bumpMap) return null;
+  map.anisotropy = 8;
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.anisotropy = 8;
   return { map, bumpMap };
 }

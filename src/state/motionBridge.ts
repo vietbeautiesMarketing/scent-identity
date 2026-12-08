@@ -107,8 +107,8 @@ export const OBSTACLES: ObstacleBox[] = [
   { id: 'showcase_table', minX: 5.18, maxX: 7.52, minZ: -1.24, maxZ: 2.14, topY: 0.85 },
   // Back-Left Fluted Counter at [-8.3, -4.05]
   { id: 'bar_cart', minX: -9.3, maxX: -7.2, minZ: -4.7, maxZ: -3.25, topY: 0.94 },
-  // Bottom-Left Studio Christmas Tree at [-7.85, 5.25]
-  { id: 'christmas_tree', minX: -8.75, maxX: -6.95, minZ: 4.35, maxZ: 6.15 },
+  // Bottom-Left Studio Christmas Tree at [-6.3, 5.25]
+  { id: 'christmas_tree', minX: -7.2, maxX: -5.4, minZ: 4.35, maxZ: 6.15 },
 ];
 
 export const STUDIO_PLATFORMS: PlatformSurface[] = [

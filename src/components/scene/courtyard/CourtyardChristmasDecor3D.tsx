@@ -2,6 +2,7 @@ import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { soundEngine } from '../../../audio/soundEngine';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS, GraphicsTier } from '../../../utils/graphicsQuality';
 
@@ -319,7 +320,21 @@ function ClimbingSanta3D({ animated }: { animated: boolean }) {
       </group>
 
       {/* Climbing Santa Figure Anchored at Roofline */}
-      <group position={[2.45, 5.08, 1.18]} scale={1.18}>
+      <group
+        position={[2.45, 5.08, 1.18]}
+        scale={1.18}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          soundEngine.playSleighJingle();
+        }}
+      >
         {animated ? <AnimatedSantaMotion /> : <SantaBodyAndSack />}
       </group>
     </group>

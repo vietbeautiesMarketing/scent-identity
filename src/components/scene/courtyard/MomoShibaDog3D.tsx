@@ -2,6 +2,7 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { soundEngine } from '../../../audio/soundEngine';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
@@ -594,7 +595,21 @@ export const MomoShibaDog3D = memo(function MomoShibaDog3D() {
   });
 
   return (
-    <group ref={rootRef} position={[0.85, 0.04, 5.2]}>
+    <group
+      ref={rootRef}
+      position={[0.85, 0.04, 5.2]}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        soundEngine.playDogBark();
+      }}
+    >
       <MomoShibaModel isSleeping={isSleeping} isWalking={isWalking} scale={1.15} />
 
       <Html position={[0, isSleeping ? 0.84 : 0.94, 0]} center zIndexRange={[2, 0]}>

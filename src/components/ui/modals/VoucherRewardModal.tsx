@@ -187,7 +187,7 @@ export function VoucherRewardModal() {
     openTimerRef.current = window.setTimeout(() => {
       openTimerRef.current = null;
       setOpeningVoucherId(null);
-      soundEngine.playSniffChime();
+      soundEngine.playGiftOpen();
       claimVoucher(voucherId);
     }, 620);
   };

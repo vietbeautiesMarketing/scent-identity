@@ -447,7 +447,7 @@ export function WorkshopRoom() {
     motionBridge.playerRunning = motionBridge.playerMoving && running;
 
     if (motionBridge.playerMoving && !motionBridge.playerJumping && activeZone === 'roam') {
-      soundEngine.playFootstep(motionBridge.playerRunning);
+      soundEngine.playFootstep(motionBridge.playerRunning, 'studio');
     }
 
     if (movementBlocked) {

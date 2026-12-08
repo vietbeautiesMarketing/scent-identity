@@ -373,7 +373,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   isMusicEnabled: true,
   isSfxEnabled: true,
-  musicVolume: 0.45,
+  musicVolume: 0.72,
   graphicsMode: initialSavedGraphicsMode,
   resolvedGraphicsTier: initialResolvedTier,
   autoDetectedTier: initialGraphicsDetection.tier,
@@ -386,7 +386,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     if (get().isTransitioningArea) return;
     clearIntroAutoDismissTimer();
     soundEngine.unlockAndStart();
-    soundEngine.playBottlePick();
+    soundEngine.playSleighJingle();
     set((state) => ({
       isTransitioningArea: true,
       loadingMode: 'intro',
@@ -438,7 +438,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
           isIntroReady: false,
         });
       }
-    }, 4600);
+    }, 8500);
   },
 
   dismissIntroLoading: () => {
@@ -614,7 +614,8 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   enterStudioInterior: () => {
     if (get().sceneArea === 'interior' || get().isTransitioningArea) return;
-    soundEngine.playSniffChime();
+    soundEngine.playDoorOpen();
+    soundEngine.stopCourtyardAmbience();
     set((state) => ({
       isTransitioningArea: true,
       loadingMode: 'transition',
@@ -666,7 +667,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   exitStudioToCourtyard: () => {
     if (get().sceneArea === 'courtyard' || get().isTransitioningArea) return;
-    soundEngine.playSniffChime();
+    soundEngine.playDoorOpen();
     set((state) => ({
       isTransitioningArea: true,
       loadingMode: 'transition',
@@ -800,7 +801,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   sitOnStool: (stoolId) => {
     const stool = STUDIO_STOOLS.find((s) => s.id === stoolId);
     if (!stool) return;
-    soundEngine.playUiClick();
+    soundEngine.playSitDown();
 
     const dist = Math.hypot(
       motionBridge.playerPos[0] - stool.position[0],
@@ -847,7 +848,11 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     set({ nearbyCourtyardMascotId }),
 
   openCourtyardMascotDialogue: (activeCourtyardMascotDialogue) => {
-    if (activeCourtyardMascotDialogue) {
+    if (activeCourtyardMascotDialogue === 'momo') {
+      soundEngine.playDogBark();
+    } else if (activeCourtyardMascotDialogue === 'bot') {
+      soundEngine.playCatMeow();
+    } else if (activeCourtyardMascotDialogue) {
       soundEngine.playChatPop();
     }
     set({ activeCourtyardMascotDialogue });
@@ -856,7 +861,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   sitOnGardenSeat: (seatId) => {
     const requested = GARDEN_SEATS.find((s) => s.id === seatId);
     if (!requested) return;
-    soundEngine.playUiClick();
+    soundEngine.playSitDown();
 
     let seat = requested;
     if (isGardenSeatOccupiedByBot(seat.id)) {
@@ -992,7 +997,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       missionId
     );
     if (!newlyCompleted) return;
-    soundEngine.playHeartLike();
+    soundEngine.playMissionComplete();
     set({ completedMissionIds: nextCompleted });
   },
 

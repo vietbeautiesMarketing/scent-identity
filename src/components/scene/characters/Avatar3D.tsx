@@ -189,6 +189,9 @@ function RiggedMascotGLB({
 
   const { actions } = useAnimations(sanitizedAnimations, modelRef);
 
+  const animWeightsRef = useRef({ Idle: 1, Walk: 0, Run: 0, Jump: 0 });
+  const lastPlayedJumpCountRef = useRef(0);
+
   const armBlendRef = useRef(0);
   const runElbowBlendRef = useRef(0);
   const smoothedPitchLRef = useRef(0);
@@ -226,53 +229,102 @@ function RiggedMascotGLB({
   }, [clonedScene, resolvedTier]);
 
   useEffect(() => {
-    const walkAction = actions['Walk'] ?? actions['Run'];
-    const runAction = actions['Run'];
     const idleAction = actions['Idle'];
+    const walkAction = actions['Walk'];
+    const runAction = actions['Run'];
     const jumpAction = actions['Jump'];
 
-    if (isJumping && !isSeated && jumpAction) {
-      walkAction?.fadeOut(0.08);
-      runAction?.fadeOut(0.08);
-      idleAction?.fadeOut(0.08);
-      jumpAction.reset();
+    for (const [name, action] of [
+      ['Idle', idleAction],
+      ['Walk', walkAction],
+      ['Run', runAction],
+    ] as const) {
+      if (!action) continue;
+      action.stopFading();
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      action.enabled = true;
+      action.paused = false;
+      action.setEffectiveWeight(name === 'Idle' ? 1 : 0);
+      action.play();
+    }
+
+    if (jumpAction) {
+      jumpAction.stopFading();
       jumpAction.setLoop(THREE.LoopOnce, 1);
       jumpAction.clampWhenFinished = true;
-      jumpAction.setEffectiveTimeScale(1.75).fadeIn(0.08).play();
-      return () => {
-        jumpAction.fadeOut(0.1);
-      };
+      jumpAction.enabled = true;
+      jumpAction.paused = false;
+      jumpAction.setEffectiveWeight(0);
     }
 
-    jumpAction?.fadeOut(0.12);
-
-    const targetAction =
-      isMoving && !isSeated
-        ? isRunning && runAction
-          ? runAction
-          : (walkAction ?? runAction ?? idleAction)
-        : (idleAction ?? walkAction);
-    const timeScale =
-      isMoving && !isSeated ? (isRunning && runAction ? 1.22 : 1.15) : 1;
-
-    for (const action of [idleAction, walkAction, runAction]) {
-      if (action && action !== targetAction) {
-        action.fadeOut(0.15);
-      }
-    }
-    if (targetAction) {
-      targetAction.setLoop(THREE.LoopRepeat, Infinity);
-      targetAction.reset().setEffectiveTimeScale(timeScale).fadeIn(0.15).play();
-    }
-
-    return () => {
-      targetAction?.fadeOut(0.15);
-    };
-  }, [actions, isMoving, isRunning, isSeated, isJumping, jumpCount]);
+    animWeightsRef.current = { Idle: 1, Walk: 0, Run: 0, Jump: 0 };
+  }, [actions]);
 
   useFrame((state, delta) => {
     const dt = Math.min(0.05, delta);
     const seatedNow = isLocalPlayer ? Boolean(motionBridge.playerSeatedStoolId) : isSeated;
+    const jumpingNow = isLocalPlayer ? motionBridge.playerJumping : isJumping;
+    const movingNow = isLocalPlayer ? motionBridge.playerMoving : isMoving;
+    const runningNow = isLocalPlayer ? motionBridge.playerRunning : isRunning;
+    const jumpCountNow = isLocalPlayer ? motionBridge.playerJumpCount : jumpCount;
+
+    const idleAction = actions['Idle'];
+    const walkAction = actions['Walk'];
+    const runAction = actions['Run'];
+    const jumpAction = actions['Jump'];
+
+    let desiredClip: 'Idle' | 'Walk' | 'Run' | 'Jump' = 'Idle';
+    if (jumpingNow && !seatedNow && jumpAction) {
+      desiredClip = 'Jump';
+      if (jumpCountNow !== lastPlayedJumpCountRef.current) {
+        lastPlayedJumpCountRef.current = jumpCountNow;
+        jumpAction.stopFading();
+        jumpAction.reset();
+        jumpAction.setLoop(THREE.LoopOnce, 1);
+        jumpAction.clampWhenFinished = true;
+        jumpAction.enabled = true;
+        jumpAction.paused = false;
+        jumpAction.setEffectiveTimeScale(1.75);
+        jumpAction.play();
+      }
+    } else if (movingNow && !seatedNow) {
+      if (runningNow && runAction) {
+        desiredClip = 'Run';
+      } else if (walkAction) {
+        desiredClip = 'Walk';
+      } else if (runAction) {
+        desiredClip = 'Run';
+      }
+    }
+
+    const blendRate = Math.min(1, dt * (desiredClip === 'Jump' ? 16 : 12));
+    const weights = animWeightsRef.current;
+    const clipEntries: Array<
+      ['Idle' | 'Walk' | 'Run' | 'Jump', THREE.AnimationAction | null | undefined, number, boolean]
+    > = [
+      ['Idle', idleAction, 1, true],
+      ['Walk', walkAction, 1.15, true],
+      ['Run', runAction, 1.22, true],
+      ['Jump', jumpAction, 1.75, false],
+    ];
+
+    for (const [key, action, timeScale, isLoop] of clipEntries) {
+      const targetW = key === desiredClip ? 1 : 0;
+      weights[key] = THREE.MathUtils.lerp(weights[key], targetW, blendRate);
+      if (weights[key] < 0.001) weights[key] = 0;
+      if (weights[key] > 0.999) weights[key] = 1;
+      if (!action) continue;
+
+      action.stopFading();
+      action.enabled = true;
+      action.paused = false;
+      action.setEffectiveTimeScale(timeScale);
+      action.setEffectiveWeight(weights[key]);
+      if (isLoop && weights[key] > 0.001 && !action.isRunning()) {
+        action.play();
+      }
+    }
+
     sitLegBlendRef.current = THREE.MathUtils.lerp(
       sitLegBlendRef.current,
       seatedNow ? 1 : 0,
@@ -586,9 +638,15 @@ export const Avatar3D = memo(function Avatar3D({
       }
     }
 
+    const prevSmoothX = smoothPos.current.x;
+    const prevSmoothZ = smoothPos.current.z;
     targetPosRef.current.set(livePos[0], livePos[1], livePos[2]);
     smoothPos.current.lerp(targetPosRef.current, Math.min(1, delta * 14));
     groupRef.current.position.copy(smoothPos.current);
+    const botStepDist = Math.hypot(
+      smoothPos.current.x - prevSmoothX,
+      smoothPos.current.z - prevSmoothZ
+    );
 
     let diff = liveRot - smoothRot.current;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -609,7 +667,8 @@ export const Avatar3D = memo(function Avatar3D({
       !isSeated &&
       (isLocalPlayer
         ? motionBridge.playerMoving
-        : Math.hypot(liveTarget[0] - livePos[0], liveTarget[2] - livePos[2]) > 0.12);
+        : Math.hypot(liveTarget[0] - livePos[0], liveTarget[2] - livePos[2]) > 0.12 ||
+          botStepDist > 0.002);
     const isRunning = isLocalPlayer && !isSeated && !isJumping && motionBridge.playerRunning && moving;
 
     if (moving !== lastMovingRef.current) {

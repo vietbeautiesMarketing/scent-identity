@@ -1,6 +1,7 @@
 import { Html, RoundedBox } from '@react-three/drei';
 import { memo } from 'react';
 import * as THREE from 'three';
+import { soundEngine } from '../../../audio/soundEngine';
 import { SCENT_NOTES } from '../../../data/scentNotes';
 import { MAIN_FAMILIES } from '../../../data/wheelConfig';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
@@ -44,6 +45,7 @@ function ShelfBottle3D({
       onPointerOver={(e) => {
         e.stopPropagation();
         onHover(note.id);
+        soundEngine.playHoverSparkle();
         document.body.style.cursor = 'pointer';
       }}
       onPointerOut={() => {
@@ -115,6 +117,154 @@ function ShelfBottle3D({
             {isSelected && <span className="text-pink-500">✓</span>}
           </div>
         </Html>
+      )}
+    </group>
+  );
+}
+
+function ShelfArchEmblem3D({ familyId }: { familyId: MainFamily }) {
+  return (
+    <group position={[0, 3.56, 0.02]}>
+      {/* Cream-Gold Medallion Relief Backing */}
+      <mesh position={[0, 0, -0.01]} receiveShadow>
+        <circleGeometry args={[0.35, 24]} />
+        <meshStandardMaterial color="#FFFDF8" roughness={0.68} />
+      </mesh>
+      <mesh castShadow>
+        <torusGeometry args={[0.36, 0.022, 10, 28]} />
+        <meshStandardMaterial color="#E2BA5E" roughness={0.28} metalness={0.78} />
+      </mesh>
+
+      {familyId === 'fresh' && (
+        <group position={[0, -0.02, 0.04]} rotation={[0, 0, -0.18]}>
+          {/* Curved Botanical Stem */}
+          <mesh position={[0, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.014, 0.018, 0.42, 8]} />
+            <meshStandardMaterial color="#2D7A4E" roughness={0.72} />
+          </mesh>
+          {/* 5 Sculpted Glossy Leaves */}
+          {[
+            [-0.085, -0.08, 0.02, 0.65],
+            [0.085, -0.03, 0.02, -0.65],
+            [-0.08, 0.07, 0.025, 0.58],
+            [0.08, 0.12, 0.025, -0.58],
+            [0, 0.21, 0.03, 0],
+          ].map(([lx, ly, lz, rz], idx) => (
+            <mesh
+              key={idx}
+              position={[lx, ly, lz]}
+              rotation={[0, 0, rz]}
+              scale={[0.85, 1.45, 0.45]}
+              castShadow
+            >
+              <sphereGeometry args={[0.068, 10, 8]} />
+              <meshStandardMaterial
+                color={idx % 2 === 0 ? '#34D399' : '#10B981'}
+                roughness={0.42}
+              />
+            </mesh>
+          ))}
+          {/* Dewdrop Accent */}
+          <mesh position={[-0.08, 0.1, 0.06]}>
+            <sphereGeometry args={[0.022, 8, 8]} />
+            <meshStandardMaterial color="#E0F2FE" emissive="#BAE6FD" emissiveIntensity={0.45} roughness={0.15} />
+          </mesh>
+        </group>
+      )}
+
+      {familyId === 'floral' && (
+        <group position={[0, 0, 0.04]}>
+          {/* 2 Tiny Leaves Behind Blossom */}
+          {[-0.16, 0.16].map((lx, i) => (
+            <mesh
+              key={i}
+              position={[lx, -0.12, -0.01]}
+              rotation={[0, 0, i === 0 ? 0.65 : -0.65]}
+              scale={[0.8, 1.35, 0.4]}
+            >
+              <sphereGeometry args={[0.068, 8, 8]} />
+              <meshStandardMaterial color="#6EE7B7" roughness={0.55} />
+            </mesh>
+          ))}
+          {/* 5 Plump Blush-Pink Petals */}
+          {[0, 1, 2, 3, 4].map((p) => {
+            const ang = (p / 5) * Math.PI * 2 + Math.PI / 2;
+            return (
+              <mesh
+                key={p}
+                position={[Math.cos(ang) * 0.125, Math.sin(ang) * 0.125, 0.015]}
+                rotation={[0, 0, ang - Math.PI / 2]}
+                scale={[0.92, 1.25, 0.5]}
+                castShadow
+              >
+                <sphereGeometry args={[0.092, 10, 8]} />
+                <meshStandardMaterial color={p % 2 === 0 ? '#F472B6' : '#F9A8D4'} roughness={0.45} />
+              </mesh>
+            );
+          })}
+          {/* Golden Blossom Stamen Center */}
+          <mesh position={[0, 0, 0.055]} castShadow>
+            <sphereGeometry args={[0.065, 10, 8]} />
+            <meshStandardMaterial color="#FBBF24" emissive="#FDE68A" emissiveIntensity={0.28} roughness={0.35} />
+          </mesh>
+        </group>
+      )}
+
+      {familyId === 'amber' && (
+        <group position={[0, 0, 0.04]}>
+          {/* Delicate Inner Gold Ring */}
+          <mesh position={[0, 0, -0.01]}>
+            <torusGeometry args={[0.21, 0.012, 8, 22]} />
+            <meshStandardMaterial color="#E5B95C" roughness={0.28} metalness={0.8} />
+          </mesh>
+          {/* Faceted Glowing Amber Honey Crystal */}
+          <mesh position={[0, 0.01, 0.025]} scale={[0.92, 1.3, 0.72]} castShadow>
+            <octahedronGeometry args={[0.15, 0]} />
+            <meshStandardMaterial
+              color="#F59E0B"
+              emissive="#FB923C"
+              emissiveIntensity={0.35}
+              roughness={0.2}
+              metalness={0.18}
+            />
+          </mesh>
+          {/* Flanking Honey Droplets */}
+          {[-0.16, 0.16].map((dx, i) => (
+            <mesh key={i} position={[dx, -0.07, 0.02]} scale={[0.8, 1.15, 0.8]}>
+              <sphereGeometry args={[0.042, 8, 8]} />
+              <meshStandardMaterial color="#FBBF24" roughness={0.25} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {familyId === 'woody' && (
+        <group position={[0, 0, 0.04]}>
+          {/* Warm Bark-Rimmed Cedar Wood Slice */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.2, 0.21, 0.065, 18]} />
+            <meshStandardMaterial color="#8B5E3C" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0, 0.035]}>
+            <circleGeometry args={[0.175, 18]} />
+            <meshStandardMaterial color="#E2C099" roughness={0.75} />
+          </mesh>
+          <mesh position={[0, 0, 0.038]}>
+            <torusGeometry args={[0.105, 0.008, 6, 18]} />
+            <meshStandardMaterial color="#B98B63" roughness={0.8} />
+          </mesh>
+          {/* Lush Moss Tuft Accent */}
+          {[
+            [0.11, -0.1, 0.05, 0.062, '#4ADE80'],
+            [0.17, -0.04, 0.045, 0.048, '#22C55E'],
+            [0.05, -0.14, 0.045, 0.045, '#86EFAC'],
+          ].map(([mx, my, mz, r, col], idx) => (
+            <mesh key={idx} position={[mx as number, my as number, mz as number]} castShadow>
+              <sphereGeometry args={[r as number, 8, 8]} />
+              <meshStandardMaterial color={col as string} roughness={0.82} />
+            </mesh>
+          ))}
+        </group>
       )}
     </group>
   );
@@ -722,15 +872,18 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
               </>
             )}
 
-            {/* Family Header Badge (hidden while shelf/bench modals are open) */}
+            {/* 3D Sculpted Family Emblem Mounted on Pastel Arch */}
+            <ShelfArchEmblem3D familyId={family.id} />
+
+            {/* Family Header Badge (text only; 3D emblem sits above it on the arch) */}
             {activeZone === 'roam' && (
-              <Html position={[0, 3.16, 0.05]} center zIndexRange={[5, 0]}>
+              <Html position={[0, 2.96, 0.05]} center zIndexRange={[5, 0]}>
                 <button
                   type="button"
                   onClick={() => goToZone('shelf')}
                   className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-extrabold text-studio-ink shadow-sm border border-stone-200/80 hover:scale-105 transition"
                 >
-                  {family.emoji} {family.labelVi} ({family.labelEn})
+                  {family.labelVi} ({family.labelEn})
                 </button>
               </Html>
             )}

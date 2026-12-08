@@ -464,6 +464,11 @@ export function CourtyardMascotDialogueModal() {
       return;
     }
     if (choice.next) {
+      if (activeMascot === 'momo') {
+        soundEngine.playDogBark();
+      } else if (activeMascot === 'bot') {
+        soundEngine.playCatMeow();
+      }
       setNodeId(choice.next);
     }
   };
