@@ -40,11 +40,11 @@ export function getOakFloorTexture(): THREE.CanvasTexture | null {
     512,
     512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#F5EBDC';
+      ctx.fillStyle = '#E8D6BC';
       ctx.fillRect(0, 0, w, h);
 
       const plankH = 64;
-      const shades = ['#F4E9D8', '#EFE2CE', '#F7EEE0', '#EBDDCA'];
+      const shades = ['#EAD8BE', '#E3CEB0', '#F0E1CA', '#DFC8A7'];
 
       for (let row = 0; row < h / plankH; row++) {
         const y = row * plankH;
@@ -54,27 +54,42 @@ export function getOakFloorTexture(): THREE.CanvasTexture | null {
           ctx.fillStyle = shades[(row * 3 + col + 4) % shades.length];
           ctx.fillRect(x, y, 256, plankH);
 
-          // Subtle wood grain strokes
-          ctx.strokeStyle = 'rgba(186, 152, 114, 0.16)';
-          ctx.lineWidth = 1.5;
-          for (let g = 10; g < plankH; g += 14) {
+          // Warm wood grain strokes
+          ctx.strokeStyle = 'rgba(164, 126, 86, 0.24)';
+          ctx.lineWidth = 1.6;
+          for (let g = 9; g < plankH; g += 13) {
             ctx.beginPath();
             ctx.moveTo(x + 4, y + g);
             ctx.bezierCurveTo(
               x + 80,
-              y + g + (g % 2 === 0 ? 3 : -3),
+              y + g + (g % 2 === 0 ? 3.5 : -3.5),
               x + 170,
-              y + g - (g % 2 === 0 ? 2 : -2),
+              y + g - (g % 2 === 0 ? 2.5 : -2.5),
               x + 252,
               y + g
             );
             ctx.stroke();
           }
 
-          // Plank seam
-          ctx.strokeStyle = 'rgba(165, 130, 92, 0.25)';
+          // Subtle organic wood knot
+          if ((row + col) % 3 === 0) {
+            ctx.fillStyle = 'rgba(148, 108, 68, 0.16)';
+            ctx.beginPath();
+            ctx.ellipse(x + 76 + (row % 2) * 80, y + 32, 9, 4.5, 0.12, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Plank seam + bevel highlight
+          ctx.strokeStyle = 'rgba(142, 104, 68, 0.34)';
           ctx.lineWidth = 2;
           ctx.strokeRect(x, y, 256, plankH);
+
+          ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x + 2, y + 2);
+          ctx.lineTo(x + 254, y + 2);
+          ctx.stroke();
         }
       }
     },
@@ -141,12 +156,12 @@ export function getWainscotWallTexture(): THREE.CanvasTexture | null {
     512,
     512,
     (ctx, w, h) => {
-      // Upper plaster wall
-      ctx.fillStyle = '#FFFDF9';
+      // Upper warm linen plaster wall
+      ctx.fillStyle = '#FAF2E6';
       ctx.fillRect(0, 0, w, h);
 
       // Subtle warm plaster dot texture
-      ctx.fillStyle = 'rgba(220, 200, 175, 0.14)';
+      ctx.fillStyle = 'rgba(198, 170, 138, 0.18)';
       for (let y = 16; y < h * 0.62; y += 28) {
         for (let x = 16; x < w; x += 32) {
           ctx.beginPath();
@@ -157,26 +172,72 @@ export function getWainscotWallTexture(): THREE.CanvasTexture | null {
 
       // Lower fluted wainscoting band
       const dadoY = Math.floor(h * 0.62);
-      ctx.fillStyle = '#F7EFE4';
+      ctx.fillStyle = '#EFE3D2';
       ctx.fillRect(0, dadoY, w, h - dadoY);
 
       // Vertical beadboard grooves
       for (let x = 0; x < w; x += 24) {
-        ctx.fillStyle = 'rgba(212, 185, 152, 0.28)';
+        ctx.fillStyle = 'rgba(188, 156, 118, 0.34)';
         ctx.fillRect(x, dadoY + 12, 3, h - dadoY - 12);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.fillStyle = 'rgba(255, 252, 245, 0.68)';
         ctx.fillRect(x + 3, dadoY + 12, 2, h - dadoY - 12);
       }
 
       // Chair rail molding trim
-      ctx.fillStyle = '#E6CCA9';
+      ctx.fillStyle = '#D8B78E';
       ctx.fillRect(0, dadoY - 6, w, 14);
-      ctx.fillStyle = '#D5B58E';
+      ctx.fillStyle = '#C49F74';
       ctx.fillRect(0, dadoY + 8, w, 4);
     },
     4,
     1
   );
+}
+
+/** Boutique terracotta-cream woven runner rug for Studio entrance corridor */
+export function getRunnerRugTexture(): THREE.CanvasTexture | null {
+  return makeCanvasTexture('rug_runner', 384, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#FAF0E2';
+    ctx.fillRect(0, 0, w, h);
+
+    // Outer warm terracotta-peach border
+    ctx.strokeStyle = '#FDBA74';
+    ctx.lineWidth = 22;
+    ctx.strokeRect(20, 22, w - 40, h - 44);
+
+    // Inner deep espresso-gold accent pinstripe
+    ctx.strokeStyle = '#C27848';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(36, 38, w - 72, h - 76);
+
+    // Geometric diamond runner medallions
+    const centersY = [118, 256, 394];
+    for (const cy of centersY) {
+      ctx.fillStyle = '#FFE4D6';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, cy - 52);
+      ctx.lineTo(w / 2 + 58, cy);
+      ctx.lineTo(w / 2, cy + 52);
+      ctx.lineTo(w / 2 - 58, cy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#F97316';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = '#FDE68A';
+      ctx.beginPath();
+      ctx.arc(w / 2, cy, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle woven textile ribs
+    ctx.fillStyle = 'rgba(180, 140, 100, 0.08)';
+    for (let y = 0; y < h; y += 6) {
+      ctx.fillRect(0, y, w, 2);
+    }
+  });
 }
 
 /** Gen Z tufted wavy/patterned rug texture */

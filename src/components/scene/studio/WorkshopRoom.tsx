@@ -24,6 +24,7 @@ import {
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import {
   getOakFloorTexture,
+  getRunnerRugTexture,
   getTuftedRugTexture,
   getWainscotWallTexture,
 } from '../../../utils/studioTextures';
@@ -62,6 +63,7 @@ export function WorkshopRoom() {
   const centerRugTex = useMemo(() => getTuftedRugTexture('center'), []);
   const shelfRugTex = useMemo(() => getTuftedRugTexture('shelf'), []);
   const showcaseRugTex = useMemo(() => getTuftedRugTexture('showcase'), []);
+  const runnerRugTex = useMemo(() => getRunnerRugTexture(), []);
   const localAvatar = useMemo(
     () => ({
       skinHex: '#FDE4CF',
@@ -570,7 +572,7 @@ export function WorkshopRoom() {
         <meshStandardMaterial color="#E9DFD1" roughness={0.88} />
       </RoundedBox>
 
-      {/* Pale Cream-Ivory Tiled Studio Floor */}
+      {/* Honey-Oak Wood Plank Studio Floor */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, 1.0]}
@@ -578,7 +580,7 @@ export function WorkshopRoom() {
         onClick={handleFloorClick}
       >
         <planeGeometry args={[20.2, 13.8]} />
-        <meshStandardMaterial map={floorTex ?? undefined} color="#FAF6F0" roughness={0.82} />
+        <meshStandardMaterial map={floorTex ?? undefined} color="#FFF8EE" roughness={0.78} />
       </mesh>
 
       {/* Tufted Pastel Rugs grounding each studio zone */}
@@ -590,6 +592,15 @@ export function WorkshopRoom() {
       >
         <circleGeometry args={[2.6, 48]} />
         <meshStandardMaterial map={centerRugTex ?? undefined} roughness={0.95} />
+      </mesh>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0.005, 3.35]}
+        receiveShadow
+        onClick={handleFloorClick}
+      >
+        <planeGeometry args={[2.35, 3.3]} />
+        <meshStandardMaterial map={runnerRugTex ?? undefined} roughness={0.94} />
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
@@ -667,6 +678,12 @@ export function WorkshopRoom() {
         <RoundedBox args={[1.42, 0.028, 0.54]} radius={0.01} position={[0, 0.004, -0.14]} receiveShadow>
           <meshStandardMaterial color="#FFF7ED" roughness={0.95} />
         </RoundedBox>
+        {[-0.95, 0.95].map((bx, bi) => (
+          <mesh key={bi} position={[bx, 0.02, 0.26]} receiveShadow>
+            <boxGeometry args={[0.12, 0.015, 0.23]} />
+            <meshStandardMaterial color="#E5B95C" roughness={0.32} metalness={0.72} />
+          </mesh>
+        ))}
         {isNearExitDoor && (
           <mesh position={[0, 0.02, -0.14]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.58, 0.72, 28]} />

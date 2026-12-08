@@ -101,6 +101,7 @@ export function WorkshopCanvas() {
   const sceneArea = useWorkshopStore((s) => s.sceneArea);
   const cfg = GRAPHICS_PRESETS[resolvedTier];
   const isCourtyard = sceneArea === 'courtyard';
+  const isHighTier = resolvedTier === 'high' || resolvedTier === 'ultra';
 
   return (
     <div className="fixed inset-0 w-full h-full">
@@ -118,27 +119,43 @@ export function WorkshopCanvas() {
         <color attach="background" args={[isCourtyard ? '#171C36' : '#FAF2E8']} />
         <fog attach="fog" args={isCourtyard ? ['#1A203D', 24, 62] : ['#FAF2E8', 26, 56]} />
 
-        {/* Cozy Twilight Moonlight in Courtyard vs Sunlit Warm Studio Lighting */}
+        {/* Cozy Twilight Moonlight in Courtyard vs Sunlit Warm Boutique Studio Lighting */}
         <ambientLight
           intensity={
-            isCourtyard ? (cfg.shadows ? 0.36 : 0.5) : cfg.shadows ? 0.72 : 0.96
+            isCourtyard
+              ? cfg.shadows
+                ? 0.36
+                : 0.5
+              : cfg.shadows
+                ? isHighTier
+                  ? 0.44
+                  : 0.52
+                : 0.8
           }
-          color={isCourtyard ? '#A5B8FF' : '#FFF7ED'}
+          color={isCourtyard ? '#A5B8FF' : '#FFEED6'}
         />
         <hemisphereLight
           args={
             isCourtyard
               ? ['#3F5291', '#2B1F2E', cfg.shadows ? 0.46 : 0.6]
-              : ['#FFFDF9', '#F5D0FE', cfg.shadows ? 0.65 : 0.78]
+              : ['#FFF9EE', '#E4C3A3', cfg.shadows ? (isHighTier ? 0.46 : 0.54) : 0.68]
           }
         />
         <directionalLight
           key={`${cfg.shadowMapSize}_${sceneArea}`}
           position={isCourtyard ? [-10, 15, 11] : [-6, 11, 7]}
           intensity={
-            isCourtyard ? (cfg.shadows ? 0.62 : 0.5) : cfg.shadows ? 1.32 : 1.05
+            isCourtyard
+              ? cfg.shadows
+                ? 0.62
+                : 0.5
+              : cfg.shadows
+                ? isHighTier
+                  ? 1.18
+                  : 1.36
+                : 1.12
           }
-          color={isCourtyard ? '#C7DCFF' : '#FFF3D6'}
+          color={isCourtyard ? '#C7DCFF' : '#FFE8BE'}
           castShadow={cfg.shadows}
           shadow-mapSize-width={cfg.shadowMapSize}
           shadow-mapSize-height={cfg.shadowMapSize}
@@ -151,10 +168,30 @@ export function WorkshopCanvas() {
           shadow-bias={isCourtyard ? -0.0006 : -0.0004}
           shadow-normalBias={isCourtyard ? 0.03 : 0.012}
         />
-        {!isCourtyard && cfg.enablePointLights && (
+        {!isCourtyard && cfg.studioPointLightCount === 3 && (
           <>
-            <pointLight position={[0, 3.6, -3.5]} intensity={0.85} color="#FCE7F3" distance={13} />
-            <pointLight position={[6.35, 3.0, 0.45]} intensity={0.75} color="#FEF3C7" distance={10} />
+            <pointLight position={[0, 3.6, -3.5]} intensity={0.78} color="#FFE0AD" distance={14} decay={2} />
+            <pointLight position={[0, 3.1, -0.6]} intensity={0.56} color="#FFE6BE" distance={10} decay={2} />
+            <pointLight position={[6.35, 3.0, 0.45]} intensity={0.62} color="#FDE8C4" distance={10} decay={2} />
+          </>
+        )}
+        {!isCourtyard && cfg.studioPointLightCount === 5 && (
+          <>
+            <pointLight position={[0, 3.6, -3.5]} intensity={0.58} color="#FFE0AD" distance={14} decay={2} />
+            <pointLight position={[0, 3.1, -0.6]} intensity={0.44} color="#FFE6BE" distance={10} decay={2} />
+            <pointLight position={[6.35, 3.0, 0.45]} intensity={0.48} color="#FDE8C4" distance={10} decay={2} />
+            <pointLight position={[-6.2, 3.0, -1.6]} intensity={0.38} color="#FFE6BE" distance={11} decay={2} />
+            <pointLight position={[0, 2.8, 4.4]} intensity={0.34} color="#FFE0AD" distance={10} decay={2} />
+          </>
+        )}
+        {!isCourtyard && cfg.studioPointLightCount >= 6 && (
+          <>
+            <pointLight position={[-3.6, 3.55, -3.6]} intensity={0.46} color="#FFE0AD" distance={11} decay={2} />
+            <pointLight position={[3.6, 3.55, -3.6]} intensity={0.46} color="#FFE0AD" distance={11} decay={2} />
+            <pointLight position={[0, 3.1, -0.6]} intensity={0.44} color="#FFE6BE" distance={10} decay={2} />
+            <pointLight position={[6.4, 3.0, 0.45]} intensity={0.48} color="#FDE8C4" distance={10} decay={2} />
+            <pointLight position={[-6.4, 3.0, -1.2]} intensity={0.38} color="#FFE6BE" distance={11} decay={2} />
+            <pointLight position={[0, 2.75, 4.6]} intensity={0.34} color="#FFE0AD" distance={10} decay={2} />
           </>
         )}
 
@@ -196,7 +233,7 @@ export function WorkshopCanvas() {
                 {/* Golden French Window Softbox on Left */}
                 <Lightformer
                   form="rect"
-                  intensity={2.4}
+                  intensity={1.7}
                   color="#FFFBEB"
                   position={[-8, 3, -0.5]}
                   rotation={[0, Math.PI / 2, 0]}
@@ -205,7 +242,7 @@ export function WorkshopCanvas() {
                 {/* Overhead Cream-Blush Studio Ceiling Bounce */}
                 <Lightformer
                   form="ring"
-                  intensity={1.5}
+                  intensity={1.15}
                   color="#FFFDF9"
                   position={[0, 8, 0]}
                   rotation={[Math.PI / 2, 0, 0]}
@@ -214,7 +251,7 @@ export function WorkshopCanvas() {
                 {/* Soft Lavender Fill Strip */}
                 <Lightformer
                   form="rect"
-                  intensity={1.1}
+                  intensity={0.9}
                   color="#EDE9FE"
                   position={[6, 4, 5]}
                   rotation={[0, -Math.PI / 3, 0]}
@@ -222,10 +259,10 @@ export function WorkshopCanvas() {
                 />
                 {(resolvedTier === 'high' || resolvedTier === 'ultra') && (
                   <>
-                    {/* Crisp Specular Rim for Crystal Glass & Gold Collars */}
+                    {/* Gentle Specular Rim for Crystal Glass & Gold Collars */}
                     <Lightformer
                       form="rect"
-                      intensity={2.2}
+                      intensity={1.05}
                       color="#FCE7F3"
                       position={[2, 3.5, 6]}
                       rotation={[0, Math.PI, 0]}
@@ -233,7 +270,7 @@ export function WorkshopCanvas() {
                     />
                     <Lightformer
                       form="rect"
-                      intensity={1.8}
+                      intensity={0.85}
                       color="#FEF3C7"
                       position={[0, 3.5, -5]}
                       scale={[10, 1.8, 1]}
@@ -243,7 +280,7 @@ export function WorkshopCanvas() {
                 {resolvedTier === 'ultra' && (
                   <Lightformer
                     form="rect"
-                    intensity={1.6}
+                    intensity={0.8}
                     color="#FFEDD5"
                     position={[0, 6.5, 2]}
                     rotation={[Math.PI / 2, 0, 0]}

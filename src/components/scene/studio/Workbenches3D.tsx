@@ -85,6 +85,67 @@ function TabletopProps({ liquidColorHex }: { liquidColorHex: string }) {
           </mesh>
         ))}
       </group>
+
+      {/* Warm Amber Jar Candle at Back-Left of Main Bench */}
+      <group position={[-0.78, 0.84, -0.32]}>
+        <mesh position={[0, 0.055, 0]} castShadow>
+          <cylinderGeometry args={[0.055, 0.052, 0.11, 14]} />
+          <meshStandardMaterial color="#B45309" roughness={0.25} transparent opacity={0.82} />
+        </mesh>
+        <mesh position={[0, 0.125, 0]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshStandardMaterial color="#FEF08A" emissive="#FB923C" emissiveIntensity={1.6} />
+        </mesh>
+      </group>
+
+      {/* Mini Ceramic Brass Mortar & Pestle on Back-Center-Right */}
+      <group position={[0.42, 0.84, -0.34]}>
+        <mesh position={[0, 0.042, 0]} castShadow>
+          <cylinderGeometry args={[0.06, 0.042, 0.085, 14]} />
+          <meshStandardMaterial color="#FAF3E9" roughness={0.7} />
+        </mesh>
+        <mesh position={[0.02, 0.085, 0]} rotation={[0.2, 0, -0.45]}>
+          <cylinderGeometry args={[0.014, 0.01, 0.11, 8]} />
+          <meshStandardMaterial color="#D6B08C" roughness={0.65} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function BotBenchProps({ seed = 0 }: { seed?: number }) {
+  return (
+    <group>
+      {/* Open Formula Card + Gold Tray */}
+      <group position={[-0.44, 0.798, 0.22]} rotation={[0, seed === 0 ? 0.2 : -0.18, 0]}>
+        <RoundedBox args={[0.22, 0.014, 0.15]} radius={0.005} castShadow>
+          <meshStandardMaterial color="#FFFDF9" roughness={0.85} />
+        </RoundedBox>
+        <mesh position={[0, 0.009, 0]}>
+          <boxGeometry args={[0.16, 0.003, 0.02]} />
+          <meshStandardMaterial color="#F97316" roughness={0.6} />
+        </mesh>
+      </group>
+      {/* Two Sample Oil Bottles */}
+      <mesh position={[0.42, 0.85, -0.2]} castShadow>
+        <cylinderGeometry args={[0.036, 0.038, 0.11, 10]} />
+        <meshStandardMaterial color={seed === 0 ? '#86EFAC' : '#FBCFE8'} roughness={0.3} />
+      </mesh>
+      <mesh position={[0.52, 0.84, -0.1]} castShadow>
+        <cylinderGeometry args={[0.034, 0.036, 0.095, 10]} />
+        <meshStandardMaterial color={seed === 0 ? '#FDE68A' : '#DDD6FE'} roughness={0.3} />
+      </mesh>
+      {/* Warm Tea-Light Candle */}
+      <group position={[-0.45, 0.798, -0.02]}>
+        <mesh position={[0, 0.03, 0]} castShadow>
+          <cylinderGeometry args={[0.04, 0.04, 0.06, 12]} />
+          <meshStandardMaterial color="#1C1626" roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.07, 0]}>
+          <sphereGeometry args={[0.018, 8, 8]} />
+          <meshStandardMaterial color="#FEF08A" emissive="#FB923C" emissiveIntensity={1.5} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -234,11 +295,12 @@ export function Workbenches3D() {
             <meshStandardMaterial color="#D7B384" roughness={0.75} />
           </mesh>
         ))}
-        {/* Small ceramic reed holder */}
+        {/* Small ceramic reed holder + artisan props */}
         <mesh position={[-0.48, 0.85, -0.22]} castShadow>
           <cylinderGeometry args={[0.05, 0.045, 0.12, 12]} />
           <meshStandardMaterial color="#DCFCE7" roughness={0.75} />
         </mesh>
+        <BotBenchProps seed={0} />
         {bots[0] && (
           <ReedDiffuser3D
             design={bots[0].activeDesign}
@@ -272,6 +334,7 @@ export function Workbenches3D() {
           <cylinderGeometry args={[0.05, 0.045, 0.12, 12]} />
           <meshStandardMaterial color="#EDE9FE" roughness={0.75} />
         </mesh>
+        <BotBenchProps seed={1} />
         {bots[1] && (
           <ReedDiffuser3D
             design={bots[1].activeDesign}

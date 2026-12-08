@@ -27,6 +27,7 @@ import { BotCat3D } from '../characters/BotCat3D';
 import { CourtyardDeliveryTruck3D } from './CourtyardDeliveryTruck3D';
 import { CourtyardKoiPond3D } from './CourtyardKoiPond3D';
 import { CourtyardNightAmbience3D } from './CourtyardNightAmbience3D';
+import { CourtyardChristmasDecor3D } from './CourtyardChristmasDecor3D';
 import { CourtyardSidewalk3D } from './CourtyardSidewalk3D';
 import { GardenEnvironment3D } from './GardenEnvironment3D';
 import { MomoShibaDog3D } from './MomoShibaDog3D';
@@ -580,6 +581,9 @@ export function StudioCourtyard3D() {
 
       {/* Evening atmosphere: moon, stars, warm lamp glow halos, ground pools, festoon lights & fireflies */}
       <CourtyardNightAmbience3D />
+
+      {/* Festive Noel decorations: climbing Santa on roof, snow, wreaths, snowman & falling snow */}
+      <CourtyardChristmasDecor3D />
 
       {/* Periodic orange tabby cat strolling through the garden & sidewalk */}
       <OrangeCat3D />
