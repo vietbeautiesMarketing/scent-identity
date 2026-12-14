@@ -2,6 +2,56 @@ import { DurableObject } from 'cloudflare:workers';
 
 export interface Env {
   STUDIO_ROOM: DurableObjectNamespace<StudioRoom>;
+  DB?: D1Database;
+}
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+async function saveCreationToD1(
+  db: D1Database | undefined,
+  diffuser: Record<string, unknown>,
+  roomId: string
+): Promise<void> {
+  if (!db) return;
+  const id = typeof diffuser.id === 'string' ? diffuser.id.trim() : '';
+  if (!id) return;
+  const creatorName =
+    typeof diffuser.creatorName === 'string'
+      ? diffuser.creatorName.slice(0, 40)
+      : 'Khách Miyako';
+  const challengeId =
+    typeof diffuser.challengeId === 'string' ? diffuser.challengeId : null;
+  const challengeScore =
+    typeof diffuser.challengeScore === 'number' && Number.isFinite(diffuser.challengeScore)
+      ? Math.round(diffuser.challengeScore)
+      : null;
+  const createdAt =
+    typeof diffuser.createdAt === 'number' && Number.isFinite(diffuser.createdAt)
+      ? Math.round(diffuser.createdAt)
+      : Date.now();
+  const payloadJson = JSON.stringify(diffuser);
+  if (payloadJson.length > 32768) return;
+
+  await db
+    .prepare(
+      `INSERT OR REPLACE INTO creations (
+        id, room_id, creator_name, challenge_id, challenge_score, created_at, payload_json
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+    )
+    .bind(
+      id,
+      normalizeRoomId(roomId),
+      creatorName,
+      challengeId,
+      challengeScore,
+      createdAt,
+      payloadJson
+    )
+    .run();
 }
 
 const MAX_PLAYERS_PER_ROOM = 16;
@@ -353,10 +403,16 @@ export class StudioRoom extends DurableObject<Env> {
 
       case 'creation': {
         if (typeof data.diffuser !== 'object' || data.diffuser === null) return;
+        const diffuserObj = data.diffuser as Record<string, unknown>;
         this.broadcast(ws, {
           type: 'creation',
-          diffuser: data.diffuser,
+          diffuser: diffuserObj,
         });
+        try {
+          await saveCreationToD1(this.env.DB, diffuserObj, state.roomId);
+        } catch {
+          // Keep WebSocket broadcast resilient if D1 is not bound yet.
+        }
       }
     }
   }
@@ -380,11 +436,88 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
     if (url.pathname === '/health') {
       return Response.json(
-        { ok: true, service: 'miyako-multiplayer' },
-        { headers: { 'Access-Control-Allow-Origin': '*' } }
+        { ok: true, service: 'miyako-multiplayer', d1Configured: Boolean(env.DB) },
+        { headers: CORS_HEADERS }
       );
+    }
+
+    if (url.pathname === '/api/creations' && request.method === 'GET') {
+      if (!env.DB) {
+        return Response.json({ items: [] }, { headers: CORS_HEADERS });
+      }
+      const rawLimit = Number(url.searchParams.get('limit') || 24);
+      const limit = Math.max(1, Math.min(50, Number.isFinite(rawLimit) ? rawLimit : 24));
+      try {
+        const { results } = await env.DB.prepare(
+          'SELECT payload_json FROM creations ORDER BY created_at DESC LIMIT ?1'
+        )
+          .bind(limit)
+          .all<{ payload_json: string }>();
+        const items = (results || [])
+          .map((row) => {
+            try {
+              return JSON.parse(row.payload_json) as Record<string, unknown>;
+            } catch {
+              return null;
+            }
+          })
+          .filter((item): item is Record<string, unknown> => item !== null);
+        return Response.json({ items }, { headers: CORS_HEADERS });
+      } catch {
+        return Response.json({ items: [] }, { headers: CORS_HEADERS });
+      }
+    }
+
+    if (url.pathname === '/api/leaderboard' && request.method === 'GET') {
+      const challengeId = url.searchParams.get('challengeId')?.trim() || '';
+      if (!env.DB || !challengeId) {
+        return Response.json({ items: [] }, { headers: CORS_HEADERS });
+      }
+      const rawLimit = Number(url.searchParams.get('limit') || 10);
+      const limit = Math.max(1, Math.min(30, Number.isFinite(rawLimit) ? rawLimit : 10));
+      try {
+        const { results } = await env.DB.prepare(
+          `SELECT payload_json FROM creations
+           WHERE challenge_id = ?1 AND challenge_score IS NOT NULL
+           ORDER BY challenge_score DESC, created_at DESC
+           LIMIT ?2`
+        )
+          .bind(challengeId, limit)
+          .all<{ payload_json: string }>();
+        const items = (results || [])
+          .map((row) => {
+            try {
+              return JSON.parse(row.payload_json) as Record<string, unknown>;
+            } catch {
+              return null;
+            }
+          })
+          .filter((item): item is Record<string, unknown> => item !== null);
+        return Response.json({ items }, { headers: CORS_HEADERS });
+      } catch {
+        return Response.json({ items: [] }, { headers: CORS_HEADERS });
+      }
+    }
+
+    if (url.pathname === '/api/creations' && request.method === 'POST') {
+      try {
+        const body = (await request.json()) as {
+          roomId?: string;
+          diffuser?: Record<string, unknown>;
+        };
+        if (body?.diffuser && typeof body.diffuser === 'object') {
+          await saveCreationToD1(env.DB, body.diffuser, body.roomId || 'public-1');
+        }
+        return Response.json({ ok: true }, { headers: CORS_HEADERS });
+      } catch {
+        return Response.json({ ok: false }, { status: 400, headers: CORS_HEADERS });
+      }
     }
 
     if (url.pathname.startsWith('/rooms/')) {

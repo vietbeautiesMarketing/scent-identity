@@ -24,6 +24,10 @@ import {
 } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import {
+  INTERIOR_TARGET_POPULATION,
+  selectVisibleBots,
+} from '../../../utils/hybridBots';
+import {
   getOakFloorTexture,
   getRunnerRugTexture,
   getTuftedRugTexture,
@@ -46,6 +50,12 @@ export function WorkshopRoom() {
   const drops = useWorkshopStore((s) => s.drops);
   const bots = useWorkshopStore((s) => s.bots);
   const remotePlayers = useWorkshopStore((s) => s.remotePlayers);
+  const interiorRemotePlayers = remotePlayers.filter((p) => p.sceneArea === 'interior');
+  const visibleBots = selectVisibleBots(
+    bots,
+    interiorRemotePlayers.length,
+    INTERIOR_TARGET_POPULATION
+  );
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
   const activeZone = useWorkshopStore((s) => s.activeZone);
@@ -755,8 +765,8 @@ export function WorkshopRoom() {
       {/* First-Time Interactive Glowing Tutorial Beacon & Trail */}
       <StudioTutorialGlow3D />
 
-      {/* 4 Autonomous Gen Z Bots (clicking opens live crafting peek!) */}
-      {bots.map((bot) => (
+      {/* Hybrid Autonomous Gen Z Bots (hidden progressively as real players join) */}
+      {visibleBots.map((bot) => (
         <Avatar3D
           key={bot.id}
           participantId={bot.id}
@@ -770,9 +780,7 @@ export function WorkshopRoom() {
       ))}
 
       {/* Remote Online Players in Interior */}
-      {remotePlayers
-        .filter((p) => p.sceneArea === 'interior')
-        .map((player) => (
+      {interiorRemotePlayers.map((player) => (
           <Avatar3D
             key={player.id}
             participantId={player.id}

@@ -23,7 +23,9 @@ import { LocalBotPresenceService } from '../services/presence/LocalBotPresenceSe
 import { GardenBotService } from '../services/presence/GardenBotService';
 import {
   CloudflareMultiplayerClient,
+  fetchPersistedCreations,
   MultiplayerStatus,
+  persistCreationToServer,
 } from '../services/presence/CloudflareMultiplayerClient';
 import {
   CHAT_COOLDOWN_MS,
@@ -1020,6 +1022,22 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
     multiplayerClient.connect(get().roomId, buildProfilePayload());
 
+    void fetchPersistedCreations(24).then((persisted) => {
+      if (persisted.length === 0) return;
+      set((state) => {
+        const seen = new Set(state.showcaseItems.map((item) => item.id));
+        const merged = [...state.showcaseItems];
+        for (const item of persisted) {
+          if (item?.id && !seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        }
+        merged.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+        return { showcaseItems: merged.slice(0, 30) };
+      });
+    });
+
     const moveIntervalId =
       typeof window !== 'undefined'
         ? window.setInterval(() => {
@@ -1570,6 +1588,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     presenceService.publishCreation(created);
     presenceService.sendPlayerCelebrationReaction(created);
     multiplayerClient.sendCreation(created);
+    void persistCreationToServer(created, get().roomId);
 
     set((prev) => ({
       activeZone: 'roam',

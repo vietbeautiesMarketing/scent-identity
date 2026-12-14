@@ -41,6 +41,46 @@ function readWsBaseUrl(): string {
   return typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
 }
 
+function readHttpBaseUrl(): string {
+  const wsUrl = readWsBaseUrl();
+  if (!wsUrl) return '';
+  if (wsUrl.startsWith('wss://')) return `https://${wsUrl.slice('wss://'.length)}`;
+  if (wsUrl.startsWith('ws://')) return `http://${wsUrl.slice('ws://'.length)}`;
+  return wsUrl;
+}
+
+/** Fetches persisted diffuser creations from Cloudflare D1 via the Worker HTTP API. */
+export async function fetchPersistedCreations(limit = 24): Promise<CraftedDiffuser[]> {
+  const baseUrl = readHttpBaseUrl();
+  if (!baseUrl || typeof fetch !== 'function') return [];
+  try {
+    const res = await fetch(`${baseUrl}/api/creations?limit=${limit}`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { items?: CraftedDiffuser[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Persists a newly crafted diffuser to Cloudflare D1 (fire-and-forget safe). */
+export async function persistCreationToServer(
+  diffuser: CraftedDiffuser,
+  roomId: string
+): Promise<void> {
+  const baseUrl = readHttpBaseUrl();
+  if (!baseUrl || typeof fetch !== 'function') return;
+  try {
+    await fetch(`${baseUrl}/api/creations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomId: normalizeRoomId(roomId), diffuser }),
+    });
+  } catch {
+    // Keep crafting flow resilient if offline
+  }
+}
+
 function syncRemotePlayerMotionBridge(player: WorkshopParticipant): void {
   const area = player.sceneArea === 'interior' ? 'interior' : 'courtyard';
   const entry = {

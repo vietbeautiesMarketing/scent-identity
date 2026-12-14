@@ -15,5 +15,12 @@
       "tag": "v1",
       "new_sqlite_classes": ["StudioRoom"]
     }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "miyako-studio-db",
+      "database_id": "0b521193-8aa7-4aef-9bbb-37ca0fc8fd66"
+    }
   ]
 }

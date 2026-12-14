@@ -22,6 +22,10 @@ import {
   CourtyardMascotId,
   useWorkshopStore,
 } from '../../../store/useWorkshopStore';
+import {
+  COURTYARD_TARGET_POPULATION,
+  selectVisibleBots,
+} from '../../../utils/hybridBots';
 import { Avatar3D } from '../characters/Avatar3D';
 import { BotCat3D } from '../characters/BotCat3D';
 import { CourtyardDeliveryTruck3D } from './CourtyardDeliveryTruck3D';
@@ -210,6 +214,14 @@ export function StudioCourtyard3D() {
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
   const gardenBots = useWorkshopStore((s) => s.gardenBots);
   const remotePlayers = useWorkshopStore((s) => s.remotePlayers);
+  const courtyardRemotePlayers = remotePlayers.filter(
+    (p) => (p.sceneArea ?? 'courtyard') === 'courtyard'
+  );
+  const visibleGardenBots = selectVisibleBots(
+    gardenBots,
+    courtyardRemotePlayers.length,
+    COURTYARD_TARGET_POPULATION
+  );
   const localAvatar = useMemo(
     () => ({
       skinHex: '#FDE4CF',
@@ -748,8 +760,8 @@ export function StudioCourtyard3D() {
         motionSource="garden"
       />
 
-      {/* 3 Autonomous Garden Bots strolling & sharing benches */}
-      {gardenBots.map((bot) => (
+      {/* Hybrid Autonomous Garden Bots (hidden progressively as real players join) */}
+      {visibleGardenBots.map((bot) => (
         <Avatar3D
           key={bot.id}
           participantId={bot.id}
@@ -763,9 +775,7 @@ export function StudioCourtyard3D() {
       ))}
 
       {/* Remote Online Players in Courtyard */}
-      {remotePlayers
-        .filter((p) => (p.sceneArea ?? 'courtyard') === 'courtyard')
-        .map((player) => (
+      {courtyardRemotePlayers.map((player) => (
           <Avatar3D
             key={player.id}
             participantId={player.id}
