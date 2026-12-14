@@ -243,6 +243,7 @@ export function StudioCourtyard3D() {
   const enterStudioInterior = useWorkshopStore((s) => s.enterStudioInterior);
 
   const keysPressed = useRef<Record<string, boolean>>({});
+  const shiftHeldRef = useRef(false);
   const moveVelRef = useRef({ x: 0, z: 0 });
   const targetRingRef = useRef<THREE.Mesh>(null);
   const lastNearDoorRef = useRef(false);
@@ -261,6 +262,7 @@ export function StudioCourtyard3D() {
 
   const clearMovementKeys = () => {
     keysPressed.current = {};
+    shiftHeldRef.current = false;
     motionBridge.playerRunning = false;
   };
 
@@ -326,6 +328,7 @@ export function StudioCourtyard3D() {
 
       if (e.code === 'Space') {
         e.preventDefault();
+        shiftHeldRef.current = e.shiftKey;
         if (document.activeElement instanceof HTMLButtonElement) {
           document.activeElement.blur();
         }
@@ -362,12 +365,13 @@ export function StudioCourtyard3D() {
       }
 
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift') {
-        keysPressed.current[e.code === 'ShiftRight' ? 'ShiftRight' : 'ShiftLeft'] = true;
+        shiftHeldRef.current = true;
         return;
       }
 
       if (MOVE_CODES.has(e.code)) {
         e.preventDefault();
+        shiftHeldRef.current = e.shiftKey;
         motionBridge.playerPath = [];
         motionBridge.pendingSeatStoolId = null;
         if (motionBridge.playerSeatedStoolId) {
@@ -380,14 +384,10 @@ export function StudioCourtyard3D() {
     const onKeyUp = (e: KeyboardEvent) => {
       const code = e.code;
       if (code === 'ShiftLeft' || code === 'ShiftRight' || e.key === 'Shift') {
-        keysPressed.current['ShiftLeft'] = false;
-        keysPressed.current['ShiftRight'] = false;
+        shiftHeldRef.current = false;
         return;
       }
-      if (!e.shiftKey) {
-        keysPressed.current['ShiftLeft'] = false;
-        keysPressed.current['ShiftRight'] = false;
-      }
+      shiftHeldRef.current = e.shiftKey;
       if (MOVE_CODES.has(code)) {
         keysPressed.current[code] = false;
       }
@@ -441,7 +441,7 @@ export function StudioCourtyard3D() {
     const ti = motionBridge.touchInput;
     const joyMag = !blocked ? Math.hypot(ti.moveX, ti.moveZ) : 0;
     const joyActive = joyMag > 0.08;
-    const shiftHeld = !blocked && Boolean(k['ShiftLeft'] || k['ShiftRight']);
+    const shiftHeld = !blocked && shiftHeldRef.current;
     const running = !blocked && (shiftHeld || ti.sprint || joyMag > 0.85);
     let speed = running ? COURTYARD_RUN_SPEED : COURTYARD_WALK_SPEED;
     let mx = 0;
@@ -675,6 +675,9 @@ export function StudioCourtyard3D() {
   const handleWalkClick = (e: ThreeEvent<MouseEvent>) => {
     if (gamePhase !== 'playing' || isTransitioningArea) return;
     if (performance.now() - motionBridge.cameraControl.lastCameraSwipeAt < 250) {
+      return;
+    }
+    if (Object.values(keysPressed.current).some(Boolean)) {
       return;
     }
     e.stopPropagation();
