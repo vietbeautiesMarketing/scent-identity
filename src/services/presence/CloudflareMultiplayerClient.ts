@@ -212,6 +212,10 @@ export class CloudflareMultiplayerClient {
     return readWsBaseUrl().length > 0;
   }
 
+  isConnected(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
   connect(roomId: string, initialProfile: MultiplayerProfilePayload): void {
     const baseUrl = readWsBaseUrl();
     this.disconnect();

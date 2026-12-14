@@ -93,6 +93,7 @@ export function WorkshopRoom() {
   const localHeldNoteIds = useMemo(() => drops.map((d) => d.noteId), [drops]);
 
   const keysPressed = useRef<Record<string, boolean>>({});
+  const moveVelRef = useRef({ x: 0, z: 0 });
   const stuckTimerRef = useRef(0);
   const targetRingRef = useRef<THREE.Mesh>(null);
   const lastNearbyRef = useRef<NearbyStationZone>(null);
@@ -276,22 +277,19 @@ export function WorkshopRoom() {
           goToZone('roam');
         }
         keysPressed.current[code] = true;
-        if (e.shiftKey) {
-          keysPressed.current['ShiftLeft'] = true;
-        }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       const code = e.code;
-      if (code === 'ShiftLeft' || code === 'ShiftRight') {
-        keysPressed.current[code] = false;
-        return;
-      }
-      if (e.key === 'Shift') {
+      if (code === 'ShiftLeft' || code === 'ShiftRight' || e.key === 'Shift') {
         keysPressed.current['ShiftLeft'] = false;
         keysPressed.current['ShiftRight'] = false;
         return;
+      }
+      if (!e.shiftKey) {
+        keysPressed.current['ShiftLeft'] = false;
+        keysPressed.current['ShiftRight'] = false;
       }
       if (MOVE_CODES.has(code)) {
         keysPressed.current[code] = false;
@@ -396,8 +394,11 @@ export function WorkshopRoom() {
         mx = rMx;
         mz = rMz;
       }
-      const rawX = motionBridge.playerPos[0] + mx * speed * dt;
-      const rawZ = motionBridge.playerPos[2] + mz * speed * dt;
+      const accelAlpha = 1 - Math.exp(-18 * dt);
+      moveVelRef.current.x = THREE.MathUtils.lerp(moveVelRef.current.x, mx * speed, accelAlpha);
+      moveVelRef.current.z = THREE.MathUtils.lerp(moveVelRef.current.z, mz * speed, accelAlpha);
+      const rawX = motionBridge.playerPos[0] + moveVelRef.current.x * dt;
+      const rawZ = motionBridge.playerPos[2] + moveVelRef.current.z * dt;
       const [nx, nz] = resolveObstacleCollision(rawX, rawZ, motionBridge.playerJumpY);
 
       motionBridge.playerPos[0] = nx;
@@ -407,6 +408,8 @@ export function WorkshopRoom() {
       motionBridge.playerRotY = Math.atan2(mx, mz);
       motionBridge.playerMoving = true;
     } else if (motionBridge.playerPath.length > 0) {
+      moveVelRef.current.x = 0;
+      moveVelRef.current.z = 0;
       const nextWp = motionBridge.playerPath[0];
       const dx = nextWp[0] - motionBridge.playerPos[0];
       const dz = nextWp[1] - motionBridge.playerPos[2];
@@ -465,7 +468,30 @@ export function WorkshopRoom() {
       }
     } else {
       stuckTimerRef.current = 0;
-      motionBridge.playerMoving = false;
+      if (movementBlocked) {
+        moveVelRef.current.x = 0;
+        moveVelRef.current.z = 0;
+        motionBridge.playerMoving = false;
+      } else {
+        const decelAlpha = 1 - Math.exp(-22 * dt);
+        moveVelRef.current.x = THREE.MathUtils.lerp(moveVelRef.current.x, 0, decelAlpha);
+        moveVelRef.current.z = THREE.MathUtils.lerp(moveVelRef.current.z, 0, decelAlpha);
+        const velMag = Math.hypot(moveVelRef.current.x, moveVelRef.current.z);
+        if (velMag < 0.04) {
+          moveVelRef.current.x = 0;
+          moveVelRef.current.z = 0;
+          motionBridge.playerMoving = false;
+        } else {
+          const rawX = motionBridge.playerPos[0] + moveVelRef.current.x * dt;
+          const rawZ = motionBridge.playerPos[2] + moveVelRef.current.z * dt;
+          const [nx, nz] = resolveObstacleCollision(rawX, rawZ, motionBridge.playerJumpY);
+          motionBridge.playerPos[0] = nx;
+          motionBridge.playerPos[2] = nz;
+          motionBridge.playerTarget[0] = nx;
+          motionBridge.playerTarget[2] = nz;
+          motionBridge.playerMoving = velMag >= 0.08;
+        }
+      }
     }
 
     motionBridge.playerRunning = motionBridge.playerMoving && running;
@@ -483,9 +509,12 @@ export function WorkshopRoom() {
         motionBridge.playerJumpY,
         'interior'
       );
-      const { landed } = stepPlayerJump(dt, supportY);
+      const { landed, autoJumped } = stepPlayerJump(dt, supportY);
       if (landed) {
         soundEngine.playLand();
+      }
+      if (autoJumped) {
+        soundEngine.playJump();
       }
       if (!motionBridge.playerSeatedStoolId) {
         const [safeX, safeZ] = resolveObstacleCollision(

@@ -183,4 +183,40 @@ describe('motionBridge jump & 3D platform physics', () => {
     expect(motionBridge.playerJumpVelY).toBe(0);
     expect(motionBridge.playerJumpLandingTimer).toBe(0);
   });
+
+  it('buffers a slightly early Space press and auto-jumps immediately on landing', () => {
+    triggerPlayerJump();
+    let landedAndAutoJumped = false;
+
+    for (let i = 0; i < 80; i++) {
+      // Simulate pressing Space right before touching down
+      if (motionBridge.playerJumpVelY < 0 && motionBridge.playerJumpY < 0.25) {
+        expect(triggerPlayerJump()).toBe(false);
+      }
+      const res = stepPlayerJump(0.02, 0);
+      if (res.landed && res.autoJumped) {
+        landedAndAutoJumped = true;
+        break;
+      }
+    }
+
+    expect(landedAndAutoJumped).toBe(true);
+    expect(motionBridge.playerJumping).toBe(true);
+    expect(motionBridge.playerJumpCount).toBe(2);
+  });
+
+  it('allows coyote-time jump shortly after stepping off a platform', () => {
+    motionBridge.playerJumpY = 0.84;
+    stepPlayerJump(0.016, 0.84);
+    expect(motionBridge.playerCoyoteTimer).toBeGreaterThan(0);
+
+    // Step off platform onto floor (supportY = 0)
+    stepPlayerJump(0.02, 0);
+    expect(motionBridge.playerJumping).toBe(true);
+    expect(motionBridge.playerJumpVelY).toBeLessThan(0);
+
+    // Pressing jump within coyote window succeeds
+    expect(triggerPlayerJump()).toBe(true);
+    expect(motionBridge.playerJumpVelY).toBe(PLAYER_JUMP_VELOCITY);
+  });
 });

@@ -662,6 +662,9 @@ export const Avatar3D = memo(function Avatar3D({
         const posAlpha = 1 - Math.exp(-12 * dt);
         smoothPos.current.lerp(targetPosRef.current, posAlpha);
       }
+    } else if (isLocalPlayer) {
+      targetPosRef.current.set(livePos[0], livePos[1], livePos[2]);
+      smoothPos.current.lerp(targetPosRef.current, 1 - Math.exp(-24 * dt));
     } else {
       targetPosRef.current.set(livePos[0], livePos[1], livePos[2]);
       smoothPos.current.lerp(targetPosRef.current, Math.min(1, delta * 14));
@@ -676,7 +679,11 @@ export const Avatar3D = memo(function Avatar3D({
     let diff = liveRot - smoothRot.current;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const rotAlpha = isRemote ? 1 - Math.exp(-14 * dt) : Math.min(1, delta * 12);
+    const rotAlpha = isLocalPlayer
+      ? 1 - Math.exp(-18 * dt)
+      : isRemote
+        ? 1 - Math.exp(-14 * dt)
+        : Math.min(1, delta * 12);
     smoothRot.current += diff * rotAlpha;
     groupRef.current.rotation.y = smoothRot.current;
 
@@ -707,25 +714,27 @@ export const Avatar3D = memo(function Avatar3D({
       moving &&
       (isLocalPlayer ? motionBridge.playerRunning : Boolean(botMotion?.isRunning));
 
-    if (moving !== lastMovingRef.current) {
-      lastMovingRef.current = moving;
-      setIsMovingState(moving);
-    }
-    if (isRunning !== lastRunningRef.current) {
-      lastRunningRef.current = isRunning;
-      setIsRunningState(isRunning);
-    }
-    if (isSeated !== lastSeatedRef.current) {
-      lastSeatedRef.current = isSeated;
-      setIsSeatedState(isSeated);
-    }
-    if (isJumping !== lastJumpingRef.current) {
-      lastJumpingRef.current = isJumping;
-      setIsJumpingState(isJumping);
-    }
-    if (jumpCount !== lastJumpCountRef.current) {
-      lastJumpCountRef.current = jumpCount;
-      setJumpCountState(jumpCount);
+    if (!isLocalPlayer) {
+      if (moving !== lastMovingRef.current) {
+        lastMovingRef.current = moving;
+        setIsMovingState(moving);
+      }
+      if (isRunning !== lastRunningRef.current) {
+        lastRunningRef.current = isRunning;
+        setIsRunningState(isRunning);
+      }
+      if (isSeated !== lastSeatedRef.current) {
+        lastSeatedRef.current = isSeated;
+        setIsSeatedState(isSeated);
+      }
+      if (isJumping !== lastJumpingRef.current) {
+        lastJumpingRef.current = isJumping;
+        setIsJumpingState(isJumping);
+      }
+      if (jumpCount !== lastJumpCountRef.current) {
+        lastJumpCountRef.current = jumpCount;
+        setJumpCountState(jumpCount);
+      }
     }
 
     if (isLocalPlayer && isJumping) {

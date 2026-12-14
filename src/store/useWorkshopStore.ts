@@ -1050,6 +1050,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     const moveIntervalId =
       typeof window !== 'undefined'
         ? window.setInterval(() => {
+            if (!multiplayerClient.isConnected()) return;
             const p = buildProfilePayload();
             multiplayerClient.sendMove(
               p.position,

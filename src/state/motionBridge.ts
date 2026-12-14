@@ -203,6 +203,8 @@ export const motionBridge = {
   playerJumpVelY: 0,
   playerJumping: false,
   playerJumpLandingTimer: 0,
+  playerJumpBufferTimer: 0,
+  playerCoyoteTimer: 0,
   playerJumpCount: 0,
   playerSeatedStoolId: null as string | null,
   pendingSeatStoolId: null as string | null,
@@ -375,7 +377,10 @@ export function getSupportHeight(
 }
 
 export function triggerPlayerJump(): boolean {
-  if (motionBridge.playerJumping) {
+  const canCoyoteJump =
+    motionBridge.playerCoyoteTimer > 0 && motionBridge.playerJumpVelY <= 0;
+  if (motionBridge.playerJumping && !canCoyoteJump) {
+    motionBridge.playerJumpBufferTimer = 0.12;
     return false;
   }
   motionBridge.playerSeatedStoolId = null;
@@ -383,15 +388,28 @@ export function triggerPlayerJump(): boolean {
   motionBridge.playerJumping = true;
   motionBridge.playerJumpVelY = PLAYER_JUMP_VELOCITY;
   motionBridge.playerJumpY = Math.max(motionBridge.playerJumpY, 0.001);
+  motionBridge.playerJumpBufferTimer = 0;
+  motionBridge.playerCoyoteTimer = 0;
   motionBridge.playerJumpCount += 1;
   return true;
 }
 
-export function stepPlayerJump(dt: number, supportY = 0): { landed: boolean } {
+export function stepPlayerJump(
+  dt: number,
+  supportY = 0
+): { landed: boolean; autoJumped?: boolean } {
   const safeDt = Math.max(0, Math.min(0.05, dt));
   motionBridge.playerJumpLandingTimer = Math.max(
     0,
     motionBridge.playerJumpLandingTimer - safeDt
+  );
+  motionBridge.playerJumpBufferTimer = Math.max(
+    0,
+    motionBridge.playerJumpBufferTimer - safeDt
+  );
+  motionBridge.playerCoyoteTimer = Math.max(
+    0,
+    motionBridge.playerCoyoteTimer - safeDt
   );
 
   if (!motionBridge.playerJumping) {
@@ -401,6 +419,7 @@ export function stepPlayerJump(dt: number, supportY = 0): { landed: boolean } {
     } else {
       motionBridge.playerJumpY = supportY;
       motionBridge.playerGroundY = supportY;
+      motionBridge.playerCoyoteTimer = 0.09;
       return { landed: false };
     }
   }
@@ -414,6 +433,10 @@ export function stepPlayerJump(dt: number, supportY = 0): { landed: boolean } {
     motionBridge.playerJumping = false;
     motionBridge.playerJumpLandingTimer = 0.14;
     motionBridge.playerGroundY = supportY;
+    if (motionBridge.playerJumpBufferTimer > 0) {
+      triggerPlayerJump();
+      return { landed: true, autoJumped: true };
+    }
     return { landed: true };
   }
 
@@ -423,6 +446,10 @@ export function stepPlayerJump(dt: number, supportY = 0): { landed: boolean } {
     motionBridge.playerJumping = false;
     motionBridge.playerJumpLandingTimer = 0.14;
     motionBridge.playerGroundY = 0;
+    if (motionBridge.playerJumpBufferTimer > 0) {
+      triggerPlayerJump();
+      return { landed: true, autoJumped: true };
+    }
     return { landed: true };
   }
 
@@ -436,6 +463,8 @@ export function resetPlayerJump(): void {
   motionBridge.playerJumpVelY = 0;
   motionBridge.playerJumping = false;
   motionBridge.playerJumpLandingTimer = 0;
+  motionBridge.playerJumpBufferTimer = 0;
+  motionBridge.playerCoyoteTimer = 0;
 }
 
 type RectBounds = { minX: number; maxX: number; minZ: number; maxZ: number };

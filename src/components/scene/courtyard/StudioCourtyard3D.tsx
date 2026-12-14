@@ -243,6 +243,7 @@ export function StudioCourtyard3D() {
   const enterStudioInterior = useWorkshopStore((s) => s.enterStudioInterior);
 
   const keysPressed = useRef<Record<string, boolean>>({});
+  const moveVelRef = useRef({ x: 0, z: 0 });
   const targetRingRef = useRef<THREE.Mesh>(null);
   const lastNearDoorRef = useRef(false);
   const lastGardenSeatRef = useRef<string | null>(null);
@@ -373,22 +374,19 @@ export function StudioCourtyard3D() {
           standUpFromGardenSeat();
         }
         keysPressed.current[e.code] = true;
-        if (e.shiftKey) {
-          keysPressed.current['ShiftLeft'] = true;
-        }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       const code = e.code;
-      if (code === 'ShiftLeft' || code === 'ShiftRight') {
-        keysPressed.current[code] = false;
-        return;
-      }
-      if (e.key === 'Shift') {
+      if (code === 'ShiftLeft' || code === 'ShiftRight' || e.key === 'Shift') {
         keysPressed.current['ShiftLeft'] = false;
         keysPressed.current['ShiftRight'] = false;
         return;
+      }
+      if (!e.shiftKey) {
+        keysPressed.current['ShiftLeft'] = false;
+        keysPressed.current['ShiftRight'] = false;
       }
       if (MOVE_CODES.has(code)) {
         keysPressed.current[code] = false;
@@ -480,8 +478,11 @@ export function StudioCourtyard3D() {
         mx = rMx;
         mz = rMz;
       }
-      const rawX = motionBridge.playerPos[0] + mx * speed * dt;
-      const rawZ = motionBridge.playerPos[2] + mz * speed * dt;
+      const accelAlpha = 1 - Math.exp(-18 * dt);
+      moveVelRef.current.x = THREE.MathUtils.lerp(moveVelRef.current.x, mx * speed, accelAlpha);
+      moveVelRef.current.z = THREE.MathUtils.lerp(moveVelRef.current.z, mz * speed, accelAlpha);
+      const rawX = motionBridge.playerPos[0] + moveVelRef.current.x * dt;
+      const rawZ = motionBridge.playerPos[2] + moveVelRef.current.z * dt;
       const [nx, nz] = resolveCourtyardCollision(rawX, rawZ, motionBridge.playerJumpY);
 
       motionBridge.playerPos[0] = nx;
@@ -491,6 +492,8 @@ export function StudioCourtyard3D() {
       motionBridge.playerRotY = Math.atan2(mx, mz);
       motionBridge.playerMoving = true;
     } else if (!blocked && motionBridge.playerPath.length > 0) {
+      moveVelRef.current.x = 0;
+      moveVelRef.current.z = 0;
       const nextWp = motionBridge.playerPath[0];
       const dx = nextWp[0] - motionBridge.playerPos[0];
       const dz = nextWp[1] - motionBridge.playerPos[2];
@@ -527,7 +530,30 @@ export function StudioCourtyard3D() {
         motionBridge.playerMoving = true;
       }
     } else {
-      motionBridge.playerMoving = false;
+      if (blocked) {
+        moveVelRef.current.x = 0;
+        moveVelRef.current.z = 0;
+        motionBridge.playerMoving = false;
+      } else {
+        const decelAlpha = 1 - Math.exp(-22 * dt);
+        moveVelRef.current.x = THREE.MathUtils.lerp(moveVelRef.current.x, 0, decelAlpha);
+        moveVelRef.current.z = THREE.MathUtils.lerp(moveVelRef.current.z, 0, decelAlpha);
+        const velMag = Math.hypot(moveVelRef.current.x, moveVelRef.current.z);
+        if (velMag < 0.04) {
+          moveVelRef.current.x = 0;
+          moveVelRef.current.z = 0;
+          motionBridge.playerMoving = false;
+        } else {
+          const rawX = motionBridge.playerPos[0] + moveVelRef.current.x * dt;
+          const rawZ = motionBridge.playerPos[2] + moveVelRef.current.z * dt;
+          const [nx, nz] = resolveCourtyardCollision(rawX, rawZ, motionBridge.playerJumpY);
+          motionBridge.playerPos[0] = nx;
+          motionBridge.playerPos[2] = nz;
+          motionBridge.playerTarget[0] = nx;
+          motionBridge.playerTarget[2] = nz;
+          motionBridge.playerMoving = velMag >= 0.08;
+        }
+      }
     }
 
     motionBridge.playerRunning = motionBridge.playerMoving && running;
@@ -567,9 +593,12 @@ export function StudioCourtyard3D() {
         motionBridge.playerJumpY,
         'courtyard'
       );
-      const { landed } = stepPlayerJump(dt, supportY);
+      const { landed, autoJumped } = stepPlayerJump(dt, supportY);
       if (landed) {
         soundEngine.playLand();
+      }
+      if (autoJumped) {
+        soundEngine.playJump();
       }
       if (!motionBridge.playerSeatedStoolId) {
         const [safeX, safeZ] = resolveCourtyardCollision(
