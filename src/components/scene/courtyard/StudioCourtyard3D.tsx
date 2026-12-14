@@ -209,6 +209,7 @@ export function StudioCourtyard3D() {
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
   const gardenBots = useWorkshopStore((s) => s.gardenBots);
+  const remotePlayers = useWorkshopStore((s) => s.remotePlayers);
   const localAvatar = useMemo(
     () => ({
       skinHex: '#FDE4CF',
@@ -760,6 +761,22 @@ export function StudioCourtyard3D() {
           motionSource="garden"
         />
       ))}
+
+      {/* Remote Online Players in Courtyard */}
+      {remotePlayers
+        .filter((p) => (p.sceneArea ?? 'courtyard') === 'courtyard')
+        .map((player) => (
+          <Avatar3D
+            key={player.id}
+            participantId={player.id}
+            displayName={player.displayName}
+            avatar={player.avatar}
+            initialPosition={player.position}
+            initialRotationY={player.rotationY}
+            heldNoteIds={EMPTY_HELD_NOTES}
+            motionSource="garden"
+          />
+        ))}
     </group>
   );
 }

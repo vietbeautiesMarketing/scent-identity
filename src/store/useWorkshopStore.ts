@@ -22,6 +22,19 @@ import {
 import { LocalBotPresenceService } from '../services/presence/LocalBotPresenceService';
 import { GardenBotService } from '../services/presence/GardenBotService';
 import {
+  CloudflareMultiplayerClient,
+  MultiplayerStatus,
+} from '../services/presence/CloudflareMultiplayerClient';
+import {
+  CHAT_COOLDOWN_MS,
+  sanitizeChatText,
+  sanitizePlayerName,
+} from '../utils/chatSafety';
+import {
+  normalizeRoomId,
+  resolveRoomIdFromSearch,
+} from '../utils/roomLink';
+import {
   COURTYARD_EXIT_SPAWN,
   COURTYARD_SPAWN,
   GARDEN_SEATS,
@@ -86,6 +99,8 @@ export type CourtyardMascotId = 'chi_nha' | 'hoang' | 'momo' | 'chi_nhi' | 'bot'
 
 const presenceService = new LocalBotPresenceService();
 const gardenBotService = new GardenBotService();
+const multiplayerClient = new CloudflareMultiplayerClient();
+let lastLocalChatSentAt = 0;
 const initialGraphicsDetection = detectDeviceGraphicsPreset();
 const initialSavedGraphicsMode = loadSavedGraphicsMode();
 const initialResolvedTier: GraphicsTier =
@@ -183,6 +198,12 @@ interface WorkshopState {
   seatedGardenSeatId: string | null;
   nearbyGardenSeatId: string | null;
   nearbyCourtyardMascotId: CourtyardMascotId | null;
+
+  // Online Multiplayer (Cloudflare Workers + Durable Objects)
+  roomId: string;
+  multiplayerStatus: MultiplayerStatus;
+  remotePlayers: WorkshopParticipant[];
+  switchRoom: (roomId: string) => void;
   activeCourtyardMascotDialogue: CourtyardMascotId | null;
 
   // Audio, Graphics & UI flags
@@ -400,6 +421,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   nearbyGardenSeatId: null,
   nearbyCourtyardMascotId: null,
   activeCourtyardMascotDialogue: null,
+
+  roomId: resolveRoomIdFromSearch(
+    typeof window !== 'undefined' ? window.location.search : ''
+  ),
+  multiplayerStatus: 'offline',
+  remotePlayers: [],
 
   isMusicEnabled: true,
   isSfxEnabled: true,
@@ -926,14 +953,140 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       () => get().sceneArea === 'courtyard' && !get().isTransitioningArea
     );
 
+    const buildProfilePayload = () => {
+      const s = get();
+      const activity =
+        s.activeZone === 'bench'
+          ? 'crafting_diffuser'
+          : s.activeZone === 'shelf'
+            ? 'browsing_shelf'
+            : s.activeZone === 'showcase'
+              ? 'admiring_showcase'
+              : 'roaming';
+      return {
+        displayName: s.playerName,
+        avatar: {
+          skinHex: '#FCD34D',
+          outfitHex: s.playerOutfitHex,
+          hairHex: '#3B2314',
+          accessory: s.playerAccessory,
+          badgeEmoji: '✨',
+        },
+        sceneArea: s.sceneArea,
+        position: [
+          motionBridge.playerPos[0],
+          motionBridge.playerPos[1],
+          motionBridge.playerPos[2],
+        ] as [number, number, number],
+        rotationY: motionBridge.playerRotY,
+        activity: activity as 'roaming' | 'browsing_shelf' | 'crafting_diffuser' | 'admiring_showcase',
+        heldNoteIds: s.drops.map((d) => d.noteId),
+        activeDesign: s.design,
+      };
+    };
+
+    multiplayerClient.setCallbacks({
+      onStatusChange: (multiplayerStatus) => set({ multiplayerStatus }),
+      onRemotePlayersChange: (remotePlayers) => set({ remotePlayers }),
+      onRemoteChat: (remoteMsg) => {
+        const cur = get();
+        if (cur.gamePhase === 'playing') {
+          soundEngine.playChatPop();
+        }
+        set((state) => ({
+          chatMessages: [...state.chatMessages, remoteMsg].slice(-40),
+          gardenChatMessages: [...state.gardenChatMessages, remoteMsg].slice(-40),
+          unreadChatCount:
+            state.sceneArea === 'interior' && !state.isChatOpen
+              ? state.unreadChatCount + 1
+              : state.unreadChatCount,
+          unreadGardenChatCount:
+            state.sceneArea === 'courtyard' && !state.isGardenChatOpen
+              ? state.unreadGardenChatCount + 1
+              : state.unreadGardenChatCount,
+        }));
+      },
+      onRemoteCreation: (diffuser) => {
+        set((state) => {
+          if (state.showcaseItems.some((item) => item.id === diffuser.id)) {
+            return state;
+          }
+          return {
+            showcaseItems: [diffuser, ...state.showcaseItems].slice(0, 24),
+          };
+        });
+      },
+    });
+
+    multiplayerClient.connect(get().roomId, buildProfilePayload());
+
+    const moveIntervalId =
+      typeof window !== 'undefined'
+        ? window.setInterval(() => {
+            const p = buildProfilePayload();
+            multiplayerClient.sendMove(
+              p.position,
+              p.rotationY,
+              p.sceneArea,
+              p.activity,
+              p.heldNoteIds,
+              p.activeDesign
+            );
+          }, 100)
+        : null;
+
     return () => {
+      if (moveIntervalId !== null && typeof window !== 'undefined') {
+        window.clearInterval(moveIntervalId);
+      }
+      multiplayerClient.disconnect();
       presenceService.stop();
       gardenBotService.stop();
     };
   },
 
-  setPlayerProfile: (playerName, playerOutfitHex, playerAccessory) =>
-    set({ playerName, playerOutfitHex, playerAccessory }),
+  switchRoom: (nextRoomId) => {
+    const normalized = normalizeRoomId(nextRoomId);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', normalized);
+      window.history.replaceState(null, '', url.toString());
+    }
+    const s = get();
+    set({ roomId: normalized, remotePlayers: [] });
+    multiplayerClient.connect(normalized, {
+      displayName: s.playerName,
+      avatar: {
+        skinHex: '#FCD34D',
+        outfitHex: s.playerOutfitHex,
+        hairHex: '#3B2314',
+        accessory: s.playerAccessory,
+        badgeEmoji: '✨',
+      },
+      sceneArea: s.sceneArea,
+      position: [
+        motionBridge.playerPos[0],
+        motionBridge.playerPos[1],
+        motionBridge.playerPos[2],
+      ],
+      rotationY: motionBridge.playerRotY,
+      activity: 'roaming',
+      heldNoteIds: s.drops.map((d) => d.noteId),
+      activeDesign: s.design,
+    });
+  },
+
+  setPlayerProfile: (rawName, playerOutfitHex, playerAccessory) => {
+    const playerName = sanitizePlayerName(rawName);
+    set({ playerName, playerOutfitHex, playerAccessory });
+    multiplayerClient.sendProfile(playerName, {
+      skinHex: '#FCD34D',
+      outfitHex: playerOutfitHex,
+      hairHex: '#3B2314',
+      accessory: playerAccessory,
+      badgeEmoji: '✨',
+    });
+  },
 
   setNearbyZone: (nearbyZone) => set({ nearbyZone }),
   setNearbyStoolId: (nearbyStoolId) => set({ nearbyStoolId }),
@@ -1416,6 +1569,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     soundEngine.playSuccessFanfare();
     presenceService.publishCreation(created);
     presenceService.sendPlayerCelebrationReaction(created);
+    multiplayerClient.sendCreation(created);
 
     set((prev) => ({
       activeZone: 'roam',
@@ -1560,28 +1714,33 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     })),
 
   sendPlayerChat: (text) => {
-    const trimmed = text.trim();
+    const trimmed = sanitizeChatText(text);
     if (!trimmed) return;
+    const now = Date.now();
+    if (now - lastLocalChatSentAt < CHAT_COOLDOWN_MS) return;
+    lastLocalChatSentAt = now;
     soundEngine.playChatPop();
     const state = get();
     const localMsg: WorkshopChatMessage = {
-      id: `chat_local_${Date.now()}`,
+      id: `chat_local_${now}`,
       senderId: 'local_player',
       senderName: state.playerName,
       senderKind: 'local',
       avatarColorHex: state.playerOutfitHex,
       badgeEmoji: '💬',
       text: trimmed,
-      timestamp: Date.now(),
+      timestamp: now,
     };
     set((prev) => ({
       chatMessages: [...prev.chatMessages, localMsg].slice(-40),
     }));
     presenceService.handlePlayerChatMessage?.(state.playerName, trimmed);
+    multiplayerClient.sendChat(trimmed);
   },
 
   sendQuickReaction: (emoji, label) => {
     get().sendPlayerChat(`${emoji} ${label}`);
+    multiplayerClient.sendReaction(emoji, label);
   },
 
   toggleGardenChatOpen: () =>
@@ -1591,10 +1750,14 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     })),
 
   sendGardenChat: (text) => {
-    const trimmed = text.trim();
+    const trimmed = sanitizeChatText(text);
     if (!trimmed) return;
+    const now = Date.now();
+    if (now - lastLocalChatSentAt < CHAT_COOLDOWN_MS) return;
+    lastLocalChatSentAt = now;
     soundEngine.playChatPop();
     const state = get();
+    multiplayerClient.sendChat(trimmed);
     const playerMsg = gardenBotService.handleGardenPlayerMessage(
       state.playerName,
       state.playerOutfitHex,

@@ -1,0 +1,19 @@
+{
+  "name": "miyako-multiplayer",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-01-01",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "STUDIO_ROOM",
+        "class_name": "StudioRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["StudioRoom"]
+    }
+  ]
+}

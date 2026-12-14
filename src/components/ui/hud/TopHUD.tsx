@@ -4,12 +4,15 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   Monitor,
   Music2,
+  Plus,
   Settings,
   Sparkles,
   Trophy,
   UserCheck,
+  Users,
   Volume2,
   X,
 } from 'lucide-react';
@@ -21,6 +24,11 @@ import { WHEEL_SUBFAMILY_MAP } from '../../../data/wheelConfig';
 import { ZODIAC_PRODUCT_MAP } from '../../../data/zodiacCollection';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS, GraphicsMode } from '../../../utils/graphicsQuality';
+import {
+  buildRoomInviteUrl,
+  generatePrivateRoomId,
+  normalizeRoomId,
+} from '../../../utils/roomLink';
 import { useMobileTouchMode } from './MobileTouchControls';
 
 function FpsBadge() {
@@ -69,13 +77,50 @@ export function TopHUD() {
   const setMissionPanelTab = useWorkshopStore((s) => s.setMissionPanelTab);
   const triggerMissionAction = useWorkshopStore((s) => s.triggerMissionAction);
 
+  const roomId = useWorkshopStore((s) => s.roomId);
+  const multiplayerStatus = useWorkshopStore((s) => s.multiplayerStatus);
+  const remotePlayers = useWorkshopStore((s) => s.remotePlayers);
+  const switchRoom = useWorkshopStore((s) => s.switchRoom);
+
   const recommendedZodiac = recommendedZodiacId
     ? ZODIAC_PRODUCT_MAP[recommendedZodiacId]
     : null;
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isRoomOpen, setIsRoomOpen] = useState(false);
+  const [roomInput, setRoomInput] = useState('');
+  const [copiedRoomLink, setCopiedRoomLink] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'graphics' | 'audio'>('graphics');
+
+  const onlinePlayerCount = 1 + remotePlayers.length;
+  const statusLabelVi =
+    multiplayerStatus === 'connected'
+      ? 'Đang kết nối Online'
+      : multiplayerStatus === 'connecting'
+        ? 'Đang kết nối...'
+        : multiplayerStatus === 'full'
+          ? 'Phòng đã đầy (16/16)'
+          : 'Chế độ Offline (Local)';
+  const statusDotClass =
+    multiplayerStatus === 'connected'
+      ? 'bg-emerald-500'
+      : multiplayerStatus === 'connecting'
+        ? 'bg-amber-400 animate-pulse'
+        : multiplayerStatus === 'full'
+          ? 'bg-rose-500'
+          : 'bg-stone-400';
+
+  const handleCopyInviteLink = async (targetRoomId: string) => {
+    const url = buildRoomInviteUrl(targetRoomId);
+    try {
+      await navigator.clipboard?.writeText(url);
+      setCopiedRoomLink(true);
+      window.setTimeout(() => setCopiedRoomLink(false), 1800);
+    } catch {
+      // Clipboard may be blocked in some in-app browsers
+    }
+  };
 
   const activePreset = GRAPHICS_PRESETS[resolvedGraphicsTier];
   const activeChallenge =
@@ -434,11 +479,36 @@ export function TopHUD() {
               )}
             </button>
           )}
+          {/* Online Room Pill */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setIsProfileOpen(false);
+              setIsSettingsOpen(false);
+              setIsRoomOpen((v) => !v);
+            }}
+            title={`Phòng chơi: ${roomId} (${statusLabelVi})`}
+            className={`neo-pill flex items-center gap-1.5 rounded-full text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap ${
+              isTouchMode ? 'h-10 px-2.5' : 'px-2.5 py-1.5'
+            } ${isRoomOpen ? 'bg-white ring-2 ring-emerald-300' : ''}`}
+          >
+            <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`} />
+            <Users className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>{onlinePlayerCount}</span>
+            {!isTouchMode && (
+              <span className="max-w-[74px] truncate text-[10px] font-bold text-studio-muted">
+                #{roomId}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => {
               soundEngine.playUiClick();
               setIsSettingsOpen(false);
+              setIsRoomOpen(false);
               setIsProfileOpen((v) => !v);
             }}
             className={`neo-pill flex items-center gap-1.5 rounded-full text-[11px] font-bold text-studio-ink hover:bg-white ${
@@ -461,6 +531,7 @@ export function TopHUD() {
               soundEngine.unlockAndStart();
               soundEngine.playUiClick();
               setIsProfileOpen(false);
+              setIsRoomOpen(false);
               setIsSettingsOpen((v) => !v);
             }}
             title="Cài đặt đồ họa & âm thanh"
@@ -475,6 +546,103 @@ export function TopHUD() {
               } text-studio-ink transition-transform duration-300 group-hover:rotate-45`}
             />
           </button>
+
+          {/* Room / Online Multiplayer Popover */}
+          {isRoomOpen && (
+            <div
+              className={`glass-card absolute right-0 top-12 rounded-3xl p-3.5 z-50 space-y-2.5 shadow-2xl ${
+                isTouchMode ? 'w-[min(calc(100vw-32px),300px)]' : 'w-72'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-extrabold text-studio-ink flex items-center gap-1.5">
+                  <span className={`w-2 h-2 rounded-full ${statusDotClass}`} />
+                  <span>{statusLabelVi}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsRoomOpen(false)}
+                  aria-label="Đóng bảng phòng chơi"
+                  className="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-studio-muted hover:text-studio-ink transition"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl bg-stone-100/90 p-2.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-studio-muted">Mã phòng:</span>
+                  <span className="font-black text-studio-ink">#{roomId}</span>
+                </div>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-studio-muted">Người chơi thật:</span>
+                  <span className="font-extrabold text-emerald-700">{onlinePlayerCount}/16</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      void handleCopyInviteLink(roomId);
+                    }}
+                    className="inline-flex items-center justify-center gap-1 rounded-full bg-white border border-stone-200 px-2.5 py-1.5 text-[11px] font-extrabold text-studio-ink hover:bg-orange-50 transition"
+                  >
+                    {copiedRoomLink ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600" />
+                        <span>Đã chép link</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3 text-[#F97316]" />
+                        <span>Mời bạn</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      const newId = generatePrivateRoomId();
+                      switchRoom(newId);
+                      void handleCopyInviteLink(newId);
+                    }}
+                    className="inline-flex items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-2.5 py-1.5 text-[11px] font-extrabold text-white shadow-sm hover:brightness-105 transition"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Phòng riêng</span>
+                  </button>
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const next = normalizeRoomId(roomInput);
+                  if (!roomInput.trim()) return;
+                  soundEngine.playUiClick();
+                  switchRoom(next);
+                  setRoomInput('');
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={roomInput}
+                  onChange={(e) => setRoomInput(e.target.value)}
+                  placeholder="Nhập mã phòng (vd: miyako-ab12)"
+                  maxLength={24}
+                  className="flex-1 min-w-0 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-studio-ink placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                />
+                <button
+                  type="submit"
+                  className="rounded-full bg-studio-ink px-3 py-1.5 text-[11px] font-extrabold text-white hover:opacity-90 transition shrink-0"
+                >
+                  Vào
+                </button>
+              </form>
+            </div>
+          )}
 
           {/* Unified Gear Settings Popover (Ultra-compact, hover-only descriptions) */}
           {isSettingsOpen && (

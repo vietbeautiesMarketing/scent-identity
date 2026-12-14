@@ -28,7 +28,7 @@ export interface WorkshopChatMessage {
   id: string;
   senderId: string;
   senderName: string;
-  senderKind: 'local' | 'bot' | 'system';
+  senderKind: 'local' | 'bot' | 'remote' | 'system';
   avatarColorHex?: string;
   badgeEmoji?: string;
   text: string;
@@ -50,4 +50,5 @@ export interface WorkshopParticipant {
   activeDesign: DiffuserDesign;
   bubble: ChatBubbleState | null;
   latestDiffuserId?: string;
+  sceneArea?: 'courtyard' | 'interior';
 }

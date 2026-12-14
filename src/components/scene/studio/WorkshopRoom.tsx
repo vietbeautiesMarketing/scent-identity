@@ -45,6 +45,7 @@ export function WorkshopRoom() {
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
   const drops = useWorkshopStore((s) => s.drops);
   const bots = useWorkshopStore((s) => s.bots);
+  const remotePlayers = useWorkshopStore((s) => s.remotePlayers);
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
   const activeZone = useWorkshopStore((s) => s.activeZone);
@@ -767,6 +768,21 @@ export function WorkshopRoom() {
           onClick={() => openBotInspect(bot.id)}
         />
       ))}
+
+      {/* Remote Online Players in Interior */}
+      {remotePlayers
+        .filter((p) => p.sceneArea === 'interior')
+        .map((player) => (
+          <Avatar3D
+            key={player.id}
+            participantId={player.id}
+            displayName={player.displayName}
+            avatar={player.avatar}
+            initialPosition={player.position}
+            initialRotationY={player.rotationY}
+            heldNoteIds={player.heldNoteIds}
+          />
+        ))}
     </group>
   );
 }
