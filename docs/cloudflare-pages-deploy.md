@@ -1,6 +1,6 @@
 # Hướng dẫn Deploy & Chuyển từ Vercel sang Cloudflare Pages (`studio.vietbeauties.vn`)
 
-Dự án đã được cấu hình sẵn cho Cloudflare Pages (`public/_headers`, `public/_redirects`, thẻ SEO/Open Graph cho `https://studio.vietbeauties.vn/`, và hệ thống tracking GA4 / TikTok Pixel / Meta Pixel qua biến môi trường).
+Dự án đã được cấu hình sẵn cho Cloudflare (`public/_headers`, `wrangler.jsonc` với `not_found_handling: "single-page-application"`, thẻ SEO/Open Graph cho `https://studio.vietbeauties.vn/`, và hệ thống tracking GA4 / TikTok Pixel / Meta Pixel qua biến môi trường).
 
 ---
 
