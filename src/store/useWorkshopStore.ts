@@ -984,6 +984,15 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         activity: activity as 'roaming' | 'browsing_shelf' | 'crafting_diffuser' | 'admiring_showcase',
         heldNoteIds: s.drops.map((d) => d.noteId),
         activeDesign: s.design,
+        isMoving: motionBridge.playerMoving,
+        isRunning: motionBridge.playerRunning,
+        isJumping: motionBridge.playerJumping,
+        jumpY: motionBridge.playerJumpY,
+        groundY: motionBridge.playerGroundY,
+        seatedSeatId:
+          s.sceneArea === 'courtyard'
+            ? s.seatedGardenSeatId
+            : motionBridge.playerSeatedStoolId,
       };
     };
 
@@ -1048,9 +1057,17 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
               p.sceneArea,
               p.activity,
               p.heldNoteIds,
-              p.activeDesign
+              p.activeDesign,
+              {
+                isMoving: p.isMoving,
+                isRunning: p.isRunning,
+                isJumping: p.isJumping,
+                jumpY: p.jumpY,
+                groundY: p.groundY,
+                seatedSeatId: p.seatedSeatId,
+              }
             );
-          }, 100)
+          }, 50)
         : null;
 
     return () => {
@@ -1091,6 +1108,15 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       activity: 'roaming',
       heldNoteIds: s.drops.map((d) => d.noteId),
       activeDesign: s.design,
+      isMoving: motionBridge.playerMoving,
+      isRunning: motionBridge.playerRunning,
+      isJumping: motionBridge.playerJumping,
+      jumpY: motionBridge.playerJumpY,
+      groundY: motionBridge.playerGroundY,
+      seatedSeatId:
+        s.sceneArea === 'courtyard'
+          ? s.seatedGardenSeatId
+          : motionBridge.playerSeatedStoolId,
     });
   },
 

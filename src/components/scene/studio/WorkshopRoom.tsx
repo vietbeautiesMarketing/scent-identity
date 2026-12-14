@@ -789,6 +789,8 @@ export function WorkshopRoom() {
             initialPosition={player.position}
             initialRotationY={player.rotationY}
             heldNoteIds={player.heldNoteIds}
+            activity={player.activity}
+            isRemotePlayer={true}
           />
         ))}
     </group>

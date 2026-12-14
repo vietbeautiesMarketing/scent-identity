@@ -10,7 +10,16 @@ import { normalizeRoomId } from '../../utils/roomLink';
 
 export type MultiplayerStatus = 'offline' | 'connecting' | 'connected' | 'full';
 
-export interface MultiplayerProfilePayload {
+export interface MotionActionFlags {
+  isMoving: boolean;
+  isRunning: boolean;
+  isJumping: boolean;
+  jumpY: number;
+  groundY: number;
+  seatedSeatId: string | null;
+}
+
+export interface MultiplayerProfilePayload extends MotionActionFlags {
   displayName: string;
   avatar: AvatarAppearance;
   sceneArea: 'courtyard' | 'interior';
@@ -28,7 +37,7 @@ export interface MultiplayerCallbacks {
   onRemoteCreation: (diffuser: CraftedDiffuser) => void;
 }
 
-const MOVE_SEND_INTERVAL_MS = 100;
+const MOVE_SEND_INTERVAL_MS = 50;
 const HEARTBEAT_INTERVAL_MS = 25000;
 const INITIAL_RECONNECT_MS = 1500;
 const MAX_RECONNECT_MS = 15000;
@@ -81,13 +90,72 @@ export async function persistCreationToServer(
   }
 }
 
-function syncRemotePlayerMotionBridge(player: WorkshopParticipant): void {
+/** Fetches persisted global leaderboard entries from Cloudflare D1. */
+export async function fetchGlobalLeaderboard(
+  challengeId = 'all',
+  limit = 10
+): Promise<CraftedDiffuser[]> {
+  const baseUrl = readHttpBaseUrl();
+  if (!baseUrl || typeof fetch !== 'function') return [];
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/leaderboard?challengeId=${encodeURIComponent(challengeId)}&limit=${limit}`
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as { items?: CraftedDiffuser[] };
+    return Array.isArray(data.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
+function syncRemotePlayerMotionBridge(
+  player: WorkshopParticipant,
+  flags?: Partial<MotionActionFlags>
+): void {
   const area = player.sceneArea === 'interior' ? 'interior' : 'courtyard';
+  const prev = area === 'interior' ? motionBridge.bots[player.id] : motionBridge.gardenBots[player.id];
+  const now = Date.now();
+  const isMoving = Boolean(flags?.isMoving);
+  const isRunning = Boolean(flags?.isRunning);
+  const isJumping = Boolean(flags?.isJumping);
+  const jumpY = typeof flags?.jumpY === 'number' ? flags.jumpY : 0;
+  const groundY = typeof flags?.groundY === 'number' ? flags.groundY : 0;
+  const seatedSeatId = flags?.seatedSeatId ?? null;
+
+  let vx = 0;
+  let vz = 0;
+  if (isMoving && prev?.lastUpdateAt) {
+    const dt = (now - prev.lastUpdateAt) / 1000;
+    if (dt > 0.01 && dt < 0.35) {
+      vx = (player.position[0] - prev.position[0]) / dt;
+      vz = (player.position[2] - prev.position[2]) / dt;
+      const speed = Math.hypot(vx, vz);
+      if (speed > 8.5) {
+        const scale = 8.5 / speed;
+        vx *= scale;
+        vz *= scale;
+      }
+    }
+  }
+
+  const prevJumpCount = prev?.jumpCount ?? 0;
+  const jumpCount = !prev?.isJumping && isJumping ? prevJumpCount + 1 : prevJumpCount;
+
   const entry = {
     position: player.position,
     targetPosition: player.position,
     rotationY: player.rotationY,
-    seatedSeatId: null,
+    seatedSeatId,
+    isRemote: true,
+    isMoving,
+    isRunning,
+    isJumping,
+    jumpY,
+    groundY,
+    jumpCount,
+    velocity: [vx, 0, vz] as [number, number, number],
+    lastUpdateAt: now,
   };
 
   if (area === 'interior') {
@@ -121,6 +189,14 @@ export class CloudflareMultiplayerClient {
   private lastSentRotY = 0;
   private lastSentArea: 'courtyard' | 'interior' = 'courtyard';
   private lastSentActivity: ParticipantActivity = 'roaming';
+  private lastSentFlags: MotionActionFlags = {
+    isMoving: false,
+    isRunning: false,
+    isJumping: false,
+    jumpY: 0,
+    groundY: 0,
+    seatedSeatId: null,
+  };
 
   constructor(callbacks?: MultiplayerCallbacks) {
     if (callbacks) {
@@ -263,21 +339,21 @@ export class CloudflareMultiplayerClient {
         }
         this.players.clear();
         const incoming = Array.isArray(msg.players)
-          ? (msg.players as WorkshopParticipant[])
+          ? (msg.players as (WorkshopParticipant & Partial<MotionActionFlags>)[])
           : [];
         for (const p of incoming) {
           this.players.set(p.id, p);
-          syncRemotePlayerMotionBridge(p);
+          syncRemotePlayerMotionBridge(p, p);
         }
         this.emitPlayers();
         return;
       }
 
       case 'player_joined': {
-        const p = msg.player as WorkshopParticipant | undefined;
+        const p = msg.player as (WorkshopParticipant & Partial<MotionActionFlags>) | undefined;
         if (!p?.id) return;
         this.players.set(p.id, p);
-        syncRemotePlayerMotionBridge(p);
+        syncRemotePlayerMotionBridge(p, p);
         this.emitPlayers();
         return;
       }
@@ -309,6 +385,7 @@ export class CloudflareMultiplayerClient {
           typeof msg.activity === 'string'
             ? (msg.activity as ParticipantActivity)
             : existing.activity;
+        const activityChanged = existing.activity !== nextActivity;
         const nextHeld = Array.isArray(msg.heldNoteIds)
           ? (msg.heldNoteIds as string[])
           : existing.heldNoteIds;
@@ -323,8 +400,15 @@ export class CloudflareMultiplayerClient {
           heldNoteIds: nextHeld,
         };
         this.players.set(id, updated);
-        syncRemotePlayerMotionBridge(updated);
-        if (areaChanged) {
+        syncRemotePlayerMotionBridge(updated, {
+          isMoving: Boolean(msg.isMoving),
+          isRunning: Boolean(msg.isRunning),
+          isJumping: Boolean(msg.isJumping),
+          jumpY: typeof msg.jumpY === 'number' ? msg.jumpY : 0,
+          groundY: typeof msg.groundY === 'number' ? msg.groundY : 0,
+          seatedSeatId: typeof msg.seatedSeatId === 'string' ? msg.seatedSeatId : null,
+        });
+        if (areaChanged || activityChanged) {
           this.emitPlayers();
         }
         return;
@@ -398,7 +482,8 @@ export class CloudflareMultiplayerClient {
     sceneArea: 'courtyard' | 'interior',
     activity: ParticipantActivity,
     heldNoteIds: string[],
-    activeDesign: DiffuserDesign
+    activeDesign: DiffuserDesign,
+    flags: MotionActionFlags
   ): void {
     if (this.latestProfile) {
       this.latestProfile = {
@@ -409,6 +494,7 @@ export class CloudflareMultiplayerClient {
         activity,
         heldNoteIds,
         activeDesign,
+        ...flags,
       };
     }
 
@@ -420,10 +506,16 @@ export class CloudflareMultiplayerClient {
       Math.abs(position[1] - this.lastSentPos[1]) +
       Math.abs(position[2] - this.lastSentPos[2]);
     const rotDelta = Math.abs(rotationY - this.lastSentRotY);
+    const jumpDelta = Math.abs(flags.jumpY - this.lastSentFlags.jumpY);
     const stateChanged =
-      sceneArea !== this.lastSentArea || activity !== this.lastSentActivity;
+      sceneArea !== this.lastSentArea ||
+      activity !== this.lastSentActivity ||
+      flags.isMoving !== this.lastSentFlags.isMoving ||
+      flags.isRunning !== this.lastSentFlags.isRunning ||
+      flags.isJumping !== this.lastSentFlags.isJumping ||
+      flags.seatedSeatId !== this.lastSentFlags.seatedSeatId;
 
-    if (!stateChanged && posDelta <= 0.03 && rotDelta <= 0.05) return;
+    if (!stateChanged && posDelta <= 0.02 && rotDelta <= 0.04 && jumpDelta <= 0.03) return;
     if (!stateChanged && now - this.lastMoveSentAt < MOVE_SEND_INTERVAL_MS) return;
 
     this.lastMoveSentAt = now;
@@ -431,6 +523,7 @@ export class CloudflareMultiplayerClient {
     this.lastSentRotY = rotationY;
     this.lastSentArea = sceneArea;
     this.lastSentActivity = activity;
+    this.lastSentFlags = { ...flags };
 
     this.sendRaw({
       type: 'move',
@@ -440,6 +533,7 @@ export class CloudflareMultiplayerClient {
       activity,
       heldNoteIds,
       activeDesign,
+      ...flags,
     });
   }
 

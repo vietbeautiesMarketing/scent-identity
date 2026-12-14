@@ -3,6 +3,15 @@ export interface BotMotionState {
   targetPosition: [number, number, number];
   rotationY: number;
   seatedSeatId?: string | null;
+  isRemote?: boolean;
+  isMoving?: boolean;
+  isRunning?: boolean;
+  isJumping?: boolean;
+  jumpY?: number;
+  groundY?: number;
+  jumpCount?: number;
+  velocity?: [number, number, number];
+  lastUpdateAt?: number;
 }
 
 export type NearbyStationZone = 'shelf' | 'bench' | 'showcase' | null;

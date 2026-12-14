@@ -29,6 +29,7 @@ import {
   generatePrivateRoomId,
   normalizeRoomId,
 } from '../../../utils/roomLink';
+import { GlobalLeaderboardModal } from '../modals/GlobalLeaderboardModal';
 import { useMobileTouchMode } from './MobileTouchControls';
 
 function FpsBadge() {
@@ -89,6 +90,7 @@ export function TopHUD() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isRoomOpen, setIsRoomOpen] = useState(false);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [roomInput, setRoomInput] = useState('');
   const [copiedRoomLink, setCopiedRoomLink] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'graphics' | 'audio'>('graphics');
@@ -479,6 +481,25 @@ export function TopHUD() {
               )}
             </button>
           )}
+          {/* Global Leaderboard Pill */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setIsProfileOpen(false);
+              setIsSettingsOpen(false);
+              setIsRoomOpen(false);
+              setIsLeaderboardOpen(true);
+            }}
+            title="Bảng xếp hạng toàn server"
+            className={`neo-pill flex items-center gap-1 rounded-full text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap ${
+              isTouchMode ? 'h-10 px-2.5' : 'px-2.5 py-1.5'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            {!isTouchMode && <span>BXH</span>}
+          </button>
+
           {/* Online Room Pill */}
           <button
             type="button"
@@ -862,6 +883,10 @@ export function TopHUD() {
             </div>
           )}
         </div>
-      </div>
+        <GlobalLeaderboardModal
+        isOpen={isLeaderboardOpen}
+        onClose={() => setIsLeaderboardOpen(false)}
+      />
+    </div>
   );
 }

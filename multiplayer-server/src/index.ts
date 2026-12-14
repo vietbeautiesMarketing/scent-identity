@@ -105,6 +105,12 @@ interface PlayerSessionState {
   activity: string;
   heldNoteIds: string[];
   activeDesign: Record<string, unknown>;
+  isMoving: boolean;
+  isRunning: boolean;
+  isJumping: boolean;
+  jumpY: number;
+  groundY: number;
+  seatedSeatId: string | null;
   lastChatAt: number;
 }
 
@@ -196,6 +202,18 @@ function sanitizeAvatar(raw: unknown): AvatarAppearance {
   };
 }
 
+function sanitizeClampedNumber(raw: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizeSeatId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 32);
+  return trimmed || null;
+}
+
 function toPublicPlayer(s: PlayerSessionState) {
   return {
     id: s.id,
@@ -209,6 +227,12 @@ function toPublicPlayer(s: PlayerSessionState) {
     activity: s.activity,
     heldNoteIds: s.heldNoteIds,
     activeDesign: s.activeDesign,
+    isMoving: s.isMoving,
+    isRunning: s.isRunning,
+    isJumping: s.isJumping,
+    jumpY: s.jumpY,
+    groundY: s.groundY,
+    seatedSeatId: s.seatedSeatId,
     bubble: null,
   };
 }
@@ -245,6 +269,12 @@ export class StudioRoom extends DurableObject<Env> {
       activity: 'roaming',
       heldNoteIds: [],
       activeDesign: {},
+      isMoving: false,
+      isRunning: false,
+      isJumping: false,
+      jumpY: 0,
+      groundY: 0,
+      seatedSeatId: null,
       lastChatAt: 0,
     };
 
@@ -297,6 +327,12 @@ export class StudioRoom extends DurableObject<Env> {
         if (typeof data.activeDesign === 'object' && data.activeDesign !== null) {
           state.activeDesign = data.activeDesign as Record<string, unknown>;
         }
+        state.isMoving = Boolean(data.isMoving);
+        state.isRunning = Boolean(data.isRunning);
+        state.isJumping = Boolean(data.isJumping);
+        state.jumpY = sanitizeClampedNumber(data.jumpY, -2, 15, 0);
+        state.groundY = sanitizeClampedNumber(data.groundY, -2, 15, 0);
+        state.seatedSeatId = sanitizeSeatId(data.seatedSeatId);
         ws.serializeAttachment(state);
 
         const existingPlayers = this.ctx
@@ -335,6 +371,12 @@ export class StudioRoom extends DurableObject<Env> {
         if (typeof data.activeDesign === 'object' && data.activeDesign !== null) {
           state.activeDesign = data.activeDesign as Record<string, unknown>;
         }
+        state.isMoving = Boolean(data.isMoving);
+        state.isRunning = Boolean(data.isRunning);
+        state.isJumping = Boolean(data.isJumping);
+        state.jumpY = sanitizeClampedNumber(data.jumpY, -2, 15, 0);
+        state.groundY = sanitizeClampedNumber(data.groundY, -2, 15, 0);
+        state.seatedSeatId = sanitizeSeatId(data.seatedSeatId);
         ws.serializeAttachment(state);
 
         this.broadcast(ws, {
@@ -345,6 +387,12 @@ export class StudioRoom extends DurableObject<Env> {
           rotationY: state.rotationY,
           activity: state.activity,
           heldNoteIds: state.heldNoteIds,
+          isMoving: state.isMoving,
+          isRunning: state.isRunning,
+          isJumping: state.isJumping,
+          jumpY: state.jumpY,
+          groundY: state.groundY,
+          seatedSeatId: state.seatedSeatId,
         });
         return;
       }
@@ -475,21 +523,31 @@ export default {
     }
 
     if (url.pathname === '/api/leaderboard' && request.method === 'GET') {
-      const challengeId = url.searchParams.get('challengeId')?.trim() || '';
-      if (!env.DB || !challengeId) {
+      const challengeId = url.searchParams.get('challengeId')?.trim() || 'all';
+      if (!env.DB) {
         return Response.json({ items: [] }, { headers: CORS_HEADERS });
       }
       const rawLimit = Number(url.searchParams.get('limit') || 10);
       const limit = Math.max(1, Math.min(30, Number.isFinite(rawLimit) ? rawLimit : 10));
       try {
-        const { results } = await env.DB.prepare(
-          `SELECT payload_json FROM creations
-           WHERE challenge_id = ?1 AND challenge_score IS NOT NULL
-           ORDER BY challenge_score DESC, created_at DESC
-           LIMIT ?2`
-        )
-          .bind(challengeId, limit)
-          .all<{ payload_json: string }>();
+        const { results } =
+          challengeId === 'all'
+            ? await env.DB.prepare(
+                `SELECT payload_json FROM creations
+                 WHERE challenge_score IS NOT NULL
+                 ORDER BY challenge_score DESC, created_at DESC
+                 LIMIT ?1`
+              )
+                .bind(limit)
+                .all<{ payload_json: string }>()
+            : await env.DB.prepare(
+                `SELECT payload_json FROM creations
+                 WHERE challenge_id = ?1 AND challenge_score IS NOT NULL
+                 ORDER BY challenge_score DESC, created_at DESC
+                 LIMIT ?2`
+              )
+                .bind(challengeId, limit)
+                .all<{ payload_json: string }>();
         const items = (results || [])
           .map((row) => {
             try {

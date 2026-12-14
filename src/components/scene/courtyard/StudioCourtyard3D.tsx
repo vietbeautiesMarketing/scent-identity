@@ -784,6 +784,8 @@ export function StudioCourtyard3D() {
             initialPosition={player.position}
             initialRotationY={player.rotationY}
             heldNoteIds={EMPTY_HELD_NOTES}
+            activity={player.activity}
+            isRemotePlayer={true}
             motionSource="garden"
           />
         ))}

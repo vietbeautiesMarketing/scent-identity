@@ -6,7 +6,7 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
-import { AvatarAppearance } from '../../../types/participant';
+import { AvatarAppearance, ParticipantActivity } from '../../../types/participant';
 import { GraphicsTier } from '../../../utils/graphicsQuality';
 import { getSoftShadowTexture } from '../../../utils/studioTextures';
 import { useMobileTouchMode } from '../../ui/hud/MobileTouchControls';
@@ -456,6 +456,8 @@ interface Avatar3DProps {
   initialRotationY: number;
   heldNoteIds: string[];
   isLocalPlayer?: boolean;
+  isRemotePlayer?: boolean;
+  activity?: ParticipantActivity;
   motionSource?: 'studio' | 'garden';
   onClick?: () => void;
 }
@@ -565,6 +567,8 @@ export const Avatar3D = memo(function Avatar3D({
   initialRotationY,
   heldNoteIds,
   isLocalPlayer = false,
+  isRemotePlayer = false,
+  activity,
   motionSource = 'studio',
   onClick,
 }: Avatar3DProps) {
@@ -620,13 +624,14 @@ export const Avatar3D = memo(function Avatar3D({
     let liveTarget = initialPosition;
     let liveRot = initialRotationY;
     let botSeated = false;
+    let botMotion: (typeof motionBridge.bots)[string] | undefined;
 
     if (isLocalPlayer) {
       livePos = motionBridge.playerPos;
       liveTarget = motionBridge.playerTarget;
       liveRot = motionBridge.playerRotY;
     } else {
-      const botMotion =
+      botMotion =
         motionSource === 'garden'
           ? motionBridge.gardenBots[participantId]
           : motionBridge.bots[participantId];
@@ -640,8 +645,28 @@ export const Avatar3D = memo(function Avatar3D({
 
     const prevSmoothX = smoothPos.current.x;
     const prevSmoothZ = smoothPos.current.z;
-    targetPosRef.current.set(livePos[0], livePos[1], livePos[2]);
-    smoothPos.current.lerp(targetPosRef.current, Math.min(1, delta * 14));
+    const isRemote = !isLocalPlayer && Boolean(botMotion?.isRemote);
+
+    if (isRemote && botMotion) {
+      const leadSec =
+        botMotion.isMoving && botMotion.lastUpdateAt
+          ? Math.min(0.08, Math.max(0, (Date.now() - botMotion.lastUpdateAt) / 1000))
+          : 0;
+      const tx = livePos[0] + (botMotion.velocity?.[0] ?? 0) * leadSec;
+      const tz = livePos[2] + (botMotion.velocity?.[2] ?? 0) * leadSec;
+      targetPosRef.current.set(tx, livePos[1], tz);
+      const distSq = smoothPos.current.distanceToSquared(targetPosRef.current);
+      if (distSq > 12.25) {
+        smoothPos.current.copy(targetPosRef.current);
+      } else {
+        const posAlpha = 1 - Math.exp(-12 * dt);
+        smoothPos.current.lerp(targetPosRef.current, posAlpha);
+      }
+    } else {
+      targetPosRef.current.set(livePos[0], livePos[1], livePos[2]);
+      smoothPos.current.lerp(targetPosRef.current, Math.min(1, delta * 14));
+    }
+
     groupRef.current.position.copy(smoothPos.current);
     const botStepDist = Math.hypot(
       smoothPos.current.x - prevSmoothX,
@@ -651,25 +676,36 @@ export const Avatar3D = memo(function Avatar3D({
     let diff = liveRot - smoothRot.current;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    smoothRot.current += diff * Math.min(1, delta * 12);
+    const rotAlpha = isRemote ? 1 - Math.exp(-14 * dt) : Math.min(1, delta * 12);
+    smoothRot.current += diff * rotAlpha;
     groupRef.current.rotation.y = smoothRot.current;
 
     const isSeated = isLocalPlayer ? Boolean(motionBridge.playerSeatedStoolId) : botSeated;
-    const jumpY = isLocalPlayer ? motionBridge.playerJumpY : 0;
-    const groundY = isLocalPlayer ? motionBridge.playerGroundY : 0;
+    const jumpY = isLocalPlayer ? motionBridge.playerJumpY : (botMotion?.jumpY ?? 0);
+    const groundY = isLocalPlayer ? motionBridge.playerGroundY : (botMotion?.groundY ?? 0);
     const airHeight = Math.max(0, jumpY - groundY);
-    const isJumping = isLocalPlayer ? motionBridge.playerJumping : false;
+    const isJumping = isLocalPlayer
+      ? motionBridge.playerJumping
+      : Boolean(botMotion?.isJumping);
     const jumpVelY = isLocalPlayer ? motionBridge.playerJumpVelY : 0;
     const landingTimer = isLocalPlayer ? motionBridge.playerJumpLandingTimer : 0;
-    const jumpCount = isLocalPlayer ? motionBridge.playerJumpCount : 0;
+    const jumpCount = isLocalPlayer
+      ? motionBridge.playerJumpCount
+      : (botMotion?.jumpCount ?? 0);
 
     const moving =
       !isSeated &&
       (isLocalPlayer
         ? motionBridge.playerMoving
-        : Math.hypot(liveTarget[0] - livePos[0], liveTarget[2] - livePos[2]) > 0.12 ||
-          botStepDist > 0.002);
-    const isRunning = isLocalPlayer && !isSeated && !isJumping && motionBridge.playerRunning && moving;
+        : isRemote
+          ? Boolean(botMotion?.isMoving) || botStepDist > 0.004
+          : Math.hypot(liveTarget[0] - livePos[0], liveTarget[2] - livePos[2]) > 0.12 ||
+            botStepDist > 0.002);
+    const isRunning =
+      !isSeated &&
+      !isJumping &&
+      moving &&
+      (isLocalPlayer ? motionBridge.playerRunning : Boolean(botMotion?.isRunning));
 
     if (moving !== lastMovingRef.current) {
       lastMovingRef.current = moving;
@@ -692,7 +728,7 @@ export const Avatar3D = memo(function Avatar3D({
       setJumpCountState(jumpCount);
     }
 
-    if (isJumping) {
+    if (isLocalPlayer && isJumping) {
       bodyRef.current.position.y = jumpY;
     } else {
       const targetBodyY = isSeated
@@ -703,7 +739,7 @@ export const Avatar3D = memo(function Avatar3D({
       bodyRef.current.position.y = THREE.MathUtils.lerp(
         bodyRef.current.position.y,
         targetBodyY,
-        Math.min(1, delta * 18)
+        isRemote ? 1 - Math.exp(-22 * dt) : Math.min(1, delta * 18)
       );
     }
 
@@ -904,18 +940,43 @@ export const Avatar3D = memo(function Avatar3D({
           </group>
         )}
 
-        {/* Overhead Nameplate (Crisp white against twilight garden, dark ink inside sunlit Studio) */}
+        {/* Overhead Nameplate + Remote Action Badge */}
         {gamePhase === 'playing' && (sceneArea === 'courtyard' || activeZone === 'roam') && (
           <Html position={[0, 1.68, 0]} center zIndexRange={[10, 0]}>
-            <span
-              className={`pointer-events-none select-none whitespace-nowrap text-[11px] font-extrabold ${
-                sceneArea === 'courtyard'
-                  ? 'text-white drop-shadow-[0_1px_4px_rgba(15,12,28,0.95)]'
-                  : 'text-black'
-              }`}
-            >
-              {displayName}
-            </span>
+            <div className="pointer-events-none select-none flex flex-col items-center gap-0.5">
+              {isRemotePlayer &&
+                (() => {
+                  const actionLabel =
+                    activity === 'crafting_diffuser'
+                      ? '🧪 Đang pha chế'
+                      : activity === 'browsing_shelf'
+                        ? '🌿 Đang chọn hương'
+                        : activity === 'admiring_showcase'
+                          ? '✨ Xem kệ hương'
+                          : isJumpingState
+                            ? '🦘 Đang nhảy'
+                            : isSeatedState
+                              ? '🪑 Đang ngồi'
+                              : isRunningState
+                                ? '💨 Đang chạy'
+                                : null;
+                  if (!actionLabel) return null;
+                  return (
+                    <span className="whitespace-nowrap rounded-full bg-[#1C1626]/85 px-2 py-0.5 text-[9px] font-bold text-amber-200 shadow-sm backdrop-blur-sm">
+                      {actionLabel}
+                    </span>
+                  );
+                })()}
+              <span
+                className={`whitespace-nowrap text-[11px] font-extrabold ${
+                  sceneArea === 'courtyard'
+                    ? 'text-white drop-shadow-[0_1px_4px_rgba(15,12,28,0.95)]'
+                    : 'text-black'
+                }`}
+              >
+                {displayName}
+              </span>
+            </div>
           </Html>
         )}
       </group>
