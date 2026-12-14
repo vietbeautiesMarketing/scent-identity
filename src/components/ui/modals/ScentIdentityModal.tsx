@@ -16,6 +16,7 @@ import {
 } from '../../../data/zodiacCollection';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
+import { trackEvent } from '../../../utils/analytics';
 import { exportIdentityCardPng } from '../../../utils/exportIdentityCard';
 import { FragranceWheelSVG } from '../workshop/FragranceWheelSVG';
 
@@ -218,6 +219,13 @@ export function ScentIdentityModal() {
               href={checkoutUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackEvent('outbound_checkout_click', {
+                  campaign: 'scent_identity_card',
+                  zodiac: zodiacMatch.zodiac.id,
+                  voucher_code: claimedVoucher?.code,
+                })
+              }
               className="inline-flex items-center gap-1 text-[#C2410C] font-extrabold hover:underline"
             >
               Mua sản phẩm chính hãng tại VietBeauties
@@ -318,6 +326,13 @@ export function ScentIdentityModal() {
             href={checkoutUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              trackEvent('outbound_checkout_click', {
+                campaign: 'scent_identity_card',
+                zodiac: zodiacMatch.zodiac.id,
+                voucher_code: claimedVoucher?.code,
+              })
+            }
             className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 text-xs font-black text-white shadow-md hover:brightness-105 transition"
           >
             <ShoppingBag className="w-4 h-4" />

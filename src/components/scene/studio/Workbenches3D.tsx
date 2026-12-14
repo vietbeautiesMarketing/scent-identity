@@ -204,26 +204,40 @@ export function Workbenches3D() {
           }
         }}
       >
-        {/* Speckled Pastel Terrazzo Tabletop */}
+        {/* Luxury Smoked Walnut-Plum Tabletop + Champagne-Gold Rim */}
         <RoundedBox args={[2.1, 0.12, 1.15]} radius={0.05} position={[0, 0.78, 0]} castShadow receiveShadow>
-          <meshStandardMaterial map={terrazzoTex ?? undefined} color="#FAF3E9" roughness={0.5} />
+          <meshStandardMaterial
+            map={terrazzoTex ?? undefined}
+            color="#4A3A54"
+            roughness={0.38}
+            metalness={0.08}
+          />
         </RoundedBox>
-        {/* Soft Oak Legs */}
+        <RoundedBox args={[2.14, 0.032, 1.19]} radius={0.015} position={[0, 0.725, 0]} castShadow>
+          <meshStandardMaterial color="#E5B95C" roughness={0.28} metalness={0.78} />
+        </RoundedBox>
+        {/* Deep Espresso-Walnut Legs + Brass Foot Ferrules */}
         {[
           [-0.85, 0.39, -0.44],
           [0.85, 0.39, -0.44],
           [-0.85, 0.39, 0.44],
           [0.85, 0.39, 0.44],
         ].map((p, idx) => (
-          <mesh key={idx} position={p as [number, number, number]} castShadow>
-            <cylinderGeometry args={[0.055, 0.045, 0.78, 12]} />
-            <meshStandardMaterial color="#D7B384" roughness={0.72} />
-          </mesh>
+          <group key={idx}>
+            <mesh position={p as [number, number, number]} castShadow>
+              <cylinderGeometry args={[0.055, 0.045, 0.78, 12]} />
+              <meshStandardMaterial color="#2D2136" roughness={0.55} />
+            </mesh>
+            <mesh position={[p[0], 0.06, p[2]]} castShadow>
+              <cylinderGeometry args={[0.049, 0.047, 0.12, 12]} />
+              <meshStandardMaterial color="#E5B95C" roughness={0.28} metalness={0.78} />
+            </mesh>
+          </group>
         ))}
 
-        {/* Wooden Tray Mat */}
+        {/* Warm Apricot-Gold Tray Mat */}
         <RoundedBox args={[0.68, 0.03, 0.46]} radius={0.015} position={[0, 0.855, 0.02]} receiveShadow>
-          <meshStandardMaterial color="#E6CCA9" roughness={0.75} />
+          <meshStandardMaterial color="#F6C58F" roughness={0.62} />
         </RoundedBox>
 
         {/* Tabletop Workshop Props */}

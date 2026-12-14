@@ -221,7 +221,7 @@ function GuideModelStage({ isGreeting }: { isGreeting: boolean }) {
   );
 }
 
-function GuidePortrait3D({ isGreeting }: { isGreeting: boolean }) {
+export function GuidePortrait3D({ isGreeting }: { isGreeting: boolean }) {
   return (
     <div
       className="relative min-h-[240px] md:min-h-[360px] w-full flex items-center justify-center border-b md:border-b-0 md:border-r border-orange-200/80"

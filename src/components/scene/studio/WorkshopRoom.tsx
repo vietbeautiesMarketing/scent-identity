@@ -606,32 +606,32 @@ export function WorkshopRoom() {
         <meshStandardMaterial map={floorTex ?? undefined} color="#FFF8EE" roughness={0.78} />
       </mesh>
 
-      {/* Tufted Pastel Rugs grounding each studio zone */}
+      {/* Tufted Pastel Rugs grounding each studio zone (spaced cleanly without overlap) */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.006, -0.85]}
+        position={[0, 0.006, -0.75]}
         receiveShadow
         onClick={handleFloorClick}
       >
-        <circleGeometry args={[2.6, 48]} />
+        <circleGeometry args={[1.8, 48]} />
         <meshStandardMaterial map={centerRugTex ?? undefined} roughness={0.95} />
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.005, 3.35]}
+        position={[0, 0.005, 3.25]}
         receiveShadow
         onClick={handleFloorClick}
       >
-        <planeGeometry args={[2.35, 3.3]} />
+        <planeGeometry args={[2.15, 2.9]} />
         <meshStandardMaterial map={runnerRugTex ?? undefined} roughness={0.94} />
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.005, -3.55]}
+        position={[0, 0.005, -3.75]}
         receiveShadow
         onClick={handleFloorClick}
       >
-        <planeGeometry args={[12.2, 1.85]} />
+        <planeGeometry args={[11.8, 1.35]} />
         <meshStandardMaterial map={shelfRugTex ?? undefined} roughness={0.95} />
       </mesh>
       <mesh
@@ -640,7 +640,7 @@ export function WorkshopRoom() {
         receiveShadow
         onClick={handleFloorClick}
       >
-        <planeGeometry args={[3.3, 4.2]} />
+        <planeGeometry args={[2.75, 3.55]} />
         <meshStandardMaterial map={showcaseRugTex ?? undefined} roughness={0.95} />
       </mesh>
 

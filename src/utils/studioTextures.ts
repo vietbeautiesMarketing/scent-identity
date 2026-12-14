@@ -201,19 +201,19 @@ export function getRunnerRugTexture(): THREE.CanvasTexture | null {
     ctx.fillRect(0, 0, w, h);
 
     // Outer warm terracotta-peach border
-    ctx.strokeStyle = '#FDBA74';
+    ctx.strokeStyle = '#D99B78';
     ctx.lineWidth = 22;
     ctx.strokeRect(20, 22, w - 40, h - 44);
 
     // Inner deep espresso-gold accent pinstripe
-    ctx.strokeStyle = '#C27848';
+    ctx.strokeStyle = '#7C4F38';
     ctx.lineWidth = 4;
     ctx.strokeRect(36, 38, w - 72, h - 76);
 
     // Geometric diamond runner medallions
     const centersY = [118, 256, 394];
     for (const cy of centersY) {
-      ctx.fillStyle = '#FFE4D6';
+      ctx.fillStyle = '#F8E0CC';
       ctx.beginPath();
       ctx.moveTo(w / 2, cy - 52);
       ctx.lineTo(w / 2 + 58, cy);
@@ -222,11 +222,11 @@ export function getRunnerRugTexture(): THREE.CanvasTexture | null {
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = '#F97316';
+      ctx.strokeStyle = '#C26D3A';
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      ctx.fillStyle = '#FDE68A';
+      ctx.fillStyle = '#E5B95C';
       ctx.beginPath();
       ctx.arc(w / 2, cy, 14, 0, Math.PI * 2);
       ctx.fill();
@@ -246,55 +246,69 @@ export function getTuftedRugTexture(
 ): THREE.CanvasTexture | null {
   return makeCanvasTexture(`rug_${variant}`, 512, 512, (ctx, w, h) => {
     if (variant === 'center') {
-      ctx.fillStyle = '#FCE7F3';
+      ctx.fillStyle = '#FBF4EA';
       ctx.fillRect(0, 0, w, h);
 
-      // Concentric pastel cream & lavender rings
-      ctx.strokeStyle = '#FFFDF9';
-      ctx.lineWidth = 22;
+      // Outer rose-terracotta ring
+      ctx.strokeStyle = '#D99B78';
+      ctx.lineWidth = 20;
       ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 185, 0, Math.PI * 2);
+      ctx.arc(w / 2, h / 2, 212, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#DDD6FE';
-      ctx.lineWidth = 14;
+      // Inner champagne-gold ring
+      ctx.strokeStyle = '#D4A359';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 130, 0, Math.PI * 2);
+      ctx.arc(w / 2, h / 2, 178, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#FEF3C7';
+      // Soft plum-taupe center disc to frame the dark espresso-plum workbench
+      ctx.fillStyle = '#EDE2EC';
       ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 65, 0, Math.PI * 2);
+      ctx.arc(w / 2, h / 2, 112, 0, Math.PI * 2);
       ctx.fill();
     } else if (variant === 'shelf') {
-      ctx.fillStyle = '#F5EFE6';
+      ctx.fillStyle = '#F6EFE6';
       ctx.fillRect(0, 0, w, h);
 
-      // Scalloped sage & cream checker waves
-      ctx.fillStyle = '#DCFCE7';
-      for (let x = 0; x < w; x += 64) {
-        for (let y = 0; y < h; y += 64) {
-          if (((x + y) / 64) % 2 === 0) {
-            ctx.fillRect(x + 4, y + 4, 56, 56);
-          }
-        }
-      }
-      ctx.strokeStyle = '#A7F3D0';
-      ctx.lineWidth = 14;
-      ctx.strokeRect(14, 14, w - 28, h - 28);
-    } else {
-      ctx.fillStyle = '#FEF3C7';
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.strokeStyle = '#FDBA74';
+      // Subtle woven cream-sand border
+      ctx.strokeStyle = '#C9B39B';
       ctx.lineWidth = 18;
-      ctx.strokeRect(24, 24, w - 48, h - 48);
+      ctx.strokeRect(16, 16, w - 32, h - 32);
 
-      ctx.fillStyle = '#FFFDF9';
-      for (let y = 80; y < h - 60; y += 70) {
+      // Thin warm-gold inner frame
+      ctx.strokeStyle = '#DFB459';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(34, 34, w - 68, h - 68);
+    } else {
+      ctx.fillStyle = '#FBF0EC';
+      ctx.fillRect(0, 0, w, h);
+
+      // Dusty-terracotta outer border
+      ctx.strokeStyle = '#D89A84';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
+
+      // Thin champagne-gold inner frame
+      ctx.strokeStyle = '#E5B95C';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(36, 36, w - 72, h - 72);
+
+      // 3 delicate gold-outlined ivory diamond motifs down the center
+      for (const cy of [128, 256, 384]) {
+        ctx.fillStyle = '#FFFDF9';
         ctx.beginPath();
-        ctx.arc(w / 2, y, 22, 0, Math.PI * 2);
+        ctx.moveTo(w / 2, cy - 34);
+        ctx.lineTo(w / 2 + 38, cy);
+        ctx.lineTo(w / 2, cy + 34);
+        ctx.lineTo(w / 2 - 38, cy);
+        ctx.closePath();
         ctx.fill();
+
+        ctx.strokeStyle = '#E5B95C';
+        ctx.lineWidth = 3;
+        ctx.stroke();
       }
     }
 

@@ -17,6 +17,51 @@ import {
 const NO_RAYCAST = () => null;
 const PILASTER_XS = [-3.6, 0, 3.6] as const;
 
+const CABINET_PALETTES: Record<
+  MainFamily,
+  {
+    backing: string;
+    drawerBody: string;
+    drawerFront: string;
+    trim: string;
+    shelfBoard: string;
+    badgeBorder: string;
+  }
+> = {
+  fresh: {
+    backing: '#99D8B8',
+    drawerBody: '#6EB894',
+    drawerFront: '#BFE8D2',
+    trim: '#4F9876',
+    shelfBoard: '#D8F1E2',
+    badgeBorder: '#34D399',
+  },
+  floral: {
+    backing: '#F3B4CC',
+    drawerBody: '#DA84A6',
+    drawerFront: '#FAD5E3',
+    trim: '#BE658A',
+    shelfBoard: '#FCE4EE',
+    badgeBorder: '#F472B6',
+  },
+  amber: {
+    backing: '#F5B971',
+    drawerBody: '#D9853B',
+    drawerFront: '#FCD7A8',
+    trim: '#B86522',
+    shelfBoard: '#FDE5C6',
+    badgeBorder: '#FB923C',
+  },
+  woody: {
+    backing: '#BDA9E8',
+    drawerBody: '#8F78C9',
+    drawerFront: '#D8CCF5',
+    trim: '#6E58A8',
+    shelfBoard: '#E8E1FA',
+    badgeBorder: '#A78BFA',
+  },
+};
+
 function ShelfBottle3D({
   note,
   position,
@@ -577,6 +622,7 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
 
       {MAIN_FAMILIES.map((family, bayIdx) => {
         const bayNotes = SCENT_NOTES.filter((n) => n.family === family.id);
+        const palette = CABINET_PALETTES[family.id];
         return (
           <group
             key={family.id}
@@ -588,14 +634,14 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
           >
             {/* Pastel Arch Cabinet Backing + Semicircular Arch Dome */}
             <RoundedBox args={[3.15, 2.7, 0.48]} radius={0.08} position={[0, 1.35, -0.25]} receiveShadow>
-              <meshStandardMaterial color={family.pastelBgHex} roughness={0.85} />
+              <meshStandardMaterial color={palette.backing} roughness={0.85} />
             </RoundedBox>
             <mesh position={[0, 2.7, -0.25]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
               <cylinderGeometry args={[1.575, 1.575, 0.48, 28, 1, false, Math.PI / 2, Math.PI]} />
-              <meshStandardMaterial color={family.pastelBgHex} roughness={0.85} />
+              <meshStandardMaterial color={palette.backing} roughness={0.85} />
             </mesh>
 
-            {/* Architectural Champagne-Gold Arch Rim & Warm Oak Side Pilasters */}
+            {/* Architectural Champagne-Gold Arch Rim & Signature Side Pilasters */}
             {lightLevel >= 1 && (
               <>
                 <mesh position={[0, 2.7, -0.01]} castShadow>
@@ -605,7 +651,7 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
                 {[-1.55, 1.55].map((px, pi) => (
                   <mesh key={pi} position={[px, 1.35, -0.01]} receiveShadow>
                     <boxGeometry args={[0.08, 2.7, 0.5]} />
-                    <meshStandardMaterial color="#D6B08C" roughness={0.72} />
+                    <meshStandardMaterial color={palette.trim} roughness={0.72} />
                   </mesh>
                 ))}
               </>
@@ -655,22 +701,22 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
                 </group>
               ))}
 
-            {/* Lower White-and-Oak Drawer Cabinet under each Arch */}
+            {/* Lower Signature-Colored Drawer Cabinet under each Arch */}
             <RoundedBox args={[3.15, 0.48, 0.62]} radius={0.03} position={[0, 0.24, -0.04]} castShadow receiveShadow>
-              <meshStandardMaterial color="#FAF3E9" roughness={0.78} />
+              <meshStandardMaterial color={palette.drawerBody} roughness={0.78} />
             </RoundedBox>
             <RoundedBox args={[3.26, 0.08, 0.68]} radius={0.03} position={[0, 0.5, -0.04]} castShadow receiveShadow>
-              <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+              <meshStandardMaterial color={palette.trim} roughness={0.72} />
             </RoundedBox>
             {[-0.75, 0.75].map((dx, i) => (
               <group key={i} position={[dx, 0.24, 0.28]}>
                 {lightLevel >= 1 && (
                   <RoundedBox args={[1.38, 0.37, 0.018]} radius={0.012} position={[0, 0, -0.008]}>
-                    <meshStandardMaterial color="#DFC3A2" roughness={0.72} />
+                    <meshStandardMaterial color={palette.trim} roughness={0.72} />
                   </RoundedBox>
                 )}
                 <RoundedBox args={[1.32, 0.32, 0.028]} radius={0.015}>
-                  <meshStandardMaterial color="#FFFDF9" roughness={0.75} />
+                  <meshStandardMaterial color={palette.drawerFront} roughness={0.75} />
                 </RoundedBox>
                 {lightLevel >= 1 ? (
                   <group position={[0, 0, 0.025]}>
@@ -763,9 +809,9 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
               )}
             </group>
 
-            {/* Two Oak Shelves + Brass LED Channels & Soft Back-Panel Light Washes */}
+            {/* Two Signature Shelves + Brass LED Channels & Soft Back-Panel Light Washes */}
             <RoundedBox args={[2.9, 0.1, 0.56]} radius={0.03} position={[0, 0.92, -0.02]} castShadow receiveShadow>
-              <meshStandardMaterial color="#E6CCA9" roughness={0.72} />
+              <meshStandardMaterial color={palette.shelfBoard} roughness={0.72} />
             </RoundedBox>
             {lightLevel >= 1 && (
               <mesh position={[0, 0.865, 0.135]}>
@@ -779,7 +825,7 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
             </mesh>
 
             <RoundedBox args={[2.9, 0.1, 0.56]} radius={0.03} position={[0, 1.88, -0.02]} castShadow receiveShadow>
-              <meshStandardMaterial color="#E6CCA9" roughness={0.72} />
+              <meshStandardMaterial color={palette.shelfBoard} roughness={0.72} />
             </RoundedBox>
             {lightLevel >= 1 && (
               <mesh position={[0, 1.825, 0.135]}>
@@ -881,7 +927,8 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
                 <button
                   type="button"
                   onClick={() => goToZone('shelf')}
-                  className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-extrabold text-studio-ink shadow-sm border border-stone-200/80 hover:scale-105 transition"
+                  style={{ borderColor: palette.badgeBorder }}
+                  className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-extrabold text-studio-ink shadow-sm border-2 hover:scale-105 transition"
                 >
                   {family.labelVi} ({family.labelEn})
                 </button>

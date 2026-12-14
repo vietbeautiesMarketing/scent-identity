@@ -140,11 +140,17 @@ function DucklingFlowerSleepPillow({ visible }: { visible: boolean }) {
   if (!visible) return null;
 
   return (
-    <group position={[0, 0.16, 0.23]} rotation={[-0.32, 0, 0]}>
+    <group position={[0, 0.315, 0.185]} rotation={[-0.42, 0, 0]}>
+      {/* Soft inner cream neck ring wrapping snugly around Mo Mo's neck */}
+      <mesh raycast={NOOP_RAYCAST}>
+        <torusGeometry args={[0.118, 0.026, 10, 24]} />
+        <meshStandardMaterial color="#FFF8DC" roughness={0.85} />
+      </mesh>
+
       {/* 7 plump cream/duckling flower petals arranged radially around Mo Mo's neck */}
       {Array.from({ length: FLOWER_PETAL_COUNT }).map((_, idx) => {
         const angle = (idx / FLOWER_PETAL_COUNT) * Math.PI * 2 + Math.PI / 2;
-        const r = 0.165;
+        const r = 0.172;
         const px = Math.cos(angle) * r;
         const py = Math.sin(angle) * r;
         return (
@@ -154,22 +160,22 @@ function DucklingFlowerSleepPillow({ visible }: { visible: boolean }) {
             rotation={[0, 0, angle]}
           >
             {/* Stuffed flower petal cushion */}
-            <mesh scale={[1.18, 0.96, 0.56]} castShadow receiveShadow raycast={NOOP_RAYCAST}>
-              <sphereGeometry args={[0.092, 14, 12]} />
+            <mesh scale={[1.12, 0.96, 0.52]} castShadow receiveShadow raycast={NOOP_RAYCAST}>
+              <sphereGeometry args={[0.082, 14, 12]} />
               <meshStandardMaterial
                 map={pillowTex ?? undefined}
                 color="#FFF8DC"
                 roughness={0.82}
               />
             </mesh>
-            {/* Dark fabric seam piping outline around the petal */}
+            {/* Dark fabric seam piping outline flat around the petal */}
             <mesh
-              position={[0.008, 0, 0]}
-              rotation={[0, Math.PI / 2, 0]}
-              scale={[0.56, 0.96, 1.0]}
+              position={[0, 0, 0]}
+              rotation={[0, 0, 0]}
+              scale={[1.12, 0.96, 0.52]}
               raycast={NOOP_RAYCAST}
             >
-              <torusGeometry args={[0.088, 0.009, 6, 18]} />
+              <torusGeometry args={[0.081, 0.0045, 6, 18]} />
               <meshStandardMaterial color="#1E222A" roughness={0.75} />
             </mesh>
           </group>
@@ -177,7 +183,7 @@ function DucklingFlowerSleepPillow({ visible }: { visible: boolean }) {
       })}
 
       {/* Top snap-button strap tab matching reference pillow */}
-      <group position={[0, 0.155, 0.036]}>
+      <group position={[0, 0.142, 0.026]}>
         <mesh raycast={NOOP_RAYCAST}>
           <boxGeometry args={[0.042, 0.095, 0.025]} />
           <meshStandardMaterial map={pillowTex ?? undefined} color="#FFF8DC" roughness={0.8} />
@@ -345,13 +351,13 @@ export function MomoShibaModel({
           {/* Expressive Eyes: Open almond eyes awake vs closed sleepy curved lines */}
           {isSleeping ? (
             <>
-              <mesh position={[-0.052, 0.026, 0.116]} rotation={[0, -0.25, 0.15]} raycast={NOOP_RAYCAST}>
-                <boxGeometry args={[0.03, 0.008, 0.01]} />
-                <meshStandardMaterial color="#1F1918" roughness={0.5} />
+              <mesh position={[-0.052, 0.03, 0.129]} rotation={[0, -0.34, Math.PI]} raycast={NOOP_RAYCAST}>
+                <torusGeometry args={[0.02, 0.0048, 8, 16, Math.PI]} />
+                <meshStandardMaterial color="#1F1918" roughness={0.45} />
               </mesh>
-              <mesh position={[0.052, 0.026, 0.116]} rotation={[0, 0.25, -0.15]} raycast={NOOP_RAYCAST}>
-                <boxGeometry args={[0.03, 0.008, 0.01]} />
-                <meshStandardMaterial color="#1F1918" roughness={0.5} />
+              <mesh position={[0.052, 0.03, 0.129]} rotation={[0, 0.34, Math.PI]} raycast={NOOP_RAYCAST}>
+                <torusGeometry args={[0.02, 0.0048, 8, 16, Math.PI]} />
+                <meshStandardMaterial color="#1F1918" roughness={0.45} />
               </mesh>
             </>
           ) : (
@@ -364,17 +370,17 @@ export function MomoShibaModel({
                 <sphereGeometry args={[0.015, 10, 10]} />
                 <meshStandardMaterial color="#111827" roughness={0.12} />
               </mesh>
-              {/* Soft cream Shiba eyebrow pips */}
-              <mesh position={[-0.048, 0.054, 0.112]} raycast={NOOP_RAYCAST}>
-                <sphereGeometry args={[0.014, 8, 8]} />
-                <meshStandardMaterial color="#F7ECDA" roughness={0.88} />
-              </mesh>
-              <mesh position={[0.048, 0.054, 0.112]} raycast={NOOP_RAYCAST}>
-                <sphereGeometry args={[0.014, 8, 8]} />
-                <meshStandardMaterial color="#F7ECDA" roughness={0.88} />
-              </mesh>
             </>
           )}
+          {/* Soft cream Shiba eyebrow pips (visible both awake & sleeping) */}
+          <mesh position={[-0.048, 0.056, 0.122]} raycast={NOOP_RAYCAST}>
+            <sphereGeometry args={[0.014, 8, 8]} />
+            <meshStandardMaterial color="#F7ECDA" roughness={0.88} />
+          </mesh>
+          <mesh position={[0.048, 0.056, 0.122]} raycast={NOOP_RAYCAST}>
+            <sphereGeometry args={[0.014, 8, 8]} />
+            <meshStandardMaterial color="#F7ECDA" roughness={0.88} />
+          </mesh>
 
           {/* Pointed Triangular Shiba Ears */}
           {[-0.082, 0.082].map((ex, idx) => {

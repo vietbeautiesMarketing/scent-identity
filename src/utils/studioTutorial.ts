@@ -2,6 +2,44 @@ import { MissionId } from '../data/missions';
 import type { GamePhase, SceneArea, StationZone } from '../store/useWorkshopStore';
 
 export const STUDIO_TUTORIAL_STORAGE_KEY = 'miyako_studio_tutorial_done_v1';
+export const WORLD_WELCOME_STORAGE_KEY = 'miyako_world_welcome_seen_v1';
+export const STUDIO_ENTRY_PROMPT_STORAGE_KEY = 'miyako_studio_entry_ready_seen_v1';
+
+export function loadStudioEntryPromptSeen(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(STUDIO_ENTRY_PROMPT_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveStudioEntryPromptSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STUDIO_ENTRY_PROMPT_STORAGE_KEY, '1');
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+export function loadWorldWelcomeSeen(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(WORLD_WELCOME_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveWorldWelcomeSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(WORLD_WELCOME_STORAGE_KEY, '1');
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
 
 export type StudioTutorialStepId =
   | 'pick_oils'

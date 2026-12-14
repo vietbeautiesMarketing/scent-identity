@@ -67,6 +67,9 @@ export function MobileTouchControls() {
 
   // Blocking overlays / drawers
   const activeCourtyardMascotDialogue = useWorkshopStore((s) => s.activeCourtyardMascotDialogue);
+  const isWorldWelcomeOpen = useWorkshopStore((s) => s.isWorldWelcomeOpen);
+  const isStudioEntryPromptOpen = useWorkshopStore((s) => s.isStudioEntryPromptOpen);
+  const isStudioDoorOpening = useWorkshopStore((s) => s.isStudioDoorOpening);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
   const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
@@ -109,7 +112,10 @@ export function MobileTouchControls() {
   const activePointerIdRef = useRef<number | null>(null);
 
   const areaBlocked =
-    sceneArea === 'courtyard'
+    isWorldWelcomeOpen ||
+    isStudioEntryPromptOpen ||
+    isStudioDoorOpening ||
+    (sceneArea === 'courtyard'
       ? Boolean(activeCourtyardMascotDialogue) || isGardenChatOpen
       : activeZone !== 'roam' ||
         isChatOpen ||
@@ -119,7 +125,7 @@ export function MobileTouchControls() {
         Boolean(inspectedDiffuserId) ||
         Boolean(inspectedBotId) ||
         isOnboardingOpen ||
-        isZodiacRevealOpen;
+        isZodiacRevealOpen);
 
   const visible =
     isTouchMode &&

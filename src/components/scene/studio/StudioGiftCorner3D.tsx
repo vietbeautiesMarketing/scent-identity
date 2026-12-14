@@ -159,16 +159,24 @@ export const StudioGiftCorner3D = memo(function StudioGiftCorner3D() {
         receiveShadow
         raycast={NOOP_RAYCAST}
       >
-        <circleGeometry args={[1.85, 40]} />
-        <meshStandardMaterial color="#FDF3E3" roughness={0.94} />
+        <circleGeometry args={[1.65, 40]} />
+        <meshStandardMaterial color="#FAF0E2" roughness={0.94} />
       </mesh>
       <mesh
         position={[6.25, 0.01, 4.45]}
         rotation={[-Math.PI / 2, 0, 0]}
         raycast={NOOP_RAYCAST}
       >
-        <ringGeometry args={[1.72, 1.82, 40]} />
-        <meshStandardMaterial color="#E5B95C" roughness={0.55} metalness={0.3} />
+        <ringGeometry args={[1.54, 1.63, 40]} />
+        <meshStandardMaterial color="#D4A359" roughness={0.55} metalness={0.3} />
+      </mesh>
+      <mesh
+        position={[6.25, 0.011, 4.45]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        raycast={NOOP_RAYCAST}
+      >
+        <ringGeometry args={[1.45, 1.49, 40]} />
+        <meshStandardMaterial color="#C94A4A" roughness={0.68} />
       </mesh>
 
       {/* 4 Big Jumpable & Interactive Gift Boxes */}
@@ -185,7 +193,7 @@ export const StudioGiftCorner3D = memo(function StudioGiftCorner3D() {
             rotation={[-Math.PI / 2, 0, 0]}
             raycast={NOOP_RAYCAST}
           >
-            <ringGeometry args={[1.86, 2.02, 48]} />
+            <ringGeometry args={[1.68, 1.82, 48]} />
             <meshBasicMaterial
               color="#FB923C"
               transparent

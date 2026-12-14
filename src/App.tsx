@@ -15,6 +15,7 @@ import { ScentIdentityModal } from './components/ui/modals/ScentIdentityModal';
 import { ShelfBrowserDrawer } from './components/ui/workshop/ShelfBrowserDrawer';
 import { ShowcaseInspectModal } from './components/ui/modals/ShowcaseInspectModal';
 import { StartScreenOverlay } from './components/ui/screens/StartScreenOverlay';
+import { StudioEntryReadyModal } from './components/ui/modals/StudioEntryReadyModal';
 import { StudioStoryWhisper } from './components/ui/hud/StudioStoryWhisper';
 import { StudioTutorialBanner } from './components/ui/hud/StudioTutorialBanner';
 import { TopHUD } from './components/ui/hud/TopHUD';
@@ -22,6 +23,7 @@ import { useWorkshopStore } from './store/useWorkshopStore';
 import { getActiveStudioTutorialStep } from './utils/studioTutorial';
 import { VisitorOnboardingModal } from './components/ui/modals/VisitorOnboardingModal';
 import { VoucherRewardModal } from './components/ui/modals/VoucherRewardModal';
+import { WorldWelcomeModal } from './components/ui/modals/WorldWelcomeModal';
 import { WorkshopChatPanel } from './components/ui/hud/WorkshopChatPanel';
 
 function ShowcaseSidebar() {
@@ -149,6 +151,8 @@ export function App() {
 
       {gamePhase === 'playing' && <TopHUD />}
       {gamePhase === 'playing' && <MobileTouchControls />}
+      {gamePhase === 'playing' && <WorldWelcomeModal />}
+      {gamePhase === 'playing' && <StudioEntryReadyModal />}
 
       {gamePhase === 'playing' && sceneArea === 'courtyard' && (
         <>

@@ -428,3 +428,52 @@
 .tutorial-glow-ring {
   animation: tutorialGlowPulse 1.55s ease-in-out infinite;
 }
+
+@keyframes studioDoorLeftOpen {
+  0% {
+    transform: translateX(0%) perspective(900px) rotateY(0deg);
+  }
+  100% {
+    transform: translateX(-82%) perspective(900px) rotateY(42deg);
+  }
+}
+
+@keyframes studioDoorRightOpen {
+  0% {
+    transform: translateX(0%) perspective(900px) rotateY(0deg);
+  }
+  100% {
+    transform: translateX(82%) perspective(900px) rotateY(-42deg);
+  }
+}
+
+@keyframes studioRadiantFlash {
+  0% {
+    opacity: 0.25;
+    transform: scaleX(0.03) scaleY(0.75);
+  }
+  42% {
+    opacity: 0.92;
+    transform: scaleX(0.55) scaleY(1.1);
+  }
+  82% {
+    opacity: 1;
+    transform: scaleX(2.4) scaleY(2.4);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(3) scaleY(3);
+  }
+}
+
+.animate-studio-door-left {
+  animation: studioDoorLeftOpen 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-studio-door-right {
+  animation: studioDoorRightOpen 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-studio-radiant-flash {
+  animation: studioRadiantFlash 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

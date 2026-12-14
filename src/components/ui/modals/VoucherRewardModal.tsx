@@ -4,6 +4,7 @@ import { soundEngine } from '../../../audio/soundEngine';
 import { matchFormulaToZodiac } from '../../../data/zodiacCollection';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
+import { trackEvent } from '../../../utils/analytics';
 
 const CONFETTI_PARTICLES: {
   tx: string;
@@ -189,6 +190,11 @@ export function VoucherRewardModal() {
       setOpeningVoucherId(null);
       soundEngine.playGiftOpen();
       claimVoucher(voucherId);
+      trackEvent('voucher_claimed', {
+        voucher_id: voucherId,
+        zodiac: zodiacMatch.zodiac.id,
+        scent_name: design.customName,
+      });
     }, 620);
   };
 
@@ -468,7 +474,14 @@ export function VoucherRewardModal() {
             href={checkoutUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => soundEngine.playUiClick()}
+            onClick={() => {
+              soundEngine.playUiClick();
+              trackEvent('outbound_checkout_click', {
+                campaign: 'craft_voucher_reward',
+                zodiac: zodiacMatch.zodiac.id,
+                voucher_code: claimedVoucher?.code,
+              });
+            }}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-5 py-2.5 text-xs font-black text-white shadow-md hover:brightness-105 transition"
           >
             <ShoppingBag className="w-4 h-4 shrink-0" />

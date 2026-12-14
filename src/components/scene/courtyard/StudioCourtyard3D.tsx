@@ -103,20 +103,58 @@ function DoorwayEntranceBeacon({
 }) {
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const isNearStudioDoor = useWorkshopStore((s) => s.isNearStudioDoor);
+  const isStudioDoorOpening = useWorkshopStore((s) => s.isStudioDoorOpening);
   const arrowRef = useRef<THREE.Group>(null);
+  const doorLightRef = useRef<THREE.PointLight>(null);
+  const doorGlowMatRef = useRef<THREE.MeshBasicMaterial>(null);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
     if (arrowRef.current) {
       arrowRef.current.position.y = 0.42 + Math.sin(t * 3.4) * 0.08;
       arrowRef.current.rotation.y = t * 1.4;
     }
+    const targetLight = isStudioDoorOpening ? 14 : 0.9;
+    const targetGlowOpacity = isStudioDoorOpening ? 0.92 : 0;
+    if (doorLightRef.current) {
+      doorLightRef.current.intensity = THREE.MathUtils.lerp(
+        doorLightRef.current.intensity,
+        targetLight,
+        Math.min(1, delta * 8)
+      );
+    }
+    if (doorGlowMatRef.current) {
+      doorGlowMatRef.current.opacity = THREE.MathUtils.lerp(
+        doorGlowMatRef.current.opacity,
+        targetGlowOpacity,
+        Math.min(1, delta * 8)
+      );
+    }
   });
 
   return (
     <group position={[0, 0.085, 1.54]}>
-      {/* Warm doorstep illumination cast directly by the ground-level arrow */}
-      <pointLight position={[0, 0.45, 0]} color="#FDBA74" intensity={0.9} distance={2.6} />
+      {/* Warm doorstep illumination (ramps to dazzling burst when opening Studio door) */}
+      <pointLight
+        ref={doorLightRef}
+        position={[0, 0.75, -0.45]}
+        color={isStudioDoorOpening ? '#FFFBEB' : '#FDBA74'}
+        intensity={0.9}
+        distance={isStudioDoorOpening ? 9 : 2.6}
+      />
+
+      {/* Glowing doorway light sheet pouring out on door open */}
+      <mesh position={[0, 1.25, -0.55]}>
+        <planeGeometry args={[1.85, 2.35]} />
+        <meshBasicMaterial
+          ref={doorGlowMatRef}
+          color="#FFFBEB"
+          transparent
+          opacity={0}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
 
       {/* Ground-level bobbing 3D glowing downward pointer arrow */}
       <group
@@ -185,6 +223,8 @@ export function StudioCourtyard3D() {
   const setNearbyGardenSeatId = useWorkshopStore((s) => s.setNearbyGardenSeatId);
   const setNearbyCourtyardMascotId = useWorkshopStore((s) => s.setNearbyCourtyardMascotId);
   const openCourtyardMascotDialogue = useWorkshopStore((s) => s.openCourtyardMascotDialogue);
+  const closeWorldWelcome = useWorkshopStore((s) => s.closeWorldWelcome);
+  const cancelStudioEntryPrompt = useWorkshopStore((s) => s.cancelStudioEntryPrompt);
   const sitOnGardenSeat = useWorkshopStore((s) => s.sitOnGardenSeat);
   const standUpFromGardenSeat = useWorkshopStore((s) => s.standUpFromGardenSeat);
   const enterStudioInterior = useWorkshopStore((s) => s.enterStudioInterior);
@@ -245,6 +285,31 @@ export function StudioCourtyard3D() {
         return;
       }
 
+      if (e.code === 'Escape') {
+        clearMovementKeys();
+        motionBridge.playerPath = [];
+        motionBridge.pendingSeatStoolId = null;
+        openCourtyardMascotDialogue(null);
+        if (st.isWorldWelcomeOpen) {
+          closeWorldWelcome();
+        }
+        if (st.isStudioEntryPromptOpen) {
+          cancelStudioEntryPrompt();
+        }
+        standUpFromGardenSeat();
+        return;
+      }
+
+      if (
+        st.activeCourtyardMascotDialogue ||
+        st.isWorldWelcomeOpen ||
+        st.isStudioEntryPromptOpen ||
+        st.isStudioDoorOpening
+      ) {
+        clearMovementKeys();
+        return;
+      }
+
       if (e.code === 'Space') {
         e.preventDefault();
         if (document.activeElement instanceof HTMLButtonElement) {
@@ -257,20 +322,6 @@ export function StudioCourtyard3D() {
         if (triggerPlayerJump()) {
           soundEngine.playJump();
         }
-        return;
-      }
-
-      if (e.code === 'Escape') {
-        clearMovementKeys();
-        motionBridge.playerPath = [];
-        motionBridge.pendingSeatStoolId = null;
-        openCourtyardMascotDialogue(null);
-        standUpFromGardenSeat();
-        return;
-      }
-
-      if (st.activeCourtyardMascotDialogue) {
-        clearMovementKeys();
         return;
       }
 
@@ -355,6 +406,8 @@ export function StudioCourtyard3D() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [
+    cancelStudioEntryPrompt,
+    closeWorldWelcome,
     enterStudioInterior,
     openCourtyardMascotDialogue,
     sitOnGardenSeat,
@@ -369,6 +422,9 @@ export function StudioCourtyard3D() {
     const blocked =
       st.gamePhase !== 'playing' ||
       st.isTransitioningArea ||
+      st.isWorldWelcomeOpen ||
+      st.isStudioEntryPromptOpen ||
+      st.isStudioDoorOpening ||
       Boolean(st.activeCourtyardMascotDialogue);
     const k = keysPressed.current;
     const ti = motionBridge.touchInput;

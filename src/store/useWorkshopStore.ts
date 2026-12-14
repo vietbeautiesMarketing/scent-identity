@@ -70,8 +70,12 @@ import {
   saveGraphicsMode,
 } from '../utils/graphicsQuality';
 import {
+  loadStudioEntryPromptSeen,
   loadStudioTutorialDone,
+  loadWorldWelcomeSeen,
+  saveStudioEntryPromptSeen,
   saveStudioTutorialDone,
+  saveWorldWelcomeSeen,
 } from '../utils/studioTutorial';
 
 export type StationZone = 'roam' | 'shelf' | 'bench' | 'showcase';
@@ -117,6 +121,11 @@ interface WorkshopState {
   recommendedZodiacId: ZodiacId | null;
   hasCompletedOnboarding: boolean;
   hasCompletedStudioTutorial: boolean;
+  hasSeenWorldWelcome: boolean;
+  isWorldWelcomeOpen: boolean;
+  hasSeenStudioEntryPrompt: boolean;
+  isStudioEntryPromptOpen: boolean;
+  isStudioDoorOpening: boolean;
   isOnboardingOpen: boolean;
   discoveryStage: 'not_started' | 'ask_style' | 'ask_space' | 'revealed';
   isWhisperDismissed: boolean;
@@ -200,6 +209,9 @@ interface WorkshopState {
   openOnboarding: () => void;
   closeOnboarding: (markCompleted?: boolean) => void;
   dismissStudioTutorial: () => void;
+  closeWorldWelcome: () => void;
+  cancelStudioEntryPrompt: () => void;
+  confirmEnterStudioWithGlow: () => void;
   completeStep1CheckIn: (input: {
     name: string;
     gender: VisitorGender;
@@ -332,6 +344,11 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   recommendedZodiacId: null,
   hasCompletedOnboarding: false,
   hasCompletedStudioTutorial: loadStudioTutorialDone(),
+  hasSeenWorldWelcome: loadWorldWelcomeSeen(),
+  isWorldWelcomeOpen: false,
+  hasSeenStudioEntryPrompt: loadStudioEntryPromptSeen(),
+  isStudioEntryPromptOpen: false,
+  isStudioDoorOpening: false,
   isOnboardingOpen: false,
   discoveryStage: 'not_started',
   isWhisperDismissed: false,
@@ -444,11 +461,16 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     introAutoDismissTimer = window.setTimeout(() => {
       introAutoDismissTimer = null;
       if (get().loadingMode === 'intro') {
+        const shouldShowWelcome = !get().hasSeenWorldWelcome;
+        if (shouldShowWelcome) {
+          soundEngine.playChatPop();
+        }
         set({
           isTransitioningArea: false,
           loadingDestination: null,
           loadingMode: null,
           isIntroReady: false,
+          isWorldWelcomeOpen: shouldShowWelcome,
         });
       }
     }, 8500);
@@ -457,11 +479,16 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   dismissIntroLoading: () => {
     clearIntroAutoDismissTimer();
     soundEngine.playBottlePick();
+    const shouldShowWelcome = !get().hasSeenWorldWelcome;
+    if (shouldShowWelcome) {
+      soundEngine.playChatPop();
+    }
     set({
       isTransitioningArea: false,
       loadingDestination: null,
       loadingMode: null,
       isIntroReady: false,
+      isWorldWelcomeOpen: shouldShowWelcome,
     });
   },
 
@@ -501,6 +528,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     soundEngine.playUiClick();
     saveStudioTutorialDone();
     set({ hasCompletedStudioTutorial: true });
+  },
+
+  closeWorldWelcome: () => {
+    soundEngine.playUiClick();
+    saveWorldWelcomeSeen();
+    set({ hasSeenWorldWelcome: true, isWorldWelcomeOpen: false });
   },
 
   completeStep1CheckIn: (input) => {
@@ -642,17 +675,34 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   },
 
   enterStudioInterior: () => {
-    if (get().sceneArea === 'interior' || get().isTransitioningArea) return;
+    const state = get();
+    if (
+      state.sceneArea === 'interior' ||
+      state.isTransitioningArea ||
+      state.isStudioDoorOpening
+    ) {
+      return;
+    }
+
+    if (!state.hasSeenStudioEntryPrompt) {
+      soundEngine.playChatPop();
+      set({
+        isStudioEntryPromptOpen: true,
+        activeCourtyardMascotDialogue: null,
+      });
+      return;
+    }
+
     soundEngine.playDoorOpen();
     soundEngine.stopCourtyardAmbience();
-    set((state) => ({
+    set((curr) => ({
       isTransitioningArea: true,
       loadingMode: 'transition',
       isIntroReady: false,
       loadingDestination: 'interior',
       transitionLabel: 'MIYAKO HOME STUDIO',
       loadingSubtitle: 'QUY TRÌNH TEST HƯƠNG • ĐỘC BẢN - CHUYÊN SÂU',
-      loadingTipIndex: state.loadingTipIndex + 1,
+      loadingTipIndex: curr.loadingTipIndex + 1,
       isNearStudioDoor: false,
       isNearExitDoor: false,
       seatedGardenSeatId: null,
@@ -692,6 +742,66 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         isOnboardingOpen: !get().hasCompletedOnboarding,
       });
     }, 1250);
+  },
+
+  cancelStudioEntryPrompt: () => {
+    soundEngine.playUiClick();
+    set({ isStudioEntryPromptOpen: false });
+  },
+
+  confirmEnterStudioWithGlow: () => {
+    const state = get();
+    if (
+      state.sceneArea === 'interior' ||
+      state.isTransitioningArea ||
+      state.isStudioDoorOpening
+    ) {
+      return;
+    }
+
+    saveStudioEntryPromptSeen();
+    soundEngine.playGrandStudioDoorOpen();
+    soundEngine.stopCourtyardAmbience();
+
+    set({
+      hasSeenStudioEntryPrompt: true,
+      isStudioEntryPromptOpen: false,
+      isStudioDoorOpening: true,
+      isNearStudioDoor: false,
+      activeCourtyardMascotDialogue: null,
+    });
+
+    // At peak of the blinding white-gold light bloom (1400ms), switch directly
+    // into the Studio interior without showing the loading screen.
+    window.setTimeout(() => {
+      motionBridge.playerPos = [...INTERIOR_SPAWN];
+      motionBridge.playerTarget = [...INTERIOR_SPAWN];
+      motionBridge.playerPath = [];
+      motionBridge.playerRotY = Math.PI;
+      motionBridge.playerMoving = false;
+      motionBridge.playerRunning = false;
+      motionBridge.playerSeatedStoolId = null;
+      motionBridge.pendingSeatStoolId = null;
+      resetPlayerJump();
+      set({
+        sceneArea: 'interior',
+        hasEnteredStudio: true,
+        activeZone: 'roam',
+        seatedStoolId: null,
+        seatedGardenSeatId: null,
+        nearbyGardenSeatId: null,
+        nearbyCourtyardMascotId: null,
+        activeCourtyardMascotDialogue: null,
+      });
+    }, 1400);
+
+    // After the white-gold bloom finishes dissolving into the live Studio (2350ms)
+    window.setTimeout(() => {
+      set({
+        isStudioDoorOpening: false,
+        isOnboardingOpen: !get().hasCompletedOnboarding,
+      });
+    }, 2350);
   },
 
   exitStudioToCourtyard: () => {

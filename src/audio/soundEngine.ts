@@ -685,6 +685,27 @@ class SoundEngine {
     this.playTone(1975.53, 0.3, 'triangle', 0.055, 0.15); // B6
   }
 
+  /** Grand multi-layered 3D Studio double-door opening with radiant light chime */
+  playGrandStudioDoorOpen() {
+    // 1) Crisp brass handle latch & unlock click
+    this.playTone(1350, 0.032, 'triangle', 0.11, 0, 520);
+    this.playTone(880, 0.04, 'sine', 0.09, 0.025, 420);
+
+    // 2) Deep warm wooden double-door swing & airy whoosh
+    this.playTone(165, 0.42, 'triangle', 0.12, 0.08, 118);
+    this.playTone(235, 0.38, 'sawtooth', 0.035, 0.1, 165);
+    this.playNoiseBurst(460, 1.0, 0.48, 0.08, 0.09);
+
+    // 3) Shimmering golden radiant chime arpeggio & light-bloom swell
+    const shimmerNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 2093.0];
+    shimmerNotes.forEach((freq, idx) => {
+      const delay = 0.35 + idx * 0.085;
+      this.playTone(freq, 0.45, 'sine', 0.095, delay);
+      this.playTone(freq * 1.5, 0.32, 'triangle', 0.038, delay + 0.02);
+    });
+    this.playNoiseBurst(2600, 0.9, 0.9, 0.05, 0.42);
+  }
+
 
   /** Delicate glass apothecary bottle clink when picking an essential oil */
   playBottlePick() {
