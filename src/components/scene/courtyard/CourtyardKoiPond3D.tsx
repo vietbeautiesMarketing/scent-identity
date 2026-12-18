@@ -5,12 +5,14 @@ import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectTalkingNpc } from '../../../store/storySlice';
 import {
   applySeatedLegPose,
   createSeatedLegRig,
   createSeatedLegScratch,
   SeatedLegScratch,
 } from '../characters/Avatar3D';
+import { enablePaddedFrustumCulling } from '../../../utils/skinnedCulling';
 
 const MASCOT_MODEL_URL = '/models/miyako-mascot.glb';
 const GUIDE_MODEL_URL = '/models/Mascot_Guide.glb';
@@ -246,6 +248,36 @@ function spawnFoodPelletBatch(state: PondSharedState) {
     pellet.z = MASCOT_FEED_POS[1] + 0.04;
     pellet.vx = ((targetX - pellet.x) / flightTime) * distScale;
     pellet.vz = (targetZ - pellet.z) / flightTime;
+    pellet.vy = (POND_WATER_Y - pellet.y + 0.5 * 9.8 * flightTime * flightTime) / flightTime;
+    pellet.life = 5.5;
+    spawned += 1;
+  }
+}
+
+/**
+ * Pellet tosses requested by the player (story level 1, "feed the koi"). Drained by the
+ * feeder's frame loop, so the scene reacts without React state.
+ */
+let pendingPlayerFeeds = 0;
+export function requestPlayerKoiFeed() {
+  pendingPlayerFeeds = Math.min(3, pendingPlayerFeeds + 1);
+}
+
+function spawnPlayerPelletBatch(state: PondSharedState, fromX: number, fromZ: number) {
+  let spawned = 0;
+  for (let i = 0; i < MAX_PELLETS && spawned < 5; i++) {
+    const pellet = state.pellets[i];
+    if (pellet.active) continue;
+    const targetX = FEEDING_SPOT_X + (Math.random() - 0.5) * 0.6;
+    const targetZ = FEEDING_SPOT_Z + (Math.random() - 0.5) * 0.6;
+    const flightTime = 0.7;
+    pellet.active = true;
+    pellet.landed = false;
+    pellet.x = fromX;
+    pellet.y = 1.0;
+    pellet.z = fromZ;
+    pellet.vx = (targetX - fromX) / flightTime;
+    pellet.vz = (targetZ - fromZ) / flightTime;
     pellet.vy = (POND_WATER_Y - pellet.y + 0.5 * 9.8 * flightTime * flightTime) / flightTime;
     pellet.life = 5.5;
     spawned += 1;
@@ -597,7 +629,7 @@ function KoiFeederMascot({
       if (!mesh.isMesh) return;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      enablePaddedFrustumCulling(mesh);
       mesh.raycast = NOOP_RAYCAST;
 
       if (Array.isArray(mesh.material)) {
@@ -649,7 +681,12 @@ function KoiFeederMascot({
     const pond = pondStateRef.current;
     const nav = navRef.current;
 
-    if (useWorkshopStore.getState().activeCourtyardMascotDialogue === 'chi_nha') {
+    if (pendingPlayerFeeds > 0) {
+      pendingPlayerFeeds -= 1;
+      spawnPlayerPelletBatch(pond, motionBridge.playerPos[0], motionBridge.playerPos[2]);
+    }
+
+    if (selectTalkingNpc(useWorkshopStore.getState()) === 'chi_nha') {
       if (animMode !== 'idle') setAnimMode('idle');
       return;
     }
@@ -926,7 +963,7 @@ function ChiNhiChillMascot() {
       if (!mesh.isMesh) return;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      enablePaddedFrustumCulling(mesh);
       mesh.raycast = NOOP_RAYCAST;
 
       if (Array.isArray(mesh.material)) {
@@ -1056,7 +1093,7 @@ function ChiNhiChillMascot() {
       }
     };
 
-    if (storeState.activeCourtyardMascotDialogue === 'chi_nhi') {
+    if (selectTalkingNpc(storeState) === 'chi_nhi') {
       if (animMode !== 'idle') setAnimMode('idle');
       if (nav.phase === 'chilling' && rootRef.current) {
         nav.y = CHI_NHI_SEAT_Y + motionBridge.eggChairBobY;

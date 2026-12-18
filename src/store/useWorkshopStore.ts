@@ -92,6 +92,9 @@ import {
   saveStudioTutorialDone,
   saveWorldWelcomeSeen,
 } from '../utils/studioTutorial';
+import { createStorySlice, type StorySliceState } from './storySlice';
+import { loadStoryProgress, saveStoryProgress } from '../engine/storyEngine';
+import type { CraftSummary } from '../data/story/types';
 
 export type StationZone = 'roam' | 'shelf' | 'bench' | 'showcase';
 export type GameMode = 'free' | 'challenge';
@@ -116,7 +119,7 @@ const initialCompactViewport =
     (typeof window.matchMedia === 'function' &&
       window.matchMedia('(pointer: coarse)').matches));
 
-interface WorkshopState {
+export interface WorkshopState extends StorySliceState {
   // Game phase & two-space entrance flow
   gamePhase: GamePhase;
   sceneArea: SceneArea;
@@ -226,7 +229,8 @@ interface WorkshopState {
   setNearStudioDoor: (near: boolean) => void;
   setNearExitDoor: (near: boolean) => void;
   setNearGuide: (near: boolean) => void;
-  setGuideDialogueOpen: (open: boolean) => void;
+  /** `bypassStory` opens the regular chit-chat even when the story has a beat for the guide. */
+  setGuideDialogueOpen: (open: boolean, bypassStory?: boolean) => void;
   setNearGiftCorner: (near: boolean) => void;
   setGiftCardOpen: (open: boolean) => void;
   openOnboarding: () => void;
@@ -265,7 +269,7 @@ interface WorkshopState {
   sitOnGardenSeat: (seatId: string) => void;
   standUpFromGardenSeat: () => void;
   setNearbyCourtyardMascotId: (mascotId: CourtyardMascotId | null) => void;
-  openCourtyardMascotDialogue: (mascotId: CourtyardMascotId | null) => void;
+  openCourtyardMascotDialogue: (mascotId: CourtyardMascotId | null, bypassStory?: boolean) => void;
   openBotInspect: (botId: string | null) => void;
   cloneBotCurrentMix: (bot: WorkshopParticipant) => void;
   goToZone: (zone: StationZone) => void;
@@ -524,7 +528,10 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   setNearStudioDoor: (isNearStudioDoor) => set({ isNearStudioDoor }),
   setNearExitDoor: (isNearExitDoor) => set({ isNearExitDoor }),
   setNearGuide: (isNearGuide) => set({ isNearGuide }),
-  setGuideDialogueOpen: (isGuideDialogueOpen) => set({ isGuideDialogueOpen }),
+  setGuideDialogueOpen: (isGuideDialogueOpen, bypassStory = false) => {
+    if (isGuideDialogueOpen && !bypassStory && get().talkToStoryNpc('guide')) return;
+    set({ isGuideDialogueOpen });
+  },
   setNearGiftCorner: (isNearGiftCorner) => set({ isNearGiftCorner }),
   setGiftCardOpen: (open) => {
     const currentlyOpen = get().isGiftCardOpen;
@@ -1186,7 +1193,16 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   setNearbyCourtyardMascotId: (nearbyCourtyardMascotId) =>
     set({ nearbyCourtyardMascotId }),
 
-  openCourtyardMascotDialogue: (activeCourtyardMascotDialogue) => {
+  openCourtyardMascotDialogue: (activeCourtyardMascotDialogue, bypassStory = false) => {
+    if (
+      activeCourtyardMascotDialogue &&
+      !bypassStory &&
+      get().talkToStoryNpc(activeCourtyardMascotDialogue)
+    ) {
+      if (activeCourtyardMascotDialogue === 'momo') soundEngine.playDogBark();
+      else if (activeCourtyardMascotDialogue === 'bot') soundEngine.playCatMeow();
+      return;
+    }
     if (activeCourtyardMascotDialogue === 'momo') {
       soundEngine.playDogBark();
     } else if (activeCourtyardMascotDialogue === 'bot') {
@@ -1418,6 +1434,10 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     if (existing || state.drops.length >= 3) {
       return;
     }
+    const note = SCENT_NOTE_MAP[noteId];
+    if (note && !state.checkFamilyUnlocked(note.family)) {
+      return;
+    }
     const nextDrops = [...state.drops, { noteId, drops: 0 }];
     soundEngine.playBottlePick();
     set({
@@ -1634,6 +1654,28 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
         'craft_first_diffuser'
       ).nextCompleted,
     }));
+
+    const families = new Set<MainFamily>();
+    const subfamilies = new Set<WheelSubfamily>();
+    for (const d of pouredDrops) {
+      const n = SCENT_NOTE_MAP[d.noteId];
+      if (n) {
+        families.add(n.family);
+        subfamilies.add(n.subfamily);
+      }
+    }
+    const craft: CraftSummary = {
+      pyramidScore: evaluation.pyramidScore,
+      harmonyScore: evaluation.harmonyScore,
+      overallScore: evaluation.overallScore,
+      reedCount: finalDesign.reedCount,
+      families: [...families],
+      subfamilies: [...subfamilies],
+      zodiacMatchId: zodiacMatch.zodiac.id,
+      challengeId: challenge?.id ?? null,
+      challengeScore: challengeResult?.score ?? null,
+    };
+    get().emitStoryEvent({ type: 'craft', craft });
   },
 
   closeIdentityModal: () => set({ isIdentityModalOpen: false }),
@@ -1696,6 +1738,10 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   toggleLikeDiffuser: (diffuserId) => {
     soundEngine.playHeartLike();
+    const likedItem = get().showcaseItems.find((item) => item.id === diffuserId);
+    if (likedItem && !likedItem.likedByLocal && likedItem.creatorId !== 'local_player') {
+      get().emitStoryEvent({ type: 'like_showcase' });
+    }
     set((state) => {
       const nextCompleted = appendCompletedMission(
         state.completedMissionIds,
@@ -1884,4 +1930,33 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   },
 
   setLiveFps: (liveFps) => set({ liveFps }),
+
+  ...createStorySlice(set, get, loadStoryProgress({ freePlayDefault: loadStudioTutorialDone() })),
 }));
+
+// ------------------------------------------------------------------ story wiring
+// Gameplay facts that are spread across many actions are observed here once, rather than
+// threading story calls through every code path that touches them.
+let storySaveTimer: ReturnType<typeof setTimeout> | null = null;
+useWorkshopStore.subscribe((state, prev) => {
+  if (state.completedMissionIds !== prev.completedMissionIds) {
+    for (const missionId of state.completedMissionIds) {
+      if (!prev.completedMissionIds.includes(missionId)) {
+        state.emitStoryEvent({ type: 'mission', missionId });
+      }
+    }
+  }
+  if (state.recommendedZodiacId && state.recommendedZodiacId !== prev.recommendedZodiacId) {
+    state.emitStoryEvent({ type: 'discover_zodiac', zodiacId: state.recommendedZodiacId });
+  }
+  if (state.sceneArea !== prev.sceneArea) {
+    state.emitStoryEvent({ type: 'enter_area', area: state.sceneArea });
+  }
+  if (state.storyProgress !== prev.storyProgress) {
+    if (storySaveTimer) clearTimeout(storySaveTimer);
+    storySaveTimer = setTimeout(() => {
+      storySaveTimer = null;
+      saveStoryProgress(useWorkshopStore.getState().storyProgress);
+    }, 250);
+  }
+});

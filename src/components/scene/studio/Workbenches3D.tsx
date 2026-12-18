@@ -1,6 +1,6 @@
 import { Html, RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
 import { blendColorsHex } from '../../../engine/fragranceEngine';
 import { motionBridge } from '../../../state/motionBridge';
@@ -150,7 +150,7 @@ function BotBenchProps({ seed = 0 }: { seed?: number }) {
   );
 }
 
-export function Workbenches3D() {
+function Workbenches3DImpl() {
   const drops = useWorkshopStore((s) => s.drops);
   const design = useWorkshopStore((s) => s.design);
   const liveEvaluation = useWorkshopStore((s) => s.liveEvaluation);
@@ -364,3 +364,6 @@ export function Workbenches3D() {
     </group>
   );
 }
+
+// Memoised: re-renders only from its own store subscriptions, not when the room does.
+export const Workbenches3D = memo(Workbenches3DImpl);

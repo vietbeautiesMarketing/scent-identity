@@ -477,3 +477,18 @@
 .animate-studio-radiant-flash {
   animation: studioRadiantFlash 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Story: chapter title card + notices */
+@keyframes storyCardIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.98); letter-spacing: 0.02em; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes storyNoticeIn {
+  0% { opacity: 0; transform: translateY(-10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.story-card-in { animation: storyCardIn 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.story-notice-in { animation: storyNoticeIn 260ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .story-card-in, .story-notice-in { animation: none; }
+}

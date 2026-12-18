@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectTalkingNpc } from '../../../store/storySlice';
+import { enablePaddedFrustumCulling } from '../../../utils/skinnedCulling';
 
 const GUIDE_MODEL_URL = '/models/Mascot_Guide.glb';
 useGLTF.preload(GUIDE_MODEL_URL);
@@ -708,7 +710,7 @@ function HoangDeliveryMascot({
       if (!mesh.isMesh) return;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      enablePaddedFrustumCulling(mesh);
       mesh.raycast = NOOP_RAYCAST;
 
       if (Array.isArray(mesh.material)) {
@@ -761,7 +763,7 @@ function HoangDeliveryMascot({
     const dt = Math.min(0.05, delta);
     const d = deliveryRef.current;
 
-    if (useWorkshopStore.getState().activeCourtyardMascotDialogue === 'hoang') {
+    if (selectTalkingNpc(useWorkshopStore.getState()) === 'hoang') {
       if (animMode !== 'idle') setAnimMode('idle');
       return;
     }

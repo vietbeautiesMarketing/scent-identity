@@ -25,6 +25,11 @@ import { VisitorOnboardingModal } from './components/ui/modals/VisitorOnboarding
 import { VoucherRewardModal } from './components/ui/modals/VoucherRewardModal';
 import { WorldWelcomeModal } from './components/ui/modals/WorldWelcomeModal';
 import { WorkshopChatPanel } from './components/ui/hud/WorkshopChatPanel';
+import { ChapterTitleCard } from './components/ui/story/ChapterTitleCard';
+import { StoryDialogueOverlay } from './components/ui/story/StoryDialogueOverlay';
+import { StoryDirector } from './components/ui/story/StoryDirector';
+import { StoryJournalPanel } from './components/ui/story/StoryJournal';
+import { StoryNotices } from './components/ui/story/StoryNotices';
 
 function ShowcaseSidebar() {
   const activeZone = useWorkshopStore((s) => s.activeZone);
@@ -178,6 +183,16 @@ export function App() {
           <GiftGreetingModal />
           <VisitorOnboardingModal />
           <StudioStoryWhisper />
+        </>
+      )}
+
+      {gamePhase === 'playing' && (
+        <>
+          <StoryDirector />
+          <StoryDialogueOverlay />
+          <ChapterTitleCard />
+          <StoryNotices />
+          <StoryJournalPanel />
         </>
       )}
 

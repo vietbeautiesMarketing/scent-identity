@@ -10,8 +10,10 @@ import {
   resolveObstacleCollision,
 } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectTalkingNpc } from '../../../store/storySlice';
 import { GraphicsTier } from '../../../utils/graphicsQuality';
 import { getSoftShadowTexture } from '../../../utils/studioTextures';
+import { enablePaddedFrustumCulling } from '../../../utils/skinnedCulling';
 
 const GUIDE_MODEL_URL = '/models/Mascot_Guide.glb';
 useGLTF.preload(GUIDE_MODEL_URL);
@@ -109,7 +111,7 @@ function GuideModelGLB({
       if (!mesh.isMesh) return;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      enablePaddedFrustumCulling(mesh);
       mesh.raycast = NOOP_RAYCAST;
 
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -162,7 +164,8 @@ export const StudioGuide3D = memo(function StudioGuide3D() {
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
-  const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
+  // True for the guide's chit-chat and for story beats with the guide.
+  const isGuideDialogueOpen = useWorkshopStore((s) => selectTalkingNpc(s) === 'guide');
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
 
   const softShadowTex = useMemo(() => getSoftShadowTexture(), []);

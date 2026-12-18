@@ -57,7 +57,7 @@ export function WorkshopChatPanel({
             ? `z-20 ${
                 isGarden
                   ? 'left-4 right-[128px] top-[max(0.875rem,env(safe-area-inset-top))]'
-                  : 'left-[64px] right-4 top-[66px] safe-top'
+                  : 'left-[112px] right-4 top-[66px] safe-top'
               }`
             : 'left-4 bottom-4 z-30'
         }`}

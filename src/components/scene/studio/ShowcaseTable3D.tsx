@@ -1,11 +1,11 @@
 import { Html, RoundedBox } from '@react-three/drei';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { GRAPHICS_PRESETS } from '../../../utils/graphicsQuality';
 import { getTerrazzoTexture } from '../../../utils/studioTextures';
 import { ReedDiffuser3D } from './ReedDiffuser3D';
 
-export function ShowcaseTable3D() {
+function ShowcaseTable3DImpl() {
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
   const activeZone = useWorkshopStore((s) => s.activeZone);
@@ -139,3 +139,6 @@ export function ShowcaseTable3D() {
     </group>
   );
 }
+
+// Memoised: re-renders only from its own store subscriptions, not when the room does.
+export const ShowcaseTable3D = memo(ShowcaseTable3DImpl);

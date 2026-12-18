@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
+import { STORY_INTERACT_SPOTS } from '../../../data/story/interactSpots';
+import { triggerStoryInteract } from '../../scene/courtyard/storyInteract';
 import {
   motionBridge,
   resetTouchInput,
@@ -71,6 +73,10 @@ export function MobileTouchControls() {
   const isStudioEntryPromptOpen = useWorkshopStore((s) => s.isStudioEntryPromptOpen);
   const isStudioDoorOpening = useWorkshopStore((s) => s.isStudioDoorOpening);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
+  const nearbyStoryTarget = useWorkshopStore((s) => s.nearbyStoryTarget);
+  const isStoryOverlayOpen = useWorkshopStore(
+    (s) => s.activeStoryDialogue !== null || s.chapterTitleCard !== null || s.isStoryJournalOpen
+  );
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
   const isVoucherPopupOpen = useWorkshopStore((s) => s.isVoucherPopupOpen);
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
@@ -106,12 +112,23 @@ export function MobileTouchControls() {
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
 
-  const [thumb, setThumb] = useState({ x: 0, y: 0, outerRim: false });
+  // The nub position is written straight to the DOM: setState on every pointermove
+  // re-rendered this whole HUD 60–120 times a second while walking on mobile.
+  // Only the rare outer-rim flip (sprint highlight) goes through React state.
+  const [thumbOuterRim, setThumbOuterRim] = useState(false);
+  const thumbNubRef = useRef<HTMLDivElement>(null);
+  const setThumb = (next: { x: number; y: number; outerRim: boolean }) => {
+    if (thumbNubRef.current) {
+      thumbNubRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+    }
+    setThumbOuterRim(next.outerRim);
+  };
   const [sprintLocked, setSprintLocked] = useState(false);
   const [isJumpPressed, setIsJumpPressed] = useState(false);
   const activePointerIdRef = useRef<number | null>(null);
 
   const areaBlocked =
+    isStoryOverlayOpen ||
     isWorldWelcomeOpen ||
     isStudioEntryPromptOpen ||
     isStudioDoorOpening ||
@@ -238,7 +255,14 @@ export function MobileTouchControls() {
   } | null = null;
 
   if (sceneArea === 'courtyard') {
-    if (seatedGardenSeatId) {
+    if (nearbyStoryTarget && !seatedGardenSeatId) {
+      const target = nearbyStoryTarget;
+      primaryAction = {
+        label: STORY_INTERACT_SPOTS[target].labelVi,
+        icon: <Sparkles className="w-4 h-4 shrink-0" />,
+        onPress: () => triggerStoryInteract(target),
+      };
+    } else if (seatedGardenSeatId) {
       primaryAction = {
         label: 'Đứng Dậy',
         icon: <Armchair className="w-4 h-4 shrink-0" />,
@@ -383,7 +407,7 @@ export function MobileTouchControls() {
           onPointerCancel={handleStickUp}
           onLostPointerCapture={handleStickUp}
           className={`touch-none select-none relative w-[120px] h-[120px] rounded-full bg-[#1C1626]/45 backdrop-blur-md border-2 flex items-center justify-center shadow-xl transition-colors ${
-            thumb.outerRim || sprintLocked
+            thumbOuterRim || sprintLocked
               ? 'border-[#FB923C] ring-4 ring-orange-400/30'
               : 'border-white/45'
           }`}
@@ -399,11 +423,10 @@ export function MobileTouchControls() {
 
           {/* Movable Thumbstick Nub */}
           <div
-            style={{
-              transform: `translate3d(${thumb.x}px, ${thumb.y}px, 0)`,
-            }}
+            ref={thumbNubRef}
+            style={{ transform: 'translate3d(0px, 0px, 0)' }}
             className={`pointer-events-none absolute w-[52px] h-[52px] rounded-full border-2 border-white shadow-[0_4px_14px_rgba(249,115,22,0.55)] flex items-center justify-center transition-colors ${
-              thumb.outerRim
+              thumbOuterRim
                 ? 'bg-gradient-to-br from-[#FDBA74] to-[#EA580C]'
                 : 'bg-gradient-to-br from-[#FB923C] to-[#F97316]'
             }`}
@@ -466,9 +489,9 @@ export function MobileTouchControls() {
               if (e.detail === 0) toggleSprint();
             }}
             aria-label="Bật hoặc tắt chạy nhanh"
-            aria-pressed={sprintLocked || thumb.outerRim}
+            aria-pressed={sprintLocked || thumbOuterRim}
             className={`touch-none select-none w-[54px] h-[54px] rounded-full border-2 flex flex-col items-center justify-center shadow-lg active:scale-95 transition ${
-              sprintLocked || thumb.outerRim
+              sprintLocked || thumbOuterRim
                 ? 'bg-gradient-to-br from-[#FB923C] to-[#EA580C] border-white text-white ring-4 ring-orange-400/35'
                 : 'bg-[#1C1626]/75 backdrop-blur-md border-white/45 text-white/95'
             }`}

@@ -17,6 +17,8 @@ import { CameraRig } from './CameraRig';
 import { DriftingClouds } from './courtyard/CityBackdrop3D';
 import { StudioCourtyard3D } from './courtyard/StudioCourtyard3D';
 import { WorkshopRoom } from './studio/WorkshopRoom';
+import { RendererStatsProbe } from './RendererStatsProbe';
+import { ShadowMapScheduler } from './ShadowMapScheduler';
 
 function PerformanceGuard() {
   const framesRef = useRef(0);
@@ -294,6 +296,8 @@ export function WorkshopCanvas() {
 
         <Suspense fallback={null}>
           <PerformanceGuard />
+          <ShadowMapScheduler enabled={cfg.shadows} />
+          {import.meta.env.DEV && <RendererStatsProbe />}
           <CameraRig />
 
           {/* Space 1: Exterior Courtyard & Distant Gate <-> Space 2: Pure Studio Interior */}

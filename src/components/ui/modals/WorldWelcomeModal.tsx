@@ -2,7 +2,7 @@ import { ChevronRight, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
-import { GuidePortrait3D } from './GuideDialogueModal';
+import { GuidePortrait3D } from './GuidePortrait3D';
 
 export function WorldWelcomeModal() {
   const isWorldWelcomeOpen = useWorkshopStore((s) => s.isWorldWelcomeOpen);

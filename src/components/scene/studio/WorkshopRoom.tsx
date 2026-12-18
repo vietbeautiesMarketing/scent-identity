@@ -25,7 +25,6 @@ import {
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import {
   INTERIOR_TARGET_POPULATION,
-  selectVisibleBots,
 } from '../../../utils/hybridBots';
 import {
   getOakFloorTexture,
@@ -41,21 +40,17 @@ import { StudioGiftCorner3D } from './StudioGiftCorner3D';
 import { StudioGuide3D } from './StudioGuide3D';
 import { StudioTutorialGlow3D } from './StudioTutorialGlow3D';
 import { Workbenches3D } from './Workbenches3D';
+import { ParticipantsLayer } from '../characters/ParticipantsLayer';
+import { StoryWorldMarkers3D } from '../StoryWorldMarkers3D';
+import { StaticInstancer } from '../StaticInstancer';
 
 export function WorkshopRoom() {
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
+  const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
   const playerName = useWorkshopStore((s) => s.playerName);
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
   const drops = useWorkshopStore((s) => s.drops);
-  const bots = useWorkshopStore((s) => s.bots);
-  const remotePlayers = useWorkshopStore((s) => s.remotePlayers);
-  const interiorRemotePlayers = remotePlayers.filter((p) => p.sceneArea === 'interior');
-  const visibleBots = selectVisibleBots(
-    bots,
-    interiorRemotePlayers.length,
-    INTERIOR_TARGET_POPULATION
-  );
   const openShowcaseInspect = useWorkshopStore((s) => s.openShowcaseInspect);
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
   const activeZone = useWorkshopStore((s) => s.activeZone);
@@ -110,6 +105,9 @@ export function WorkshopRoom() {
   const inspectedDiffuserId = useWorkshopStore((s) => s.inspectedDiffuserId);
   const inspectedBotId = useWorkshopStore((s) => s.inspectedBotId);
   const isGuideDialogueOpen = useWorkshopStore((s) => s.isGuideDialogueOpen);
+  const isStoryOverlayOpen = useWorkshopStore(
+    (s) => s.activeStoryDialogue !== null || s.chapterTitleCard !== null || s.isStoryJournalOpen
+  );
   const isGiftCardOpen = useWorkshopStore((s) => s.isGiftCardOpen);
   const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
   const isZodiacRevealOpen = useWorkshopStore((s) => s.isZodiacRevealOpen);
@@ -132,6 +130,7 @@ export function WorkshopRoom() {
       inspectedDiffuserId ||
       inspectedBotId ||
       isGuideDialogueOpen ||
+      isStoryOverlayOpen ||
       isGiftCardOpen ||
       isOnboardingOpen ||
       isZodiacRevealOpen
@@ -146,6 +145,7 @@ export function WorkshopRoom() {
     inspectedDiffuserId,
     inspectedBotId,
     isGuideDialogueOpen,
+    isStoryOverlayOpen,
     isGiftCardOpen,
     isOnboardingOpen,
     isZodiacRevealOpen,
@@ -207,6 +207,9 @@ export function WorkshopRoom() {
         st.inspectedDiffuserId ||
         st.inspectedBotId ||
         st.isGuideDialogueOpen ||
+        st.activeStoryDialogue ||
+        st.chapterTitleCard ||
+        st.isStoryJournalOpen ||
         st.isGiftCardOpen ||
         st.isOnboardingOpen ||
         st.isZodiacRevealOpen
@@ -345,6 +348,9 @@ export function WorkshopRoom() {
       Boolean(st.inspectedDiffuserId) ||
       Boolean(st.inspectedBotId) ||
       st.isGuideDialogueOpen ||
+      Boolean(st.activeStoryDialogue) ||
+      Boolean(st.chapterTitleCard) ||
+      st.isStoryJournalOpen ||
       st.isOnboardingOpen ||
       st.isZodiacRevealOpen;
 
@@ -765,14 +771,17 @@ export function WorkshopRoom() {
         )}
       </group>
 
-      {/* Rich Cozy Atelier Decor */}
-      <StudioDecor3D />
+      {/* Static decor is auto-batched into InstancedMeshes (same picture, far fewer draw calls). */}
+      <StaticInstancer rebuildKey={resolvedTier}>
+        {/* Rich Cozy Atelier Decor */}
+        <StudioDecor3D />
 
-      {/* Bottom-Right Jumpable & Interactive 2026 Gift Box Cluster */}
-      <StudioGiftCorner3D />
+        {/* Bottom-Right Jumpable & Interactive 2026 Gift Box Cluster */}
+        <StudioGiftCorner3D />
 
-      {/* 4-Bay Arched Fragrance Shelf */}
-      <FragranceShelf3D />
+        {/* 4-Bay Arched Fragrance Shelf */}
+        <FragranceShelf3D />
+      </StaticInstancer>
 
       {/* Crafting Workbenches */}
       <Workbenches3D />
@@ -797,34 +806,17 @@ export function WorkshopRoom() {
       {/* First-Time Interactive Glowing Tutorial Beacon & Trail */}
       <StudioTutorialGlow3D />
 
-      {/* Hybrid Autonomous Gen Z Bots (hidden progressively as real players join) */}
-      {visibleBots.map((bot) => (
-        <Avatar3D
-          key={bot.id}
-          participantId={bot.id}
-          displayName={bot.displayName}
-          avatar={bot.avatar}
-          initialPosition={bot.position}
-          initialRotationY={bot.rotationY}
-          heldNoteIds={bot.heldNoteIds}
-          onClick={() => openBotInspect(bot.id)}
-        />
-      ))}
-
-      {/* Remote Online Players in Interior */}
-      {interiorRemotePlayers.map((player) => (
-          <Avatar3D
-            key={player.id}
-            participantId={player.id}
-            displayName={player.displayName}
-            avatar={player.avatar}
-            initialPosition={player.position}
-            initialRotationY={player.rotationY}
-            heldNoteIds={player.heldNoteIds}
-            activity={player.activity}
-            isRemotePlayer={true}
-          />
-        ))}
+      {/* Hybrid Autonomous Gen Z Bots (hidden progressively as real players join)
+          + Remote Online Players in Interior */}
+      <StoryWorldMarkers3D area="interior" />
+      <ParticipantsLayer
+        area="interior"
+        botsKey="bots"
+        targetPopulation={INTERIOR_TARGET_POPULATION}
+        motionSource="studio"
+        showHeldNotes
+        onSelectBot={openBotInspect}
+      />
     </group>
   );
 }

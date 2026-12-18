@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { soundEngine } from '../../../audio/soundEngine';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectTalkingNpc } from '../../../store/storySlice';
 
 const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => null;
 
@@ -503,7 +504,7 @@ export const MomoShibaDog3D = memo(function MomoShibaDog3D() {
     const n = navRef.current;
 
     // Pause cleanly while player is chatting with Mo Mo
-    if (useWorkshopStore.getState().activeCourtyardMascotDialogue === 'momo') {
+    if (selectTalkingNpc(useWorkshopStore.getState()) === 'momo') {
       if (isWalking) setIsWalking(false);
       motionBridge.courtyardMascots.momo.active = true;
       motionBridge.courtyardMascots.momo.x = n.x;

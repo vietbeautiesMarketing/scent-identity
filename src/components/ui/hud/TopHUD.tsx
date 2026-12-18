@@ -31,6 +31,7 @@ import {
 } from '../../../utils/roomLink';
 import { GlobalLeaderboardModal } from '../modals/GlobalLeaderboardModal';
 import { useMobileTouchMode } from './MobileTouchControls';
+import { StoryQuestChip, StoryQuestIconButton } from '../story/StoryJournal';
 
 function FpsBadge() {
   const liveFps = useWorkshopStore((s) => s.liveFps);
@@ -153,7 +154,11 @@ export function TopHUD() {
       }`}
     >
       {/* Left: Unified Collapsible Studio Mission Widget (Studio interior only) */}
-      <div className={`pointer-events-auto relative ${isTouchMode ? 'flex-1 min-w-0' : 'flex-none'}`}>
+      <div
+        className={`pointer-events-auto relative flex flex-col items-start gap-2 ${
+          isTouchMode ? 'flex-1 min-w-0' : 'flex-none'
+        }`}
+      >
         {sceneArea === 'interior' ? (
           <section
             aria-label="Bảng nhiệm vụ Studio"
@@ -454,6 +459,7 @@ export function TopHUD() {
             )}
           </section>
         ) : null}
+        {isTouchMode ? <StoryQuestIconButton area={sceneArea} /> : <StoryQuestChip />}
       </div>
 
       {/* Right: Khám Phá 12 Cung (Studio) + Avatar Customize + Settings */}

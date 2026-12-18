@@ -6,10 +6,13 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { STORY_INTERACT_SPOTS } from '../../../data/story/interactSpots';
+import { triggerStoryInteract } from '../courtyard/storyInteract';
 import { AvatarAppearance, ParticipantActivity } from '../../../types/participant';
 import { GraphicsTier } from '../../../utils/graphicsQuality';
 import { getSoftShadowTexture } from '../../../utils/studioTextures';
 import { useMobileTouchMode } from '../../ui/hud/MobileTouchControls';
+import { enablePaddedFrustumCulling } from '../../../utils/skinnedCulling';
 
 const MASCOT_MODEL_URL = '/models/miyako-mascot.glb';
 useGLTF.preload(MASCOT_MODEL_URL);
@@ -216,7 +219,7 @@ function RiggedMascotGLB({
       if (!mesh.isMesh) return;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      enablePaddedFrustumCulling(mesh);
       mesh.raycast = NOOP_RAYCAST;
 
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -496,14 +499,24 @@ function LocalPlayerKeyPrompts({
   const exitStudioToCourtyard = useWorkshopStore((s) => s.exitStudioToCourtyard);
   const openBotInspect = useWorkshopStore((s) => s.openBotInspect);
   const setGuideDialogueOpen = useWorkshopStore((s) => s.setGuideDialogueOpen);
+  const isStoryOverlayOpen = useWorkshopStore(
+    (s) => s.activeStoryDialogue !== null || s.chapterTitleCard !== null || s.isStoryJournalOpen
+  );
+  const nearbyStoryTarget = useWorkshopStore((s) => s.nearbyStoryTarget);
 
   if (isTouchMode) return null;
+  if (isStoryOverlayOpen) return null;
   if (sceneArea === 'interior' && isGuideDialogueOpen) return null;
   if (sceneArea === 'courtyard' && activeCourtyardMascotDialogue) return null;
 
   let handleKeyE: (() => void) | null = null;
+  let keyELabel: string | null = null;
   if (sceneArea === 'courtyard') {
-    if (seatedGardenSeatId) handleKeyE = standUpFromGardenSeat;
+    if (nearbyStoryTarget && !seatedGardenSeatId) {
+      const target = nearbyStoryTarget;
+      handleKeyE = () => triggerStoryInteract(target);
+      keyELabel = STORY_INTERACT_SPOTS[target].labelVi;
+    } else if (seatedGardenSeatId) handleKeyE = standUpFromGardenSeat;
     else if (isNearStudioDoor) handleKeyE = enterStudioInterior;
     else if (nearbyGardenSeatId) handleKeyE = () => sitOnGardenSeat(nearbyGardenSeatId);
   } else {
@@ -540,6 +553,11 @@ function LocalPlayerKeyPrompts({
           >
             E
           </button>
+        )}
+        {handleKeyE && keyELabel && (
+          <span className="whitespace-nowrap rounded-full bg-[#1C1626]/85 px-2.5 py-1 text-[11px] font-extrabold text-white shadow">
+            {keyELabel}
+          </span>
         )}
         {handleKeyF && (
           <button
@@ -923,10 +941,12 @@ export const Avatar3D = memo(function Avatar3D({
           </Suspense>
         </group>
 
-        {/* Side Wooden Tasting Tray with Selected Oils (Studio Only) */}
+        {/* Side Wooden Tasting Tray with Selected Oils (Studio Only).
+            No castShadow: the carrier's body casts none either, and a moving caster
+            forces the whole shadow map to redraw every frame (see ShadowMapScheduler). */}
         {heldNoteIds.length > 0 && (
           <group position={[0.56, 0.56, 0.16]}>
-            <RoundedBox args={[0.32, 0.03, 0.18]} radius={0.01} castShadow>
+            <RoundedBox args={[0.32, 0.03, 0.18]} radius={0.01}>
               <meshStandardMaterial color="#DEB887" roughness={0.72} />
             </RoundedBox>
             {heldNoteIds.slice(0, 3).map((noteId, idx) => {
@@ -935,7 +955,7 @@ export const Avatar3D = memo(function Avatar3D({
               const offsetX = (idx - (Math.min(heldNoteIds.length, 3) - 1) / 2) * 0.082;
               return (
                 <group key={noteId} position={[offsetX, 0.052, 0]}>
-                  <mesh castShadow>
+                  <mesh>
                     <cylinderGeometry args={[0.021, 0.021, 0.08, 10]} />
                     <meshStandardMaterial color={note.colorHex} roughness={0.3} />
                   </mesh>

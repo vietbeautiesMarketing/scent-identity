@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STUDIO_MISSION_MAP, STUDIO_MISSIONS } from '../missions';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
+import { createInitialStoryProgress } from '../../engine/storyEngine';
 
 describe('Miyako Studio Mission System', () => {
   beforeEach(() => {
@@ -15,6 +16,8 @@ describe('Miyako Studio Mission System', () => {
       inspectedDiffuserId: null,
       isIdentityModalOpen: false,
       gameMode: 'free',
+      // The story's shelf locks are covered in storySlice.test.ts; here every family is open.
+      storyProgress: createInitialStoryProgress({ freePlay: true }),
     });
   });
 

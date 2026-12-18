@@ -9,8 +9,9 @@ import {
   Trash2,
   Wind,
   X,
+  Lock,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { SCENT_NOTE_MAP, SCENT_NOTES } from '../../../data/scentNotes';
 import { MAIN_FAMILIES, WHEEL_SUBFAMILY_MAP } from '../../../data/wheelConfig';
@@ -21,6 +22,7 @@ import {
   ZODIAC_PRODUCT_MAP,
   ZodiacElement,
 } from '../../../data/zodiacCollection';
+import { getFamilyUnlockChapter, getUnlockedFamilies } from '../../../engine/storyEngine';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { MainFamily, PyramidLayer, ScentNote } from '../../../types/fragrance';
 import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
@@ -93,6 +95,8 @@ export function ShelfBrowserDrawer() {
   const addNoteToTray = useWorkshopStore((s) => s.addNoteToTray);
   const removeNoteFromTray = useWorkshopStore((s) => s.removeNoteFromTray);
   const toggleNoteOnTray = useWorkshopStore((s) => s.toggleNoteOnTray);
+  const storyProgress = useWorkshopStore((s) => s.storyProgress);
+  const unlockedFamilies = useMemo(() => new Set(getUnlockedFamilies(storyProgress)), [storyProgress]);
   const selectedFamilyFilter = useWorkshopStore((s) => s.selectedFamilyFilter);
   const setFamilyFilter = useWorkshopStore((s) => s.setFamilyFilter);
   const selectedSubfamilyFilter = useWorkshopStore((s) => s.selectedSubfamilyFilter);
@@ -234,6 +238,7 @@ export function ShelfBrowserDrawer() {
 
             {MAIN_FAMILIES.map((fam) => {
               const active = shelfMode === 'oils' && selectedFamilyFilter === fam.id;
+              const locked = !unlockedFamilies.has(fam.id);
               return (
                 <button
                   key={fam.id}
@@ -245,7 +250,7 @@ export function ShelfBrowserDrawer() {
                       : 'bg-white text-studio-ink border-stone-200 hover:border-orange-300'
                   }`}
                 >
-                  {fam.emoji} {fam.labelVi} (12)
+                  {locked ? '🔒' : fam.emoji} {fam.labelVi} (12)
                 </button>
               );
             })}
@@ -338,6 +343,7 @@ export function ShelfBrowserDrawer() {
                   const layerInfo = LAYER_LABELS[note.layer];
                   const subMeta = WHEEL_SUBFAMILY_MAP[note.subfamily];
                   const zodiacBadges = getZodiacBadgesForNote(note.id);
+                  const isLocked = !isSelected && !unlockedFamilies.has(note.family);
 
                   return (
                     <div
@@ -357,7 +363,9 @@ export function ShelfBrowserDrawer() {
                       className={`group relative hover:z-30 focus-within:z-30 rounded-2xl p-3 border-2 transition cursor-grab active:cursor-grabbing flex items-center gap-2.5 ${
                         isSelected
                           ? 'bg-orange-50/90 border-orange-400 shadow-sm'
-                          : 'bg-white border-stone-200/90 hover:border-orange-300'
+                          : isLocked
+                            ? 'bg-stone-50 border-stone-200/90 opacity-70'
+                            : 'bg-white border-stone-200/90 hover:border-orange-300'
                       }`}
                     >
                       <div className="flex flex-col items-center gap-1 shrink-0">
@@ -405,10 +413,17 @@ export function ShelfBrowserDrawer() {
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold transition ${
                               isSelected
                                 ? 'bg-[#F97316] text-white'
-                                : 'bg-[#1C1626] text-white hover:bg-orange-600'
+                                : isLocked
+                                  ? 'bg-stone-200 text-stone-500'
+                                  : 'bg-[#1C1626] text-white hover:bg-orange-600'
                             }`}
                           >
-                            {isSelected ? (
+                            {isLocked ? (
+                              <>
+                                <Lock className="w-3 h-3" />
+                                Mở ở Chương {getFamilyUnlockChapter(note.family)}
+                              </>
+                            ) : isSelected ? (
                               <>
                                 <Check className="w-3 h-3" />
                                 Trên khay

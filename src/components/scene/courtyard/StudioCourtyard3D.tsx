@@ -22,11 +22,16 @@ import {
   CourtyardMascotId,
   useWorkshopStore,
 } from '../../../store/useWorkshopStore';
+import { findNearbyStoryTarget } from '../../../data/story/interactSpots';
+import { isInteractTargetActive } from '../../../engine/storyEngine';
+import { triggerStoryInteract } from './storyInteract';
 import {
   COURTYARD_TARGET_POPULATION,
-  selectVisibleBots,
 } from '../../../utils/hybridBots';
 import { Avatar3D } from '../characters/Avatar3D';
+import { ParticipantsLayer } from '../characters/ParticipantsLayer';
+import { StoryWorldMarkers3D } from '../StoryWorldMarkers3D';
+import { StaticInstancer } from '../StaticInstancer';
 import { BotCat3D } from '../characters/BotCat3D';
 import { CourtyardDeliveryTruck3D } from './CourtyardDeliveryTruck3D';
 import { CourtyardKoiPond3D } from './CourtyardKoiPond3D';
@@ -207,21 +212,12 @@ function DoorwayEntranceBeacon({
 }
 
 export function StudioCourtyard3D() {
+  const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
   const playerName = useWorkshopStore((s) => s.playerName);
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
-  const gardenBots = useWorkshopStore((s) => s.gardenBots);
-  const remotePlayers = useWorkshopStore((s) => s.remotePlayers);
-  const courtyardRemotePlayers = remotePlayers.filter(
-    (p) => (p.sceneArea ?? 'courtyard') === 'courtyard'
-  );
-  const visibleGardenBots = selectVisibleBots(
-    gardenBots,
-    courtyardRemotePlayers.length,
-    COURTYARD_TARGET_POPULATION
-  );
   const localAvatar = useMemo(
     () => ({
       skinHex: '#FDE4CF',
@@ -318,6 +314,9 @@ export function StudioCourtyard3D() {
 
       if (
         st.activeCourtyardMascotDialogue ||
+        st.activeStoryDialogue ||
+        st.chapterTitleCard ||
+        st.isStoryJournalOpen ||
         st.isWorldWelcomeOpen ||
         st.isStudioEntryPromptOpen ||
         st.isStudioDoorOpening
@@ -351,7 +350,10 @@ export function StudioCourtyard3D() {
       }
 
       if (e.code === 'KeyE') {
-        if (st.seatedGardenSeatId) {
+        if (st.nearbyStoryTarget && !st.seatedGardenSeatId) {
+          clearMovementKeys();
+          triggerStoryInteract(st.nearbyStoryTarget);
+        } else if (st.seatedGardenSeatId) {
           clearMovementKeys();
           standUpFromGardenSeat();
         } else if (st.isNearStudioDoor) {
@@ -436,7 +438,10 @@ export function StudioCourtyard3D() {
       st.isWorldWelcomeOpen ||
       st.isStudioEntryPromptOpen ||
       st.isStudioDoorOpening ||
-      Boolean(st.activeCourtyardMascotDialogue);
+      Boolean(st.activeCourtyardMascotDialogue) ||
+      Boolean(st.activeStoryDialogue) ||
+      Boolean(st.chapterTitleCard) ||
+      st.isStoryJournalOpen;
     const k = keysPressed.current;
     const ti = motionBridge.touchInput;
     const joyMag = !blocked ? Math.hypot(ti.moveX, ti.moveZ) : 0;
@@ -670,6 +675,16 @@ export function StudioCourtyard3D() {
       lastCourtyardMascotRef.current = detectedMascot;
       setNearbyCourtyardMascotId(detectedMascot);
     }
+
+    const storyProgress = st.storyProgress;
+    const detectedStoryTarget = !blocked
+      ? findNearbyStoryTarget(motionBridge.playerPos[0], motionBridge.playerPos[2], (target) =>
+          isInteractTargetActive(storyProgress, target)
+        )
+      : null;
+    if (detectedStoryTarget !== st.nearbyStoryTarget) {
+      st.setNearbyStoryTarget(detectedStoryTarget);
+    }
   });
 
   const handleWalkClick = (e: ThreeEvent<MouseEvent>) => {
@@ -703,20 +718,23 @@ export function StudioCourtyard3D() {
       {/* Blender-authored Miyako garden: boutique facade, promenade, planters, lamps & city */}
       <GardenEnvironment3D />
 
-      {/* Left-side Japanese Koi pond, animated Koi fish & feeding Miyako mascot */}
-      <CourtyardKoiPond3D />
+      {/* Static decor is auto-batched into InstancedMeshes (same picture, far fewer draw calls). */}
+      <StaticInstancer rebuildKey={resolvedTier}>
+        {/* Left-side Japanese Koi pond, animated Koi fish & feeding Miyako mascot */}
+        <CourtyardKoiPond3D />
 
-      {/* Exterior front sidewalk, curbstone, crosswalk & avenue outside the garden gate */}
-      <CourtyardSidewalk3D />
+        {/* Exterior front sidewalk, curbstone, crosswalk & avenue outside the garden gate */}
+        <CourtyardSidewalk3D />
+
+        {/* Evening atmosphere: moon, stars, warm lamp glow halos, ground pools, festoon lights & fireflies */}
+        <CourtyardNightAmbience3D />
+
+        {/* Festive Noel decorations: climbing Santa on roof, snow, wreaths, snowman & falling snow */}
+        <CourtyardChristmasDecor3D />
+      </StaticInstancer>
 
       {/* Red Miyako pickup truck & Hoang loading orange bags for left-side delivery */}
       <CourtyardDeliveryTruck3D />
-
-      {/* Evening atmosphere: moon, stars, warm lamp glow halos, ground pools, festoon lights & fireflies */}
-      <CourtyardNightAmbience3D />
-
-      {/* Festive Noel decorations: climbing Santa on roof, snow, wreaths, snowman & falling snow */}
-      <CourtyardChristmasDecor3D />
 
       {/* Periodic orange tabby cat strolling through the garden & sidewalk */}
       <OrangeCat3D />
@@ -792,35 +810,16 @@ export function StudioCourtyard3D() {
         motionSource="garden"
       />
 
-      {/* Hybrid Autonomous Garden Bots (hidden progressively as real players join) */}
-      {visibleGardenBots.map((bot) => (
-        <Avatar3D
-          key={bot.id}
-          participantId={bot.id}
-          displayName={bot.displayName}
-          avatar={bot.avatar}
-          initialPosition={bot.position}
-          initialRotationY={bot.rotationY}
-          heldNoteIds={EMPTY_HELD_NOTES}
-          motionSource="garden"
-        />
-      ))}
-
-      {/* Remote Online Players in Courtyard */}
-      {courtyardRemotePlayers.map((player) => (
-          <Avatar3D
-            key={player.id}
-            participantId={player.id}
-            displayName={player.displayName}
-            avatar={player.avatar}
-            initialPosition={player.position}
-            initialRotationY={player.rotationY}
-            heldNoteIds={EMPTY_HELD_NOTES}
-            activity={player.activity}
-            isRemotePlayer={true}
-            motionSource="garden"
-          />
-        ))}
+      {/* Hybrid Autonomous Garden Bots (hidden progressively as real players join)
+          + Remote Online Players in Courtyard */}
+      <StoryWorldMarkers3D area="courtyard" />
+      <ParticipantsLayer
+        area="courtyard"
+        botsKey="gardenBots"
+        targetPopulation={COURTYARD_TARGET_POPULATION}
+        motionSource="garden"
+        showHeldNotes={false}
+      />
     </group>
   );
 }

@@ -853,6 +853,43 @@ const FrontRightWallSignboard = memo(function FrontRightWallSignboard() {
   );
 });
 
+// Module-level caches: the GLB scene is cached by useGLTF across courtyard visits, so the
+// materials assigned to it must outlive a single mount too.
+let gravelMaterialCache: THREE.MeshStandardMaterial | null = null;
+let grassMaterialCache: THREE.MeshStandardMaterial | null = null;
+
+function getGravelMaterial(): THREE.MeshStandardMaterial {
+  if (!gravelMaterialCache) {
+    const tex = getGardenGravelTexture();
+    gravelMaterialCache = new THREE.MeshStandardMaterial({
+      map: tex ?? undefined,
+      color: '#F5EDE2',
+      roughness: 0.92,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: DEPTH_BIAS_BY_NAME.Env_Stone_Path[0],
+      polygonOffsetUnits: DEPTH_BIAS_BY_NAME.Env_Stone_Path[1],
+    });
+  }
+  return gravelMaterialCache;
+}
+
+function getGrassMaterial(): THREE.MeshStandardMaterial {
+  if (!grassMaterialCache) {
+    const tex = getGardenGrassTexture();
+    grassMaterialCache = new THREE.MeshStandardMaterial({
+      map: tex ?? undefined,
+      color: '#EEF6EC',
+      roughness: 0.92,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: DEPTH_BIAS_BY_NAME.Env_Grass_Light[0],
+      polygonOffsetUnits: DEPTH_BIAS_BY_NAME.Env_Grass_Light[1],
+    });
+  }
+  return grassMaterialCache;
+}
+
 export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
   const { scene } = useGLTF(ENVIRONMENT_URL);
   const signboardTex = useTexture(SIGNBOARD_LOGO_URL);
@@ -876,31 +913,8 @@ export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
       side: THREE.DoubleSide,
     });
   }, [signboardTex]);
-  const gravelMaterial = useMemo(() => {
-    const tex = getGardenGravelTexture();
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex ?? undefined,
-      color: '#F5EDE2',
-      roughness: 0.92,
-      metalness: 0.02,
-      polygonOffset: true,
-      polygonOffsetFactor: DEPTH_BIAS_BY_NAME.Env_Stone_Path[0],
-      polygonOffsetUnits: DEPTH_BIAS_BY_NAME.Env_Stone_Path[1],
-    });
-    return mat;
-  }, []);
-  const grassMaterial = useMemo(() => {
-    const tex = getGardenGrassTexture();
-    return new THREE.MeshStandardMaterial({
-      map: tex ?? undefined,
-      color: '#EEF6EC',
-      roughness: 0.92,
-      metalness: 0.0,
-      polygonOffset: true,
-      polygonOffsetFactor: DEPTH_BIAS_BY_NAME.Env_Grass_Light[0],
-      polygonOffsetUnits: DEPTH_BIAS_BY_NAME.Env_Grass_Light[1],
-    });
-  }, []);
+  const gravelMaterial = useMemo(() => getGravelMaterial(), []);
+  const grassMaterial = useMemo(() => getGrassMaterial(), []);
 
   const stuccoTex = useMemo(() => getStuccoPlasterTextures(), []);
   const roofTex = useMemo(() => getRoofTileTextures(), []);
@@ -909,15 +923,23 @@ export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
   useEffect(() => {
     const glassMaterial = getTiledGlassMaterial();
 
+    // useGLTF caches `scene` for the whole session. Geometry pruning, UV generation and
+    // material patching only need to happen once; redoing them on every courtyard visit
+    // cost a main-thread stall plus shader re-acquisition. Only tier-dependent visibility
+    // is re-applied each time.
+    const alreadyProcessed = scene.userData.miyakoProcessed === true;
+
     scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
 
-      object.receiveShadow = true;
-      object.castShadow = SHADOW_CASTER_NAMES.has(object.name);
       // The 70k-triangle wildflower carpet is the first thing to drop on weak devices.
       if (object.name.startsWith('Env_Lush_')) {
         object.visible = GRAPHICS_PRESETS[resolvedTier].enableWildflowers;
       }
+      if (alreadyProcessed) return;
+
+      object.receiveShadow = true;
+      object.castShadow = SHADOW_CASTER_NAMES.has(object.name);
 
       if (shouldPruneLeftPondMesh(object.name)) {
         pruneTrianglesInWorldBox(object.geometry, -5.06, -2.02, 1.45, 4.02, 9.28);
@@ -1017,6 +1039,7 @@ export const GardenEnvironment3D = memo(function GardenEnvironment3D() {
         }
       }
     });
+    scene.userData.miyakoProcessed = true;
   }, [scene, resolvedTier, gravelMaterial, grassMaterial, stuccoTex, roofTex, stoneTrimTex]);
 
   return (

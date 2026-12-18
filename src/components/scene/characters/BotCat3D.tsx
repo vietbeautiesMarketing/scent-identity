@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { soundEngine } from '../../../audio/soundEngine';
 import { motionBridge } from '../../../state/motionBridge';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectTalkingNpc } from '../../../store/storySlice';
 
 const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => null;
 
@@ -384,7 +385,7 @@ export const BotCat3D = memo(function BotCat3D() {
     const nav = stateRef.current;
     const storeState = useWorkshopStore.getState();
 
-    if (storeState.activeCourtyardMascotDialogue === 'bot') {
+    if (selectTalkingNpc(storeState) === 'bot') {
       if (isWalking) setIsWalking(false);
       if (nav.phase === 'on_lap') {
         nav.y = CHI_NHI_LAP_BASE_Y + motionBridge.eggChairBobY;

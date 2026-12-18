@@ -1,5 +1,5 @@
 import { Html, RoundedBox } from '@react-three/drei';
-import { memo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import * as THREE from 'three';
 import { soundEngine } from '../../../audio/soundEngine';
 import { SCENT_NOTES } from '../../../data/scentNotes';
@@ -62,30 +62,35 @@ const CABINET_PALETTES: Record<
   },
 };
 
-function ShelfBottle3D({
+// Memoised with primitive props and its own hover selector: hovering one bottle
+// re-renders only that bottle instead of all 48 bottles and the whole shelf decor.
+const ShelfBottle3D = memo(function ShelfBottle3D({
   note,
-  position,
+  x,
+  y,
+  z,
   isSelected,
   isHighlighted,
-  isHovered,
   usePhysicalGlass,
   onHover,
   onSelect,
 }: {
   note: ScentNote;
-  position: [number, number, number];
+  x: number;
+  y: number;
+  z: number;
   isSelected: boolean;
   isHighlighted: boolean;
-  isHovered: boolean;
   usePhysicalGlass: boolean;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
 }) {
+  const isHovered = useWorkshopStore((s) => s.hoveredNoteId === note.id);
   const scale = isHovered ? 1.24 : isSelected ? 1.14 : 1;
 
   return (
     <group
-      position={[position[0], position[1] + (isSelected ? 0.05 : 0), position[2]]}
+      position={[x, y + (isSelected ? 0.05 : 0), z]}
       scale={scale}
       onPointerOver={(e) => {
         e.stopPropagation();
@@ -165,7 +170,7 @@ function ShelfBottle3D({
       )}
     </group>
   );
-}
+});
 
 function ShelfArchEmblem3D({ familyId }: { familyId: MainFamily }) {
   return (
@@ -600,7 +605,6 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
   const selectedFamilyFilter = useWorkshopStore((s) => s.selectedFamilyFilter);
   const selectedSubfamilyFilter = useWorkshopStore((s) => s.selectedSubfamilyFilter);
   const selectedLayerFilter = useWorkshopStore((s) => s.selectedLayerFilter);
-  const hoveredNoteId = useWorkshopStore((s) => s.hoveredNoteId);
   const setHoveredNoteId = useWorkshopStore((s) => s.setHoveredNoteId);
   const toggleNoteOnTray = useWorkshopStore((s) => s.toggleNoteOnTray);
   const activeZone = useWorkshopStore((s) => s.activeZone);
@@ -614,7 +618,14 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
     enableAnimatedLights,
   } = cfg;
 
-  const selectedIds = new Set(drops.map((d) => d.noteId));
+  const selectedIds = useMemo(() => new Set(drops.map((d) => d.noteId)), [drops]);
+  const handleSelectBottle = useCallback(
+    (id: string) => {
+      goToZone('shelf');
+      toggleNoteOnTray(id);
+    },
+    [goToZone, toggleNoteOnTray]
+  );
 
   return (
     <group position={[0, 0, -5.15]}>
@@ -624,14 +635,21 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
         const bayNotes = SCENT_NOTES.filter((n) => n.family === family.id);
         const palette = CABINET_PALETTES[family.id];
         return (
-          <group
-            key={family.id}
-            position={[family.shelfX, 0, 0]}
-            onClick={(e) => {
-              e.stopPropagation();
-              goToZone('shelf');
-            }}
-          >
+          <group key={family.id} position={[family.shelfX, 0, 0]}>
+            {/* Invisible click target for the whole bay. Kept off the decor group itself so
+                R3F doesn't raycast every decor mesh and StaticInstancer can batch them.
+                Sits just behind the bottles so bottle hover/click still wins. */}
+            <mesh
+              position={[0, 2.15, -0.22]}
+              visible={false}
+              onClick={(e) => {
+                e.stopPropagation();
+                goToZone('shelf');
+              }}
+            >
+              <boxGeometry args={[3.15, 4.3, 0.54]} />
+              <meshBasicMaterial />
+            </mesh>
             {/* Pastel Arch Cabinet Backing + Semicircular Arch Dome */}
             <RoundedBox args={[3.15, 2.7, 0.48]} radius={0.08} position={[0, 1.35, -0.25]} receiveShadow>
               <meshStandardMaterial color={palette.backing} roughness={0.85} />
@@ -952,16 +970,14 @@ export const FragranceShelf3D = memo(function FragranceShelf3D() {
                 <ShelfBottle3D
                   key={note.id}
                   note={note}
-                  position={[bx, by, bz]}
+                  x={bx}
+                  y={by}
+                  z={bz}
                   isSelected={selectedIds.has(note.id)}
                   isHighlighted={matchesFilter}
-                  isHovered={hoveredNoteId === note.id}
                   usePhysicalGlass={usePhysicalGlass}
                   onHover={setHoveredNoteId}
-                  onSelect={(id) => {
-                    goToZone('shelf');
-                    toggleNoteOnTray(id);
-                  }}
+                  onSelect={handleSelectBottle}
                 />
               );
             })}

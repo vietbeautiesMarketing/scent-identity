@@ -9,7 +9,26 @@ import {
   motionBridge,
   resetCameraControl,
 } from '../../state/motionBridge';
+import { selectTalkingNpc } from '../../store/storySlice';
 import { SceneArea, StationZone, useWorkshopStore } from '../../store/useWorkshopStore';
+
+/**
+ * During dialogue the camera aims a little lower, which lifts the player and the NPC into the
+ * upper half of the screen, clear of the dialogue box along the bottom.
+ */
+const DIALOGUE_LOOK_DROP = 1.1;
+
+/** World XZ of the NPC the player is talking to (story beat or chit-chat), or null. */
+function getDialogueFocus(sceneArea: SceneArea): [number, number] | null {
+  const npc = selectTalkingNpc(useWorkshopStore.getState());
+  if (!npc) return null;
+  if (npc === 'guide') {
+    return sceneArea === 'interior' ? [motionBridge.guidePos[0], motionBridge.guidePos[2]] : null;
+  }
+  if (sceneArea !== 'courtyard') return null;
+  const m = motionBridge.courtyardMascots[npc];
+  return m.active ? [m.x, m.z] : null;
+}
 
 const ZONE_CAMERA: Record<
   StationZone,
@@ -254,18 +273,27 @@ export function CameraRig() {
       return;
     }
 
+    // While talking to an NPC, frame the pair of them a little closer, so the conversation
+    // stays in the 3D world rather than in a separate portrait.
+    const focus = getDialogueFocus(sceneArea);
+    const focusZoom = focus ? zoom * 0.8 : zoom;
+    const playerX = motionBridge.playerPos[0];
+    const playerZ = motionBridge.playerPos[2];
+    const frameX = focus ? (playerX + focus[0]) / 2 : playerX;
+    const frameZ = focus ? (playerZ + focus[1]) / 2 : playerZ;
+
     if (sceneArea === 'courtyard') {
-      const px = motionBridge.playerPos[0];
-      const pz = motionBridge.playerPos[2];
+      const px = frameX;
+      const pz = frameZ;
       const py = motionBridge.playerJumpY;
       targetPosRef.current.set(
         px * COURTYARD_CAMERA.camXFactor,
-        COURTYARD_CAMERA.camY * zoom + py * 0.1,
-        pz + COURTYARD_CAMERA.camDist * zoom
+        COURTYARD_CAMERA.camY * focusZoom + py * 0.1,
+        pz + COURTYARD_CAMERA.camDist * focusZoom
       );
       targetLookRef.current.set(
         px * COURTYARD_CAMERA.lookXFactor,
-        COURTYARD_CAMERA.lookY + py * 0.2,
+        COURTYARD_CAMERA.lookY + py * 0.2 - (focus ? DIALOGUE_LOOK_DROP : 0),
         pz - COURTYARD_CAMERA.lookDist
       );
       orbitVec(px * 0.45, pz, targetPosRef.current);
@@ -282,14 +310,14 @@ export function CameraRig() {
     targetLookRef.current.set(preset.look[0], preset.look[1], preset.look[2]);
 
     if (activeZone === 'roam') {
-      const px = motionBridge.playerPos[0];
-      const pz = motionBridge.playerPos[2];
+      const px = frameX;
+      const pz = frameZ;
       const py = motionBridge.playerJumpY;
       targetPosRef.current.x = px * 0.34;
-      targetPosRef.current.y = targetPosRef.current.y * zoom + py * 0.1;
-      targetPosRef.current.z = preset.pos[2] * zoom + pz * 0.22;
+      targetPosRef.current.y = targetPosRef.current.y * focusZoom + py * 0.1;
+      targetPosRef.current.z = preset.pos[2] * focusZoom + pz * 0.22;
       targetLookRef.current.x += px * 0.25;
-      targetLookRef.current.y += py * 0.2;
+      targetLookRef.current.y += py * 0.2 - (focus ? DIALOGUE_LOOK_DROP : 0);
       targetLookRef.current.z += pz * 0.12;
       orbitVec(px * 0.30, pz * 0.16, targetPosRef.current);
       orbitVec(px * 0.30, pz * 0.16, targetLookRef.current);
