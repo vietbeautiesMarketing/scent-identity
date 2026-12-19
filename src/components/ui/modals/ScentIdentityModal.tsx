@@ -8,7 +8,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { WORKSHOP_CHALLENGES } from '../../../data/challenges';
+import { getChallengeById } from '../../../data/challenges';
 import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
 import {
   matchFormulaToZodiac,
@@ -19,6 +19,9 @@ import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
 import { trackEvent } from '../../../utils/analytics';
 import { exportIdentityCardPng } from '../../../utils/exportIdentityCard';
 import { FragranceWheelSVG } from '../workshop/FragranceWheelSVG';
+import { describeTwistVi, isTwistSatisfied } from '../../../engine/dailyOrder';
+import { DAILY_COSMETICS } from '../../../engine/dailyStreak';
+import { StarRow } from '../daily/DailyOrderCard';
 
 export function ScentIdentityModal() {
   const isIdentityModalOpen = useWorkshopStore((s) => s.isIdentityModalOpen);
@@ -28,6 +31,7 @@ export function ScentIdentityModal() {
   const openVoucherPopup = useWorkshopStore((s) => s.openVoucherPopup);
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
   const goToZone = useWorkshopStore((s) => s.goToZone);
+  const lastDailyResult = useWorkshopStore((s) => s.lastDailyResult);
 
   if (!isIdentityModalOpen || !latestCreatedDiffuser) return null;
 
@@ -45,9 +49,7 @@ export function ScentIdentityModal() {
     baseUrl: zodiacMatch.zodiac.sourceUrl,
   });
 
-  const challenge = challengeId
-    ? WORKSHOP_CHALLENGES.find((c) => c.id === challengeId)
-    : null;
+  const challenge = getChallengeById(challengeId) ?? null;
 
   const challengeLeaderboard = challengeId
     ? showcaseItems
@@ -278,6 +280,45 @@ export function ScentIdentityModal() {
                 Bạn đạt {challengeScore} điểm!
               </span>
             </div>
+            {challenge.twist && (
+              <p
+                className={`mb-2 rounded-xl px-3 py-1.5 text-[11px] font-extrabold ${
+                  isTwistSatisfied(challenge.twist, drops)
+                    ? 'bg-emerald-50 text-emerald-800'
+                    : 'bg-rose-50 text-rose-700'
+                }`}
+              >
+                {isTwistSatisfied(challenge.twist, drops) ? '✅ Đạt' : '❌ Chưa đạt'} yêu cầu đặc biệt:{' '}
+                {describeTwistVi(challenge.twist)}
+              </p>
+            )}
+            {lastDailyResult && challenge.id === `daily_${lastDailyResult.key}` && (
+              <div className="mb-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-studio-ink shadow-sm space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>📅 Hôm nay: {lastDailyResult.score} điểm</span>
+                  <StarRow stars={lastDailyResult.stars} />
+                  <span>· Chuỗi 🔥{lastDailyResult.streak}</span>
+                  {lastDailyResult.xpGained > 0 && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] text-amber-800">
+                      +{lastDailyResult.xpGained} XP
+                    </span>
+                  )}
+                  {!lastDailyResult.isFirstToday && lastDailyResult.isNewBest && (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] text-emerald-800">
+                      Kỷ lục mới!
+                    </span>
+                  )}
+                </div>
+                {lastDailyResult.newlyUnlocked.length > 0 && (
+                  <p className="text-[11px] font-extrabold text-[#C2410C]">
+                    Mở khóa:{' '}
+                    {lastDailyResult.newlyUnlocked
+                      .map((id) => `${DAILY_COSMETICS[id].emoji} ${DAILY_COSMETICS[id].labelVi}`)
+                      .join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="space-y-1.5">
               {challengeLeaderboard.map((entry, idx) => (
                 <div
@@ -289,7 +330,8 @@ export function ScentIdentityModal() {
                   }`}
                 >
                   <span>
-                    #{idx + 1} {entry.creatorName} —{' '}
+                    #{idx + 1} {entry.creatorBadgeEmoji ? `${entry.creatorBadgeEmoji} ` : ''}
+                    {entry.creatorName} —{' '}
                     <span className="text-studio-muted">{entry.design.customName}</span>
                   </span>
                   <span>{entry.challengeScore} đ</span>

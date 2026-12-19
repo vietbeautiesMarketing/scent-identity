@@ -1,9 +1,11 @@
 import { RefreshCw, Trophy, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
-import { WORKSHOP_CHALLENGE_MAP, WORKSHOP_CHALLENGES } from '../../../data/challenges';
+import { getChallengeById, WORKSHOP_CHALLENGES } from '../../../data/challenges';
 import { fetchGlobalLeaderboard } from '../../../services/presence/CloudflareMultiplayerClient';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectDailyUnlocked } from '../../../store/dailySlice';
+import { getTodayDailyChallenge, parseDailyChallengeId } from '../../../engine/dailyOrder';
 import { CraftedDiffuser } from '../../../types/fragrance';
 
 interface GlobalLeaderboardModalProps {
@@ -13,12 +15,27 @@ interface GlobalLeaderboardModalProps {
 
 const RANK_BADGES = ['🥇', '🥈', '🥉'];
 
+/** Highest-scoring entry per creator name, best first. */
+function bestPerCreator(items: CraftedDiffuser[]): CraftedDiffuser[] {
+  const best = new Map<string, CraftedDiffuser>();
+  for (const item of items) {
+    const prev = best.get(item.creatorName);
+    if (!prev || (item.challengeScore ?? 0) > (prev.challengeScore ?? 0)) best.set(item.creatorName, item);
+  }
+  return [...best.values()].sort((a, b) => (b.challengeScore ?? 0) - (a.challengeScore ?? 0));
+}
+
 export function GlobalLeaderboardModal({
   isOpen,
   onClose,
 }: GlobalLeaderboardModalProps) {
   const showcaseItems = useWorkshopStore((s) => s.showcaseItems);
-  const [selectedTab, setSelectedTab] = useState<string>('all');
+  const todayDaily = getTodayDailyChallenge();
+  const isDailyUnlocked = useWorkshopStore(selectDailyUnlocked);
+  const [selectedTab, setSelectedTab] = useState<string>(() =>
+    isDailyUnlocked ? todayDaily.id : 'all'
+  );
+  const isDailyTab = parseDailyChallengeId(selectedTab) !== null;
   const [serverEntries, setServerEntries] = useState<CraftedDiffuser[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLiveD1, setIsLiveD1] = useState(false);
@@ -26,13 +43,21 @@ export function GlobalLeaderboardModal({
   const loadLeaderboard = useCallback(async (challengeId: string) => {
     setIsLoading(true);
     try {
-      const items = await fetchGlobalLeaderboard(challengeId, 10);
+      // Daily orders allow retries, so keep each player's best entry only.
+      const isDaily = parseDailyChallengeId(challengeId) !== null;
+      const raw = await fetchGlobalLeaderboard(challengeId, isDaily ? 30 : 10, isDaily);
+      const items = isDaily ? bestPerCreator(raw).slice(0, 10) : raw;
       setServerEntries(items);
       setIsLiveD1(items.length > 0);
     } finally {
       setIsLoading(false);
     }
   }, []);
+
+  // The modal stays mounted: if a day rolled over since the last open, follow today's order.
+  useEffect(() => {
+    if (isOpen && isDailyTab && selectedTab !== todayDaily.id) setSelectedTab(todayDaily.id);
+  }, [isOpen, isDailyTab, selectedTab, todayDaily.id]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -47,10 +72,10 @@ export function GlobalLeaderboardModal({
         typeof item.challengeScore === 'number' &&
         (selectedTab === 'all' || item.challengeId === selectedTab)
     )
-    .sort((a, b) => (b.challengeScore ?? 0) - (a.challengeScore ?? 0))
-    .slice(0, 10);
+    .sort((a, b) => (b.challengeScore ?? 0) - (a.challengeScore ?? 0));
 
-  const entries = isLiveD1 ? serverEntries : localFallback;
+  const localEntries = (isDailyTab ? bestPerCreator(localFallback) : localFallback).slice(0, 10);
+  const entries = isLiveD1 ? serverEntries : localEntries;
 
   return (
     <div
@@ -117,6 +142,22 @@ export function GlobalLeaderboardModal({
 
         {/* Challenge Filter Tabs */}
         <div className="flex items-center gap-1.5 px-5 py-2.5 overflow-x-auto border-b border-stone-100 bg-stone-50/70">
+          {isDailyUnlocked && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playUiClick();
+                setSelectedTab(todayDaily.id);
+              }}
+              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                selectedTab === todayDaily.id
+                  ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
+                  : 'bg-orange-50 border border-orange-200 text-[#C2410C] hover:bg-orange-100'
+              }`}
+            >
+              📅 Hôm nay
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -167,9 +208,7 @@ export function GlobalLeaderboardModal({
             </div>
           ) : (
             entries.map((entry, idx) => {
-              const chMeta = entry.challengeId
-                ? WORKSHOP_CHALLENGE_MAP[entry.challengeId]
-                : null;
+              const chMeta = getChallengeById(entry.challengeId) ?? null;
               const rankDisplay = RANK_BADGES[idx] ?? `#${idx + 1}`;
               return (
                 <div
@@ -189,7 +228,11 @@ export function GlobalLeaderboardModal({
                         {entry.design?.customName || 'Công thức Miyako'}
                       </p>
                       <p className="text-[11px] font-semibold text-studio-muted truncate">
-                        bởi <strong className="text-studio-ink">{entry.creatorName}</strong>
+                        bởi{' '}
+                        <strong className="text-studio-ink">
+                          {entry.creatorBadgeEmoji ? `${entry.creatorBadgeEmoji} ` : ''}
+                          {entry.creatorName}
+                        </strong>
                         {chMeta ? ` • ${chMeta.emoji} ${chMeta.titleVi}` : ''}
                       </p>
                     </div>

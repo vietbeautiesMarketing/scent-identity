@@ -1,4 +1,4 @@
-import { WORKSHOP_CHALLENGES } from '../../data/challenges';
+import { getChallengeById, WORKSHOP_CHALLENGES } from '../../data/challenges';
 import { SCENT_NOTES } from '../../data/scentNotes';
 import { MAIN_FAMILY_MAP } from '../../data/wheelConfig';
 import {
@@ -683,7 +683,7 @@ export class LocalBotPresenceService implements IPresenceService {
 
     const evaluation = evaluateBlend(drops, design);
     const pickedChallenge = challengeId
-      ? WORKSHOP_CHALLENGES.find((c) => c.id === challengeId)
+      ? getChallengeById(challengeId)
       : pickRandom(WORKSHOP_CHALLENGES);
 
     const challengeScore = pickedChallenge

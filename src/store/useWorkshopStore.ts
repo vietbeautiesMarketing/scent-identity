@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
 import { RANDOM_DIFFUSER_NAMES } from '../data/archetypes';
-import { WORKSHOP_CHALLENGES } from '../data/challenges';
+import { getChallengeById, WORKSHOP_CHALLENGES } from '../data/challenges';
 import {
   MissionId,
   STUDIO_MISSION_MAP,
@@ -93,6 +93,8 @@ import {
   saveWorldWelcomeSeen,
 } from '../utils/studioTutorial';
 import { createStorySlice, type StorySliceState } from './storySlice';
+import { createDailySlice, type DailySliceState } from './dailySlice';
+import { getDailyBadgeEmoji, loadDailyProgress, saveDailyProgress } from '../engine/dailyStreak';
 import { loadStoryProgress, saveStoryProgress } from '../engine/storyEngine';
 import type { CraftSummary } from '../data/story/types';
 
@@ -119,7 +121,7 @@ const initialCompactViewport =
     (typeof window.matchMedia === 'function' &&
       window.matchMedia('(pointer: coarse)').matches));
 
-export interface WorkshopState extends StorySliceState {
+export interface WorkshopState extends StorySliceState, DailySliceState {
   // Game phase & two-space entrance flow
   gamePhase: GamePhase;
   sceneArea: SceneArea;
@@ -1584,12 +1586,18 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
     const challenge =
       state.gameMode === 'challenge'
-        ? WORKSHOP_CHALLENGES.find((c) => c.id === state.activeChallengeId)
+        ? getChallengeById(state.activeChallengeId)
         : undefined;
 
     const challengeResult = challenge
       ? scoreChallengeSubmission(evaluation, pouredDrops, finalDesign, challenge)
       : undefined;
+
+    // Daily orders update the streak before the creation is built so the new badge shows on it.
+    const dailyResult =
+      challenge && challengeResult ? get().recordDailyCraft(challenge.id, challengeResult.score) : null;
+    if (!dailyResult) set({ lastDailyResult: null });
+    const creatorBadgeEmoji = getDailyBadgeEmoji(get().dailyProgress) ?? undefined;
 
     const created: CraftedDiffuser = {
       id: `local_diff_${Date.now()}`,
@@ -1603,6 +1611,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       evaluation,
       challengeId: challenge?.id,
       challengeScore: challengeResult?.score,
+      creatorBadgeEmoji,
       likes: 1,
       likedByLocal: true,
     };
@@ -1613,7 +1622,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       senderName: state.playerName,
       senderKind: 'local',
       avatarColorHex: state.playerOutfitHex,
-      badgeEmoji: '✨',
+      badgeEmoji: creatorBadgeEmoji ?? '✨',
       text: `Vừa hoàn thành bình "${finalDesign.customName}" (${evaluation.archetype.titleVi}) ✨`,
       timestamp: Date.now(),
       linkedDiffuserId: created.id,
@@ -1932,6 +1941,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   setLiveFps: (liveFps) => set({ liveFps }),
 
   ...createStorySlice(set, get, loadStoryProgress({ freePlayDefault: loadStudioTutorialDone() })),
+  ...createDailySlice(set, get, loadDailyProgress()),
 }));
 
 // ------------------------------------------------------------------ story wiring
@@ -1951,6 +1961,9 @@ useWorkshopStore.subscribe((state, prev) => {
   }
   if (state.sceneArea !== prev.sceneArea) {
     state.emitStoryEvent({ type: 'enter_area', area: state.sceneArea });
+  }
+  if (state.dailyProgress !== prev.dailyProgress) {
+    saveDailyProgress(state.dailyProgress);
   }
   if (state.storyProgress !== prev.storyProgress) {
     if (storySaveTimer) clearTimeout(storySaveTimer);

@@ -529,9 +529,27 @@ export default {
       }
       const rawLimit = Number(url.searchParams.get('limit') || 10);
       const limit = Math.max(1, Math.min(30, Number.isFinite(rawLimit) ? rawLimit : 10));
+      // dedupe=1 keeps each creator's best entry (daily orders allow retries).
+      const dedupe = url.searchParams.get('dedupe') === '1' && challengeId !== 'all';
       try {
-        const { results } =
-          challengeId === 'all'
+        const { results } = dedupe
+          ? await env.DB.prepare(
+              `SELECT payload_json FROM (
+                 SELECT payload_json, challenge_score, created_at,
+                        ROW_NUMBER() OVER (
+                          PARTITION BY creator_name
+                          ORDER BY challenge_score DESC, created_at ASC
+                        ) AS rn
+                 FROM creations
+                 WHERE challenge_id = ?1 AND challenge_score IS NOT NULL
+               )
+               WHERE rn = 1
+               ORDER BY challenge_score DESC, created_at ASC
+               LIMIT ?2`
+            )
+              .bind(challengeId, limit)
+              .all<{ payload_json: string }>()
+          : challengeId === 'all'
             ? await env.DB.prepare(
                 `SELECT payload_json FROM creations
                  WHERE challenge_score IS NOT NULL

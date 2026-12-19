@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { SPEAKER_META } from '../../../data/story/types';
 import { CourtyardMascotId, useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectDailyUnlocked } from '../../../store/dailySlice';
 import { DialogueBox } from '../story/DialogueBox';
 
 const MOMO_SON_TUNG_VIDEO_URL =
@@ -26,7 +27,7 @@ type MascotNodeId =
 interface MascotDialogueChoice {
   label: string;
   next?: MascotNodeId;
-  action?: 'close' | 'enter_studio';
+  action?: 'close' | 'enter_studio' | 'daily_order';
   externalUrl?: string;
   highlight?: boolean;
 }
@@ -39,7 +40,8 @@ interface MascotDialogueNode {
 function getDialogueForMascot(
   mascotId: CourtyardMascotId,
   nodeId: MascotNodeId,
-  playerName: string
+  playerName: string,
+  dailyUnlocked = false
 ): MascotDialogueNode {
   if (mascotId === 'chi_nha') {
     const nodes: Partial<Record<MascotNodeId, MascotDialogueNode>> = {
@@ -210,8 +212,11 @@ function getDialogueForMascot(
       choices: [
         { label: 'Chiếc bán tải cam kia chở gì mà nhìn ngầu thế?', next: 'hoang_truck' },
         { label: 'Trong mấy túi giấy màu cam Hoàng cầm có gì vậy?', next: 'hoang_bags' },
+        ...(dailyUnlocked
+          ? [{ label: '📦 Hôm nay có đơn hàng mới không Hoàng?', action: 'daily_order' as const, highlight: true }]
+          : []),
         { label: 'Đi giao hàng suốt ngày, Hoàng thích mùi nào nhất?', next: 'hoang_scent' },
-        { label: 'Để Hoàng xếp nốt hàng lên xe nhé!', action: 'close', highlight: true },
+        { label: 'Để Hoàng xếp nốt hàng lên xe nhé!', action: 'close', highlight: !dailyUnlocked },
       ],
     },
     hoang_truck: {
@@ -252,6 +257,8 @@ export function CourtyardMascotDialogueModal() {
   );
   const enterStudioInterior = useWorkshopStore((s) => s.enterStudioInterior);
   const playerName = useWorkshopStore((s) => s.playerName);
+  const dailyUnlocked = useWorkshopStore(selectDailyUnlocked);
+  const openDailyOrderPanel = useWorkshopStore((s) => s.openDailyOrderPanel);
 
   const [nodeId, setNodeId] = useState<MascotNodeId>('start');
 
@@ -274,7 +281,7 @@ export function CourtyardMascotDialogueModal() {
             ? 'Chú chó Shiba Miyako Home'
             : 'Giao hàng Miyako Home';
 
-  const currentNode = getDialogueForMascot(activeMascot, nodeId, playerName);
+  const currentNode = getDialogueForMascot(activeMascot, nodeId, playerName, dailyUnlocked);
 
   const handleChoice = (choice: MascotDialogueChoice) => {
     soundEngine.playUiClick();
@@ -284,6 +291,11 @@ export function CourtyardMascotDialogueModal() {
     }
     if (choice.action === 'close') {
       openCourtyardMascotDialogue(null);
+      return;
+    }
+    if (choice.action === 'daily_order') {
+      openCourtyardMascotDialogue(null);
+      openDailyOrderPanel();
       return;
     }
     if (choice.action === 'enter_studio') {

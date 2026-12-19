@@ -28,6 +28,7 @@ import { WorkshopChatPanel } from './components/ui/hud/WorkshopChatPanel';
 import { ChapterTitleCard } from './components/ui/story/ChapterTitleCard';
 import { StoryDialogueOverlay } from './components/ui/story/StoryDialogueOverlay';
 import { StoryDirector } from './components/ui/story/StoryDirector';
+import { DailyReminder } from './components/ui/daily/DailyReminder';
 import { StoryJournalPanel } from './components/ui/story/StoryJournal';
 import { StoryNotices } from './components/ui/story/StoryNotices';
 
@@ -189,6 +190,7 @@ export function App() {
       {gamePhase === 'playing' && (
         <>
           <StoryDirector />
+          <DailyReminder />
           <StoryDialogueOverlay />
           <ChapterTitleCard />
           <StoryNotices />

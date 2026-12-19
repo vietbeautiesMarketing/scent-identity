@@ -85,3 +85,36 @@ describe('fragranceEngine', () => {
     expect(result.score).toBeLessThanOrEqual(100);
   });
 });
+
+describe('challenge twists', () => {
+  const drops = [
+    { noteId: 'bergamot', drops: 3 },
+    { noteId: 'white_tea', drops: 2 },
+  ];
+  const design = { ...createDefaultDiffuserDesign(), reedCount: 5 as const };
+  const evaluation = evaluateBlend(drops, design);
+  const base = WORKSHOP_CHALLENGES[1];
+
+  it('leaves challenges without a twist unchanged', () => {
+    const r = scoreChallengeSubmission(evaluation, drops, design, base);
+    expect(r.twistMet).toBeNull();
+  });
+
+  it('adds a bonus when met and a penalty when missed', () => {
+    const plain = scoreChallengeSubmission(evaluation, drops, design, base).score;
+    const met = scoreChallengeSubmission(evaluation, drops, design, {
+      ...base,
+      twist: { type: 'max_notes', max: 3 },
+    });
+    const missed = scoreChallengeSubmission(evaluation, drops, design, {
+      ...base,
+      twist: { type: 'must_family', family: 'amber' },
+    });
+    expect(met.twistMet).toBe(true);
+    expect(missed.twistMet).toBe(false);
+    expect(met.score).toBeGreaterThanOrEqual(plain);
+    expect(missed.score).toBeLessThan(plain);
+    expect(missed.feedbackVi).toContain('Chưa đạt yêu cầu đặc biệt');
+  });
+});
+

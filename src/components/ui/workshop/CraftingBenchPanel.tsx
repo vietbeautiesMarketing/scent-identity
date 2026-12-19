@@ -18,19 +18,28 @@ import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
 import { WHEEL_SUBFAMILY_MAP } from '../../../data/wheelConfig';
 import { matchFormulaToZodiac } from '../../../data/zodiacCollection';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
-import {
-  ReedCount,
-  ReedStyle,
-} from '../../../types/fragrance';
+import { CollarStyle, ReedCount, ReedStyle } from '../../../types/fragrance';
+import { COLLAR_STYLE_OPTIONS, REED_STYLE_OPTIONS } from '../../../data/diffuserStyles';
+import { getStyleUnlock, isStyleUnlocked } from '../../../engine/dailyStreak';
 import { getActiveStudioTutorialStep } from '../../../utils/studioTutorial';
 import { FragranceWheelSVG } from './FragranceWheelSVG';
 import { OilDropperBottleSVG } from './ShelfBrowserDrawer';
 
-const REED_STYLE_OPTIONS: { id: ReedStyle; label: string }[] = [
-  { id: 'black_fiber', label: 'Que sợi đen' },
-  { id: 'natural_rattan', label: 'Que mây tự nhiên' },
-  { id: 'wavy_art', label: 'Que uốn nghệ thuật' },
-];
+/** 2D collar gradient stops (dark → highlight → dark), matching the 3D collar colours. */
+const COLLAR_GRADIENTS: Record<CollarStyle, [string, string, string, string, string]> = {
+  champagne_gold: ['#9A691E', '#E6C166', '#FFF0B8', '#D4A344', '#855814'],
+  oak: ['#8A6640', '#C9A27A', '#EBD3B4', '#B68E66', '#7A5734'],
+  matte_silver: ['#7C8594', '#C2CAD6', '#F1F5F9', '#AEB7C4', '#6B7482'],
+  pastel_clay: ['#C9A3AE', '#EBCBD5', '#FBEFF3', '#DDB7C3', '#B88F9B'],
+  rose_gold: ['#9C5B49', '#DE9C87', '#FCE1D6', '#CF8B76', '#8A4C3B'],
+  jade_celadon: ['#4F8A70', '#8FC9AE', '#E1F5EA', '#7CB89C', '#427A61'],
+  midnight_lacquer: ['#0B1020', '#26365E', '#6C80B5', '#1E2A4A', '#080C18'],
+};
+
+/** Black fiber first: it is the house default look. */
+const REED_PICKER_OPTIONS = [...REED_STYLE_OPTIONS].sort((a, b) =>
+  a.id === 'black_fiber' ? -1 : b.id === 'black_fiber' ? 1 : 0
+);
 
 const REED_COUNTS: { count: ReedCount; label: string; room: string }[] = [
   { count: 3, label: '3 Que', room: 'Bàn học (Dịu nhẹ)' },
@@ -165,6 +174,7 @@ function InteractiveMixingBeakerSVG({
 function InteractiveDiffuserPreviewSVG({
   liquidColorHex,
   reedStyle,
+  collarStyle = 'champagne_gold',
   reedCount,
   topPct,
   heartPct,
@@ -173,20 +183,24 @@ function InteractiveDiffuserPreviewSVG({
 }: {
   liquidColorHex: string;
   reedStyle: ReedStyle;
+  collarStyle?: CollarStyle;
   reedCount: ReedCount;
   topPct: number;
   heartPct: number;
   basePct: number;
   isDropTarget: boolean;
 }) {
+  const collarStops = COLLAR_GRADIENTS[collarStyle] ?? COLLAR_GRADIENTS.champagne_gold;
   const reedColor =
     reedStyle === 'natural_rattan'
       ? '#C79F6D'
       : reedStyle === 'wavy_art'
         ? '#8B6D4E'
-        : '#3E3024';
+        : reedStyle === 'gilded'
+          ? '#C9A043'
+          : '#3E3024';
   const reedHighlight =
-    reedStyle === 'natural_rattan' ? '#E9CFA9' : '#7C624B';
+    reedStyle === 'natural_rattan' ? '#E9CFA9' : reedStyle === 'gilded' ? '#F2D88A' : '#7C624B';
 
   const spread = reedCount === 7 ? 7.5 : reedCount === 5 ? 9.5 : 12;
   const angles = Array.from({ length: reedCount }, (_, idx) => {
@@ -215,11 +229,11 @@ function InteractiveDiffuserPreviewSVG({
           <stop offset="100%" stopColor="#110E0C" />
         </linearGradient>
         <linearGradient id="miyakoGoldCollar" x1="86" y1="100" x2="134" y2="100" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#9A691E" />
-          <stop offset="28%" stopColor="#E6C166" />
-          <stop offset="52%" stopColor="#FFF0B8" />
-          <stop offset="76%" stopColor="#D4A344" />
-          <stop offset="100%" stopColor="#855814" />
+          <stop offset="0%" stopColor={collarStops[0]} />
+          <stop offset="28%" stopColor={collarStops[1]} />
+          <stop offset="52%" stopColor={collarStops[2]} />
+          <stop offset="76%" stopColor={collarStops[3]} />
+          <stop offset="100%" stopColor={collarStops[4]} />
         </linearGradient>
       </defs>
 
@@ -391,6 +405,7 @@ export function CraftingBenchPanel() {
   const removeNoteFromTray = useWorkshopStore((s) => s.removeNoteFromTray);
   const design = useWorkshopStore((s) => s.design);
   const updateDesign = useWorkshopStore((s) => s.updateDesign);
+  const dailyProgress = useWorkshopStore((s) => s.dailyProgress);
   const randomizeDiffuserName = useWorkshopStore((s) => s.randomizeDiffuserName);
   const liveEvaluation = useWorkshopStore((s) => s.liveEvaluation);
   const completeDiffuserCreation = useWorkshopStore((s) => s.completeDiffuserCreation);
@@ -778,6 +793,7 @@ export function CraftingBenchPanel() {
                 <InteractiveDiffuserPreviewSVG
                   liquidColorHex={liveEvaluation.blendedColorHex}
                   reedStyle={design.reedStyle}
+                  collarStyle={design.collarStyle}
                   reedCount={design.reedCount}
                   topPct={liveEvaluation.topPct}
                   heartPct={liveEvaluation.heartPct}
@@ -913,28 +929,74 @@ export function CraftingBenchPanel() {
             {tab === 'vessel' && (
               <div className="space-y-3">
                 <div className="rounded-2xl bg-[#FAF6F0] border border-stone-200 p-3 text-xs text-stone-700">
-                  <b className="text-[#1C1626]">Form bình chuẩn Miyako Home:</b> sử dụng dáng bình thủy tinh đen nắp vàng đồng đặc trưng — bạn hãy tự chọn loại que và số que tán hương nhé!
+                  <b className="text-[#1C1626]">Form bình chuẩn Miyako Home:</b> sử dụng dáng bình thủy tinh đen nắp vàng đồng đặc trưng — bạn hãy chọn khoen cổ bình, loại que và số que tán hương nhé!
+                </div>
+
+                <div>
+                  <p className="text-xs font-extrabold text-studio-ink mb-1.5">Khoen cổ bình</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COLLAR_STYLE_OPTIONS.map((c) => {
+                      const unlocked = isStyleUnlocked(dailyProgress, { collar: c.id });
+                      const unlock = getStyleUnlock({ collar: c.id });
+                      const selected = design.collarStyle === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          disabled={!unlocked}
+                          aria-pressed={selected}
+                          title={unlocked ? c.labelVi : `Mở khi đạt chuỗi ${unlock?.streak} ngày Đơn Hàng Hôm Nay`}
+                          onClick={() => updateDesign({ collarStyle: c.id })}
+                          className={`inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-1 text-[10.5px] font-bold border transition disabled:cursor-not-allowed ${
+                            selected
+                              ? 'bg-[#1C1626] text-white border-[#1C1626]'
+                              : unlocked
+                                ? 'bg-white text-studio-ink border-stone-200 hover:border-orange-300'
+                                : 'bg-stone-50 text-stone-400 border-dashed border-stone-200'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full border border-black/10 ${unlocked ? '' : 'opacity-40'}`}
+                            style={{ backgroundColor: c.swatchHex }}
+                            aria-hidden
+                          />
+                          {unlocked ? c.labelVi : `🔒 ${unlock?.streak} ngày`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1 text-[10px] font-semibold text-studio-muted">
+                    Khoen 🔒 mở dần khi bạn giữ chuỗi ngày làm Đơn Hàng Hôm Nay.
+                  </p>
                 </div>
 
                 <div>
                   <p className="text-xs font-extrabold text-studio-ink mb-1.5">
                     Loại que & Bó que cắm (kéo vào bình để cắm!)
                   </p>
-                  <div className="grid grid-cols-3 gap-1.5 mb-2">
-                    {REED_STYLE_OPTIONS.map((r) => (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => updateDesign({ reedStyle: r.id })}
-                        className={`rounded-xl px-2 py-2 text-[10.5px] font-bold border transition ${
-                          design.reedStyle === r.id
-                            ? 'bg-[#1C1626] text-white border-[#1C1626]'
-                            : 'bg-white text-studio-ink border-stone-200'
-                        }`}
-                      >
-                        {r.label}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2">
+                    {REED_PICKER_OPTIONS.map((r) => {
+                      const unlocked = isStyleUnlocked(dailyProgress, { reed: r.id });
+                      const unlock = getStyleUnlock({ reed: r.id });
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          disabled={!unlocked}
+                          title={unlocked ? r.labelVi : `Mở khi đạt chuỗi ${unlock?.streak} ngày Đơn Hàng Hôm Nay`}
+                          onClick={() => updateDesign({ reedStyle: r.id })}
+                          className={`rounded-xl px-2 py-2 text-[10.5px] font-bold border transition disabled:cursor-not-allowed ${
+                            design.reedStyle === r.id
+                              ? 'bg-[#1C1626] text-white border-[#1C1626]'
+                              : unlocked
+                                ? 'bg-white text-studio-ink border-stone-200'
+                                : 'bg-stone-50 text-stone-400 border-dashed border-stone-200'
+                          }`}
+                        >
+                          {unlocked ? r.labelVi : `🔒 Chuỗi ${unlock?.streak} ngày`}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {REED_COUNTS.map((rc) => (

@@ -76,6 +76,8 @@ export interface StorySliceState {
   dismissChapterTitleCard: () => void;
   setStoryJournalOpen: (open: boolean) => void;
   setStoryFreePlay: (freePlay: boolean) => void;
+  /** XP earned outside the story (daily orders). */
+  grantStoryXp: (amount: number) => void;
   resetStoryProgress: () => void;
   /** Shelf gate used by the tray actions; pushes a notice when locked. */
   checkFamilyUnlocked: (family: MainFamily) => boolean;
@@ -489,6 +491,11 @@ export function createStorySlice(
 
     setStoryFreePlay: (freePlay) =>
       set((s) => ({ storyProgress: { ...s.storyProgress, freePlay } })),
+
+    grantStoryXp: (amount) => {
+      if (amount <= 0) return;
+      set((s) => ({ storyProgress: { ...s.storyProgress, xp: s.storyProgress.xp + Math.round(amount) } }));
+    },
 
     resetStoryProgress: () =>
       set((s) => ({

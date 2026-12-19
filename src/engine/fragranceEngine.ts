@@ -1,3 +1,4 @@
+import { describeTwistVi, isTwistSatisfied } from './dailyOrder';
 import { SCENT_ARCHETYPES } from '../data/archetypes';
 import { SCENT_NOTE_MAP } from '../data/scentNotes';
 import { WHEEL_SUBFAMILY_MAP } from '../data/wheelConfig';
@@ -425,6 +426,8 @@ export function scoreChallengeSubmission(
   score: number;
   vibeMatchPct: number;
   feedbackVi: string;
+  /** null when the challenge has no twist. */
+  twistMet: boolean | null;
 } {
   const targetKeys = Object.keys(challenge.targetVibes) as VibeKey[];
   let weightedSum = 0;
@@ -449,11 +452,15 @@ export function scoreChallengeSubmission(
   const bonusScore = Math.min(12, bonusHits * 5);
   const reedBonus = design.reedCount === challenge.idealReedCount ? 6 : 2;
 
+  const twistMet = challenge.twist ? isTwistSatisfied(challenge.twist, drops) : null;
+  const twistScore = twistMet === null ? 0 : twistMet ? 4 : -10;
+
   const rawScore =
     vibeMatchPct * 0.5 +
     evaluation.overallScore * 0.35 +
     bonusScore +
-    reedBonus;
+    reedBonus +
+    twistScore;
 
   const score = Math.max(40, Math.min(100, Math.round(rawScore)));
 
@@ -466,5 +473,11 @@ export function scoreChallengeSubmission(
     feedbackVi = `Ý tưởng thú vị! Hãy thêm 1–2 nốt thuộc nhóm gợi ý của "${challenge.titleVi}" để bật vibe rõ hơn.`;
   }
 
-  return { score, vibeMatchPct, feedbackVi };
+  if (challenge.twist) {
+    feedbackVi += twistMet
+      ? ` Đạt yêu cầu đặc biệt: ${describeTwistVi(challenge.twist)} (+4).`
+      : ` Chưa đạt yêu cầu đặc biệt: ${describeTwistVi(challenge.twist)} (−10).`;
+  }
+
+  return { score, vibeMatchPct, feedbackVi, twistMet };
 }

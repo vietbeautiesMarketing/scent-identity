@@ -18,11 +18,14 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
-import { WORKSHOP_CHALLENGES } from '../../../data/challenges';
+import { getChallengeById, WORKSHOP_CHALLENGES } from '../../../data/challenges';
 import { STUDIO_MISSIONS } from '../../../data/missions';
 import { WHEEL_SUBFAMILY_MAP } from '../../../data/wheelConfig';
 import { ZODIAC_PRODUCT_MAP } from '../../../data/zodiacCollection';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { selectDailyUnlocked } from '../../../store/dailySlice';
+import { describeTwistVi, getTodayDailyChallenge } from '../../../engine/dailyOrder';
+import { DailyOrderCard } from '../daily/DailyOrderCard';
 import { GRAPHICS_PRESETS, GraphicsMode } from '../../../utils/graphicsQuality';
 import {
   buildRoomInviteUrl,
@@ -127,7 +130,9 @@ export function TopHUD() {
 
   const activePreset = GRAPHICS_PRESETS[resolvedGraphicsTier];
   const activeChallenge =
-    WORKSHOP_CHALLENGES.find((c) => c.id === activeChallengeId) ?? WORKSHOP_CHALLENGES[0];
+    getChallengeById(activeChallengeId) ?? WORKSHOP_CHALLENGES[0];
+  const isDailyUnlocked = useWorkshopStore(selectDailyUnlocked);
+  const todayDailyChallenge = getTodayDailyChallenge();
 
   const completedCount = completedMissionIds.length;
   const totalMissionCount = STUDIO_MISSIONS.length;
@@ -366,7 +371,8 @@ export function TopHUD() {
                     })}
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="space-y-2.5 max-h-[min(460px,62dvh)] overflow-y-auto pr-0.5">
+                    <DailyOrderCard />
                     <div className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-100 p-1">
                       <button
                         type="button"
@@ -400,6 +406,17 @@ export function TopHUD() {
                           onChange={(e) => setActiveChallengeId(e.target.value)}
                           className="w-full rounded-xl border border-stone-200 bg-white/95 px-2.5 py-1.5 text-xs font-extrabold text-studio-ink focus:outline-none focus:ring-2 focus:ring-orange-300"
                         >
+                          {isDailyUnlocked && (
+                            <option value={todayDailyChallenge.id}>
+                              📅 Hôm nay: {todayDailyChallenge.titleVi}
+                            </option>
+                          )}
+                          {activeChallenge.id.startsWith('daily_') &&
+                            activeChallenge.id !== todayDailyChallenge.id && (
+                              <option value={activeChallenge.id}>
+                                📅 {activeChallenge.titleVi} (đơn cũ)
+                              </option>
+                            )}
                           {WORKSHOP_CHALLENGES.map((ch) => (
                             <option key={ch.id} value={ch.id}>
                               {ch.emoji} {ch.titleVi}
@@ -407,9 +424,17 @@ export function TopHUD() {
                           ))}
                         </select>
 
-                        <p className="text-[11px] font-medium text-studio-ink/90 leading-relaxed">
-                          {activeChallenge.promptVi}
-                        </p>
+                        {/* Today's order is already described in the card above. */}
+                        {activeChallenge.id !== todayDailyChallenge.id && (
+                          <p className="text-[11px] font-medium text-studio-ink/90 leading-relaxed">
+                            {activeChallenge.promptVi}
+                          </p>
+                        )}
+                        {activeChallenge.twist && activeChallenge.id !== todayDailyChallenge.id && (
+                          <p className="rounded-xl bg-violet-50 px-2 py-1 text-[10.5px] font-extrabold text-violet-800">
+                            ⚡ {describeTwistVi(activeChallenge.twist)}
+                          </p>
+                        )}
 
                         <div className="flex flex-wrap gap-1">
                           <span className="rounded-full bg-orange-100 text-[#C2410C] px-2 py-0.5 text-[10px] font-extrabold">

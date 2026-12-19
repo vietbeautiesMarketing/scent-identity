@@ -1,4 +1,5 @@
 import { WorkshopChallenge } from '../types/fragrance';
+import { generateDailyChallenge, parseDailyChallengeId } from '../engine/dailyOrder';
 
 export const WORKSHOP_CHALLENGES: WorkshopChallenge[] = [
   {
@@ -68,3 +69,12 @@ export const WORKSHOP_CHALLENGE_MAP: Record<string, WorkshopChallenge> =
     acc[ch.id] = ch;
     return acc;
   }, {} as Record<string, WorkshopChallenge>);
+
+/** Static challenges first, then a generated daily order for `daily_YYYYMMDD` ids. */
+export function getChallengeById(id: string | null | undefined): WorkshopChallenge | undefined {
+  if (!id) return undefined;
+  const found = WORKSHOP_CHALLENGE_MAP[id];
+  if (found) return found;
+  const key = parseDailyChallengeId(id);
+  return key ? generateDailyChallenge(key) : undefined;
+}

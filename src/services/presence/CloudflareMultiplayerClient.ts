@@ -93,13 +93,14 @@ export async function persistCreationToServer(
 /** Fetches persisted global leaderboard entries from Cloudflare D1. */
 export async function fetchGlobalLeaderboard(
   challengeId = 'all',
-  limit = 10
+  limit = 10,
+  dedupe = false
 ): Promise<CraftedDiffuser[]> {
   const baseUrl = readHttpBaseUrl();
   if (!baseUrl || typeof fetch !== 'function') return [];
   try {
     const res = await fetch(
-      `${baseUrl}/api/leaderboard?challengeId=${encodeURIComponent(challengeId)}&limit=${limit}`
+      `${baseUrl}/api/leaderboard?challengeId=${encodeURIComponent(challengeId)}&limit=${limit}${dedupe ? '&dedupe=1' : ''}`
     );
     if (!res.ok) return [];
     const data = (await res.json()) as { items?: CraftedDiffuser[] };

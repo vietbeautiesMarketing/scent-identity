@@ -20,9 +20,16 @@ export type VibeKey = 'cozy' | 'fresh' | 'focus' | 'romantic' | 'zen' | 'playful
 
 export type VesselShape = 'apothecary' | 'ribbed' | 'cube' | 'ceramic';
 
-export type CollarStyle = 'oak' | 'champagne_gold' | 'matte_silver' | 'pastel_clay';
+export type CollarStyle =
+  | 'oak'
+  | 'champagne_gold'
+  | 'matte_silver'
+  | 'pastel_clay'
+  | 'rose_gold'
+  | 'jade_celadon'
+  | 'midnight_lacquer';
 
-export type ReedStyle = 'natural_rattan' | 'black_fiber' | 'wavy_art';
+export type ReedStyle = 'natural_rattan' | 'black_fiber' | 'wavy_art' | 'gilded';
 
 export type ReedCount = 3 | 5 | 7;
 
@@ -99,6 +106,11 @@ export interface ScentArchetype {
   preferredFamilies: MainFamily[];
 }
 
+export type ChallengeTwist =
+  | { type: 'must_family'; family: MainFamily }
+  | { type: 'max_notes'; max: number }
+  | { type: 'exclude_subfamily'; subfamily: WheelSubfamily };
+
 export interface WorkshopChallenge {
   id: string;
   titleVi: string;
@@ -109,6 +121,10 @@ export interface WorkshopChallenge {
   targetVibes: Partial<Record<VibeKey, number>>;
   bonusSubfamilies: WheelSubfamily[];
   idealReedCount: ReedCount;
+  /** Optional extra rule (used by daily orders). */
+  twist?: ChallengeTwist;
+  /** Who placed the order (daily orders). */
+  customerVi?: string;
 }
 
 export type HarmonyType =
@@ -150,6 +166,8 @@ export interface CraftedDiffuser {
   evaluation: BlendEvaluation;
   challengeId?: string;
   challengeScore?: number;
+  /** Daily-streak badge of the creator at the time it was made. */
+  creatorBadgeEmoji?: string;
   likes: number;
   likedByLocal?: boolean;
 }

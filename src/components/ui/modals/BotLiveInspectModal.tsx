@@ -1,4 +1,5 @@
 import { Eye, FlaskConical, Sparkles, Wind, X } from 'lucide-react';
+import { REED_STYLE_LABELS } from '../../../data/diffuserStyles';
 import { useEffect, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
@@ -33,11 +34,6 @@ const VESSEL_LABELS = {
   ceramic: 'Gốm Mờ Pastel',
 };
 
-const REED_STYLE_LABELS = {
-  natural_rattan: 'Que mây tự nhiên',
-  black_fiber: 'Que sợi đen',
-  wavy_art: 'Que uốn nghệ thuật',
-};
 
 export function BotLiveInspectModal() {
   const inspectedBotId = useWorkshopStore((s) => s.inspectedBotId);
