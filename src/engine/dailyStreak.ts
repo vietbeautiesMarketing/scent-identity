@@ -1,4 +1,4 @@
-import { CollarStyle, ReedStyle } from '../types/fragrance';
+import type { CollarStyle, ReedStyle } from '../types/fragrance';
 import { getPrevDailyKey, isDailyKey } from './dailyOrder';
 
 export const DAILY_STORAGE_KEY = 'miyako_daily_v1';
@@ -197,29 +197,6 @@ export function getDailyBadgeEmoji(progress: DailyProgress): string | null {
     if (progress.unlockedCosmetics.includes(BADGE_ORDER[i])) return DAILY_COSMETICS[BADGE_ORDER[i]].emoji;
   }
   return null;
-}
-
-/** The milestone that unlocks a collar/reed style, or null if it is a free default style. */
-export function getStyleUnlock(
-  style: { collar?: CollarStyle; reed?: ReedStyle }
-): { cosmeticId: DailyCosmeticId; streak: number } | null {
-  for (const m of DAILY_MILESTONES) {
-    for (const r of m.rewards) {
-      const meta = DAILY_COSMETICS[r];
-      if ((style.collar && meta.collarStyle === style.collar) || (style.reed && meta.reedStyle === style.reed)) {
-        return { cosmeticId: r, streak: m.streak };
-      }
-    }
-  }
-  return null;
-}
-
-export function isStyleUnlocked(
-  progress: DailyProgress,
-  style: { collar?: CollarStyle; reed?: ReedStyle }
-): boolean {
-  const unlock = getStyleUnlock(style);
-  return !unlock || progress.unlockedCosmetics.includes(unlock.cosmeticId);
 }
 
 // --- Persistence ------------------------------------------------------------

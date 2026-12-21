@@ -27,9 +27,18 @@ export type CollarStyle =
   | 'pastel_clay'
   | 'rose_gold'
   | 'jade_celadon'
-  | 'midnight_lacquer';
+  | 'midnight_lacquer'
+  | 'pearl'
+  | 'copper_patina'
+  | 'obsidian_gold';
 
-export type ReedStyle = 'natural_rattan' | 'black_fiber' | 'wavy_art' | 'gilded';
+export type ReedStyle =
+  | 'natural_rattan'
+  | 'black_fiber'
+  | 'wavy_art'
+  | 'gilded'
+  | 'lavender'
+  | 'rosewood';
 
 export type ReedCount = 3 | 5 | 7;
 
@@ -168,6 +177,8 @@ export interface CraftedDiffuser {
   challengeScore?: number;
   /** Daily-streak badge of the creator at the time it was made. */
   creatorBadgeEmoji?: string;
+  /** Artisan level (Cấp Nghệ Nhân) of the creator at the time it was made. */
+  creatorLevel?: number;
   likes: number;
   likedByLocal?: boolean;
 }

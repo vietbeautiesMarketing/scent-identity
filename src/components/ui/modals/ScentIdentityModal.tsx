@@ -331,7 +331,9 @@ export function ScentIdentityModal() {
                 >
                   <span>
                     #{idx + 1} {entry.creatorBadgeEmoji ? `${entry.creatorBadgeEmoji} ` : ''}
-                    {entry.creatorName} —{' '}
+                    {entry.creatorName}
+                    {typeof entry.creatorLevel === 'number' && entry.creatorLevel > 0 ? ` · Cấp ${Math.floor(entry.creatorLevel)}` : ''}{' '}
+                    —{' '}
                     <span className="text-studio-muted">{entry.design.customName}</span>
                   </span>
                   <span>{entry.challengeScore} đ</span>

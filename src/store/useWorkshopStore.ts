@@ -94,7 +94,11 @@ import {
 } from '../utils/studioTutorial';
 import { createStorySlice, type StorySliceState } from './storySlice';
 import { createDailySlice, type DailySliceState } from './dailySlice';
-import { getDailyBadgeEmoji, loadDailyProgress, saveDailyProgress } from '../engine/dailyStreak';
+import { loadDailyProgress, saveDailyProgress } from '../engine/dailyStreak';
+import { createCheckinSlice, pushLevelUpNotices, type CheckinSliceState } from './checkinSlice';
+import { loadCheckinProgress, saveCheckinProgress } from '../engine/checkin';
+import { diffLevelUps, getArtisanLevel } from '../engine/artisanLevel';
+import { getPlayerBadgeEmoji } from '../engine/cosmetics';
 import { loadStoryProgress, saveStoryProgress } from '../engine/storyEngine';
 import type { CraftSummary } from '../data/story/types';
 
@@ -121,7 +125,7 @@ const initialCompactViewport =
     (typeof window.matchMedia === 'function' &&
       window.matchMedia('(pointer: coarse)').matches));
 
-export interface WorkshopState extends StorySliceState, DailySliceState {
+export interface WorkshopState extends StorySliceState, DailySliceState, CheckinSliceState {
   // Game phase & two-space entrance flow
   gamePhase: GamePhase;
   sceneArea: SceneArea;
@@ -1597,7 +1601,9 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     const dailyResult =
       challenge && challengeResult ? get().recordDailyCraft(challenge.id, challengeResult.score) : null;
     if (!dailyResult) set({ lastDailyResult: null });
-    const creatorBadgeEmoji = getDailyBadgeEmoji(get().dailyProgress) ?? undefined;
+    get().grantCraftXp();
+    const creatorBadgeEmoji = getPlayerBadgeEmoji(get()) ?? undefined;
+    const creatorLevel = getArtisanLevel(get().storyProgress.xp).level;
 
     const created: CraftedDiffuser = {
       id: `local_diff_${Date.now()}`,
@@ -1612,6 +1618,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       challengeId: challenge?.id,
       challengeScore: challengeResult?.score,
       creatorBadgeEmoji,
+      creatorLevel,
       likes: 1,
       likedByLocal: true,
     };
@@ -1942,6 +1949,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
 
   ...createStorySlice(set, get, loadStoryProgress({ freePlayDefault: loadStudioTutorialDone() })),
   ...createDailySlice(set, get, loadDailyProgress()),
+  ...createCheckinSlice(set, get, loadCheckinProgress()),
 }));
 
 // ------------------------------------------------------------------ story wiring
@@ -1964,6 +1972,13 @@ useWorkshopStore.subscribe((state, prev) => {
   }
   if (state.dailyProgress !== prev.dailyProgress) {
     saveDailyProgress(state.dailyProgress);
+  }
+  if (state.checkinProgress !== prev.checkinProgress) {
+    saveCheckinProgress(state.checkinProgress);
+  }
+  if (state.storyProgress.xp > prev.storyProgress.xp) {
+    // Every XP source (story levels, daily orders, check-ins, crafting) lands here.
+    pushLevelUpNotices(useWorkshopStore.getState, diffLevelUps(prev.storyProgress.xp, state.storyProgress.xp));
   }
   if (state.storyProgress !== prev.storyProgress) {
     if (storySaveTimer) clearTimeout(storySaveTimer);

@@ -29,6 +29,7 @@ import { ChapterTitleCard } from './components/ui/story/ChapterTitleCard';
 import { StoryDialogueOverlay } from './components/ui/story/StoryDialogueOverlay';
 import { StoryDirector } from './components/ui/story/StoryDirector';
 import { DailyReminder } from './components/ui/daily/DailyReminder';
+import { CheckinModal } from './components/ui/checkin/CheckinModal';
 import { StoryJournalPanel } from './components/ui/story/StoryJournal';
 import { StoryNotices } from './components/ui/story/StoryNotices';
 
@@ -195,6 +196,7 @@ export function App() {
           <ChapterTitleCard />
           <StoryNotices />
           <StoryJournalPanel />
+          <CheckinModal />
         </>
       )}
 

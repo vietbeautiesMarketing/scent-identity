@@ -3,6 +3,7 @@ import { useWorkshopStore } from '../useWorkshopStore';
 import { createInitialStoryProgress } from '../../engine/storyEngine';
 import { createInitialDailyProgress } from '../../engine/dailyStreak';
 import { dailyChallengeId, getDailyKey, getDailyNow, getPrevDailyKey } from '../../engine/dailyOrder';
+import { CRAFT_XP_PER_DAY, createInitialCheckinProgress } from '../../engine/checkin';
 
 const store = () => useWorkshopStore.getState();
 const todayId = () => dailyChallengeId(getDailyKey(getDailyNow()));
@@ -22,6 +23,11 @@ describe('daily order wiring', () => {
     useWorkshopStore.setState({
       storyProgress: createInitialStoryProgress({ freePlay: true }),
       dailyProgress: createInitialDailyProgress(),
+      // Crafting XP used up for today, so only daily-order XP moves the totals here.
+      checkinProgress: {
+        ...createInitialCheckinProgress(),
+        xpCraftsByKey: { [getDailyKey(getDailyNow())]: CRAFT_XP_PER_DAY },
+      },
       lastDailyResult: null,
       storyNotices: [],
       drops: [],

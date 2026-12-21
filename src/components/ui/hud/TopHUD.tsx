@@ -33,6 +33,7 @@ import {
   normalizeRoomId,
 } from '../../../utils/roomLink';
 import { GlobalLeaderboardModal } from '../modals/GlobalLeaderboardModal';
+import { selectCanClaimCheckin } from '../../../store/checkinSlice';
 import { useMobileTouchMode } from './MobileTouchControls';
 import { StoryQuestChip, StoryQuestIconButton } from '../story/StoryJournal';
 
@@ -95,6 +96,8 @@ export function TopHUD() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isRoomOpen, setIsRoomOpen] = useState(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
+  const openCheckin = useWorkshopStore((s) => s.openCheckin);
+  const canClaimCheckin = useWorkshopStore(selectCanClaimCheckin);
   const [roomInput, setRoomInput] = useState('');
   const [copiedRoomLink, setCopiedRoomLink] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'graphics' | 'audio'>('graphics');
@@ -512,6 +515,28 @@ export function TopHUD() {
               )}
             </button>
           )}
+          {/* Daily check-in pill */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsProfileOpen(false);
+              setIsSettingsOpen(false);
+              setIsRoomOpen(false);
+              openCheckin();
+            }}
+            title={canClaimCheckin ? 'Điểm danh: hôm nay có quà chưa nhận' : 'Điểm danh hằng ngày'}
+            aria-label={canClaimCheckin ? 'Điểm danh, có quà chưa nhận' : 'Điểm danh'}
+            className={`relative neo-pill flex items-center gap-1 rounded-full text-[11px] font-extrabold text-studio-ink hover:bg-white whitespace-nowrap ${
+              isTouchMode ? 'h-10 px-2.5' : 'px-2.5 py-1.5'
+            }`}
+          >
+            <span className="text-[13px] leading-none" aria-hidden>🎁</span>
+            {!isTouchMode && <span>Điểm danh</span>}
+            {canClaimCheckin && (
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-white" />
+            )}
+          </button>
+
           {/* Global Leaderboard Pill */}
           <button
             type="button"

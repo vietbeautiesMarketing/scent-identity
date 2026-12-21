@@ -5,12 +5,18 @@ import {
   getDailyBadgeEmoji,
   getLiveStreak,
   getNextMilestone,
-  isStyleUnlocked,
   loadDailyProgress,
   migrateDailyProgress,
   recordDailySubmission,
   saveDailyProgress,
 } from '../dailyStreak';
+import { createInitialCheckinProgress } from '../checkin';
+import { isStyleUnlocked as isStyleUnlockedCtx } from '../cosmetics';
+
+const isStyleUnlocked = (
+  dailyProgress: ReturnType<typeof createInitialDailyProgress>,
+  style: Parameters<typeof isStyleUnlockedCtx>[1]
+) => isStyleUnlockedCtx({ dailyProgress, checkinProgress: createInitialCheckinProgress(), level: 1 }, style);
 import { shiftDailyKey } from '../dailyOrder';
 
 function playDays(start: string, days: number, score = 80) {

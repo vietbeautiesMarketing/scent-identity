@@ -1,7 +1,7 @@
 import { BookOpen, CheckCircle2, ChevronRight, Lock, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
-import { LEVEL_CHAPTER_ID, STORY_CHAPTERS, STORY_PAGES, STORY_PAGE_COUNT } from '../../../data/story/chapters';
+import { LEVEL_CHAPTER_ID, STORY_CHAPTERS, STORY_LEVELS, STORY_PAGES, STORY_PAGE_COUNT } from '../../../data/story/chapters';
 import { SPEAKER_META, type StoryLevel, type StoryProgress } from '../../../data/story/types';
 import {
   getActiveLevel,
@@ -11,7 +11,28 @@ import {
   getRankVi,
   isStoryComplete,
 } from '../../../engine/storyEngine';
+import { getArtisanLevel, getArtisanTitle, getNextLevelReward } from '../../../engine/artisanLevel';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+
+/** Story level label, e.g. "Màn 3/15" (the artisan level is shown separately as "Cấp N"). */
+function storyStageVi(progress: StoryProgress): string {
+  const total = STORY_LEVELS.length;
+  return `Màn ${Math.min(getPlayerLevelNumber(progress), total)}/${total}`;
+}
+
+function XpBar({ progress01, dark = false }: { progress01: number; dark?: boolean }) {
+  return (
+    <span
+      className={`block h-1 w-full rounded-full overflow-hidden ${dark ? 'bg-white/15' : 'bg-orange-100'}`}
+      aria-hidden
+    >
+      <span
+        className="block h-full rounded-full bg-[#F97316] transition-[width] duration-500"
+        style={{ width: `${Math.round(Math.max(0, Math.min(1, progress01)) * 100)}%` }}
+      />
+    </span>
+  );
+}
 
 /** One line telling the player what to do next. */
 function nextStepText(progress: StoryProgress, level: StoryLevel): string {
@@ -31,6 +52,7 @@ export function StoryQuestChip({ compact = false }: { compact?: boolean }) {
   const setOpen = useWorkshopStore((s) => s.setStoryJournalOpen);
   const level = getActiveLevel(progress);
   const done = isStoryComplete(progress);
+  const artisan = getArtisanLevel(progress.xp);
 
   // J opens the journal (the panel closes itself on J / Esc).
   useEffect(() => {
@@ -52,7 +74,7 @@ export function StoryQuestChip({ compact = false }: { compact?: boolean }) {
     <button
       type="button"
       onClick={() => setOpen(true)}
-      title="Mở Sổ Hương (phím J): hành trình, mục tiêu và các trang sổ"
+      title={`Mở Sổ Hương (phím J) · ${storyStageVi(progress)} · ${getRankVi(progress)}`}
       className={`pointer-events-auto text-left flex items-center gap-2 rounded-2xl bg-[#FFFDF9]/95 border border-orange-200 shadow-md px-3 py-1.5 hover:bg-white transition ${
         compact ? 'max-w-[260px]' : 'max-w-[318px]'
       }`}
@@ -62,10 +84,13 @@ export function StoryQuestChip({ compact = false }: { compact?: boolean }) {
       </span>
       <span className="min-w-0">
         <span className="block text-[10px] font-black uppercase tracking-wider text-[#C2410C] truncate">
-          Lv.{getPlayerLevelNumber(progress)} · {getRankVi(progress)}
+          Cấp {artisan.level} · {getArtisanTitle(artisan.level)}
         </span>
         <span className="block text-[11.5px] font-bold text-[#1E1726] leading-snug truncate">
           {done || !level ? 'Hành trình đã trọn vẹn ✨' : nextStepText(progress, level)}
+        </span>
+        <span className="block mt-1">
+          <XpBar progress01={artisan.progress01} />
         </span>
       </span>
       <ChevronRight className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
@@ -82,14 +107,14 @@ export function StoryQuestIconButton({ area }: { area: 'courtyard' | 'interior' 
     <button
       type="button"
       onClick={() => setOpen(true)}
-      aria-label={`Mở Sổ Hương, Level ${getPlayerLevelNumber(progress)}`}
+      aria-label={`Mở Sổ Hương, Cấp ${getArtisanLevel(progress.xp).level}`}
       className={`pointer-events-auto fixed top-[66px] safe-top z-30 w-10 h-10 rounded-full neo-pill shadow-pill flex items-center justify-center text-lg ${
         area === 'interior' ? 'left-[64px]' : 'left-4'
       }`}
     >
       <span aria-hidden="true">📜</span>
       <span className="absolute -bottom-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1C1626] text-white text-[9.5px] font-black flex items-center justify-center">
-        {getPlayerLevelNumber(progress)}
+        {getArtisanLevel(progress.xp).level}
       </span>
       {marker && (marker.kind === 'new' || marker.kind === 'turn_in') && (
         <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#F97316] border-2 border-white" />
@@ -166,6 +191,8 @@ export function StoryJournalPanel() {
   const statuses = level ? getObjectiveStatuses(progress, level) : [];
   const activeChapterId = level ? LEVEL_CHAPTER_ID[level.id] : null;
   const page = openPage ? STORY_PAGES.find((p) => p.number === openPage) : null;
+  const artisan = getArtisanLevel(progress.xp);
+  const nextReward = getNextLevelReward(artisan.level);
 
   return (
     <div
@@ -182,10 +209,19 @@ export function StoryJournalPanel() {
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.25em] text-orange-300">Sổ Hương</p>
             <h2 className="text-lg font-black leading-tight truncate">
-              Lv.{getPlayerLevelNumber(progress)} · {getRankVi(progress)}
+              Cấp {artisan.level} · {getArtisanTitle(artisan.level)}
             </h2>
+            <div className="my-1 max-w-[260px]">
+              <XpBar progress01={artisan.progress01} dark />
+            </div>
             <p className="text-[11px] font-semibold text-white/70">
-              {progress.xp} XP · {progress.pagesFound.length}/{STORY_PAGE_COUNT} trang sổ
+              {artisan.isMax
+                ? `${progress.xp} XP · cấp tối đa`
+                : `${artisan.xpIntoLevel}/${artisan.xpForNext} XP tới Cấp ${artisan.level + 1}`}
+              {nextReward?.titleVi ? ` · Cấp ${nextReward.level}: ${nextReward.titleVi}` : ''}
+            </p>
+            <p className="text-[11px] font-semibold text-white/70">
+              {storyStageVi(progress)} · {getRankVi(progress)} · {progress.pagesFound.length}/{STORY_PAGE_COUNT} trang sổ
             </p>
           </div>
           <button

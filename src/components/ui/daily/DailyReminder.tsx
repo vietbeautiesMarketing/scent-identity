@@ -1,31 +1,57 @@
 import { useEffect } from 'react';
 import { getDailyKey, getDailyNow } from '../../../engine/dailyOrder';
 import { hasPlayedToday } from '../../../engine/dailyStreak';
+import { canClaimToday } from '../../../engine/checkin';
 import { isDailyUnlockedFor } from '../../../store/dailySlice';
 import { hasPendingStoryBeat, isStoryBlocked } from '../../../store/storySlice';
 import { useWorkshopStore, type WorkshopState } from '../../../store/useWorkshopStore';
 
 const SETTLE_MS = 4000;
 
-function isReminderDue(s: WorkshopState): boolean {
-  if (s.gamePhase !== 'playing' || !isDailyUnlockedFor(s.storyProgress)) return false;
-  const key = getDailyKey(getDailyNow());
-  if (hasPlayedToday(s.dailyProgress, key) || s.dailyProgress.remindedKey === key) return false;
-  return !isStoryBlocked(s) && !hasPendingStoryBeat(s);
+function isSettled(s: WorkshopState): boolean {
+  return s.gamePhase === 'playing' && !isStoryBlocked(s) && !hasPendingStoryBeat(s);
 }
 
-/** Once a day, after the player has settled in, nudge them toward today's order. */
+/** The check-in calendar opens by itself once a day, but not before the first story level. */
+function isCheckinDue(s: WorkshopState, key: string): boolean {
+  const p = s.checkinProgress;
+  if (!canClaimToday(p, key) || p.autoOpenedKey === key) return false;
+  return s.storyProgress.freePlay || s.storyProgress.completedLevelIds.length > 0;
+}
+
+function isOrderReminderDue(s: WorkshopState, key: string): boolean {
+  if (!isDailyUnlockedFor(s.storyProgress)) return false;
+  return !hasPlayedToday(s.dailyProgress, key) && s.dailyProgress.remindedKey !== key;
+}
+
+type Due = 'checkin' | 'order' | null;
+
+function getDue(s: WorkshopState): Due {
+  if (!isSettled(s)) return null;
+  const key = getDailyKey(getDailyNow());
+  // Check-in first; the order nudge waits until the calendar has been shown and closed.
+  if (isCheckinDue(s, key)) return 'checkin';
+  return isOrderReminderDue(s, key) ? 'order' : null;
+}
+
+/** Once a day, after the player has settled in: open the check-in calendar, then nudge toward today's order. */
 export function DailyReminder() {
   useEffect(() => {
     let timer: number | null = null;
     const evaluate = (s: WorkshopState) => {
-      const due = isReminderDue(s);
+      const due = getDue(s);
       if (due && timer === null) {
         timer = window.setTimeout(() => {
           timer = null;
           const now = useWorkshopStore.getState();
-          if (!isReminderDue(now)) return;
+          const dueNow = getDue(now);
+          if (!dueNow) return;
           const key = getDailyKey(getDailyNow());
+          if (dueNow === 'checkin') {
+            now.markCheckinAutoOpened(key);
+            now.openCheckin();
+            return;
+          }
           now.markDailyReminded(key);
           now.pushStoryNotice({
             kind: 'info',

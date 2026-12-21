@@ -233,6 +233,11 @@ export function GlobalLeaderboardModal({
                           {entry.creatorBadgeEmoji ? `${entry.creatorBadgeEmoji} ` : ''}
                           {entry.creatorName}
                         </strong>
+                        {typeof entry.creatorLevel === 'number' && entry.creatorLevel > 0 && (
+                          <span className="ml-1 rounded-full bg-[#1C1626] px-1.5 py-px text-[9.5px] font-black text-white align-middle">
+                            Cấp {Math.floor(entry.creatorLevel)}
+                          </span>
+                        )}
                         {chMeta ? ` • ${chMeta.emoji} ${chMeta.titleVi}` : ''}
                       </p>
                     </div>

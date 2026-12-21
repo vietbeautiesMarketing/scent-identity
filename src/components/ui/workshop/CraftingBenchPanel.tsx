@@ -12,7 +12,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { SCENT_NOTE_MAP } from '../../../data/scentNotes';
 import { WHEEL_SUBFAMILY_MAP } from '../../../data/wheelConfig';
@@ -20,7 +20,8 @@ import { matchFormulaToZodiac } from '../../../data/zodiacCollection';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { CollarStyle, ReedCount, ReedStyle } from '../../../types/fragrance';
 import { COLLAR_STYLE_OPTIONS, REED_STYLE_OPTIONS } from '../../../data/diffuserStyles';
-import { getStyleUnlock, isStyleUnlocked } from '../../../engine/dailyStreak';
+import { getLockHintVi, getLockShortVi, getStyleUnlock, isStyleUnlocked, type UnlockContext } from '../../../engine/cosmetics';
+import { selectArtisanLevel } from '../../../store/checkinSlice';
 import { getActiveStudioTutorialStep } from '../../../utils/studioTutorial';
 import { FragranceWheelSVG } from './FragranceWheelSVG';
 import { OilDropperBottleSVG } from './ShelfBrowserDrawer';
@@ -34,6 +35,19 @@ const COLLAR_GRADIENTS: Record<CollarStyle, [string, string, string, string, str
   rose_gold: ['#9C5B49', '#DE9C87', '#FCE1D6', '#CF8B76', '#8A4C3B'],
   jade_celadon: ['#4F8A70', '#8FC9AE', '#E1F5EA', '#7CB89C', '#427A61'],
   midnight_lacquer: ['#0B1020', '#26365E', '#6C80B5', '#1E2A4A', '#080C18'],
+  pearl: ['#B9B0A3', '#E9E3D9', '#FFFFFF', '#DDD5C8', '#A9A093'],
+  copper_patina: ['#2F6158', '#5FA294', '#B8E0D5', '#B07A4F', '#28524A'],
+  obsidian_gold: ['#0E0B0A', '#3A302B', '#E3C27A', '#2A2320', '#0A0807'],
+};
+
+/** 2D reed colour + highlight per style. */
+const REED_2D_COLORS: Record<ReedStyle, [string, string]> = {
+  natural_rattan: ['#C79F6D', '#E9CFA9'],
+  wavy_art: ['#8B6D4E', '#7C624B'],
+  gilded: ['#C9A043', '#F2D88A'],
+  black_fiber: ['#3E3024', '#7C624B'],
+  lavender: ['#8C70B5', '#CDBBE6'],
+  rosewood: ['#86473B', '#C88A7A'],
 };
 
 /** Black fiber first: it is the house default look. */
@@ -191,16 +205,7 @@ function InteractiveDiffuserPreviewSVG({
   isDropTarget: boolean;
 }) {
   const collarStops = COLLAR_GRADIENTS[collarStyle] ?? COLLAR_GRADIENTS.champagne_gold;
-  const reedColor =
-    reedStyle === 'natural_rattan'
-      ? '#C79F6D'
-      : reedStyle === 'wavy_art'
-        ? '#8B6D4E'
-        : reedStyle === 'gilded'
-          ? '#C9A043'
-          : '#3E3024';
-  const reedHighlight =
-    reedStyle === 'natural_rattan' ? '#E9CFA9' : reedStyle === 'gilded' ? '#F2D88A' : '#7C624B';
+  const [reedColor, reedHighlight] = REED_2D_COLORS[reedStyle] ?? REED_2D_COLORS.black_fiber;
 
   const spread = reedCount === 7 ? 7.5 : reedCount === 5 ? 9.5 : 12;
   const angles = Array.from({ length: reedCount }, (_, idx) => {
@@ -406,6 +411,12 @@ export function CraftingBenchPanel() {
   const design = useWorkshopStore((s) => s.design);
   const updateDesign = useWorkshopStore((s) => s.updateDesign);
   const dailyProgress = useWorkshopStore((s) => s.dailyProgress);
+  const checkinProgress = useWorkshopStore((s) => s.checkinProgress);
+  const artisanLevel = useWorkshopStore(selectArtisanLevel);
+  const unlockCtx: UnlockContext = useMemo(
+    () => ({ dailyProgress, checkinProgress, level: artisanLevel }),
+    [dailyProgress, checkinProgress, artisanLevel]
+  );
   const randomizeDiffuserName = useWorkshopStore((s) => s.randomizeDiffuserName);
   const liveEvaluation = useWorkshopStore((s) => s.liveEvaluation);
   const completeDiffuserCreation = useWorkshopStore((s) => s.completeDiffuserCreation);
@@ -936,7 +947,7 @@ export function CraftingBenchPanel() {
                   <p className="text-xs font-extrabold text-studio-ink mb-1.5">Khoen cổ bình</p>
                   <div className="flex flex-wrap gap-1.5">
                     {COLLAR_STYLE_OPTIONS.map((c) => {
-                      const unlocked = isStyleUnlocked(dailyProgress, { collar: c.id });
+                      const unlocked = isStyleUnlocked(unlockCtx, { collar: c.id });
                       const unlock = getStyleUnlock({ collar: c.id });
                       const selected = design.collarStyle === c.id;
                       return (
@@ -945,7 +956,7 @@ export function CraftingBenchPanel() {
                           type="button"
                           disabled={!unlocked}
                           aria-pressed={selected}
-                          title={unlocked ? c.labelVi : `Mở khi đạt chuỗi ${unlock?.streak} ngày Đơn Hàng Hôm Nay`}
+                          title={unlocked || !unlock ? c.labelVi : `${c.labelVi}: ${getLockHintVi(unlock)}`}
                           onClick={() => updateDesign({ collarStyle: c.id })}
                           className={`inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-1 text-[10.5px] font-bold border transition disabled:cursor-not-allowed ${
                             selected
@@ -960,13 +971,13 @@ export function CraftingBenchPanel() {
                             style={{ backgroundColor: c.swatchHex }}
                             aria-hidden
                           />
-                          {unlocked ? c.labelVi : `🔒 ${unlock?.streak} ngày`}
+                          {unlocked || !unlock ? c.labelVi : `🔒 ${getLockShortVi(unlock)}`}
                         </button>
                       );
                     })}
                   </div>
                   <p className="mt-1 text-[10px] font-semibold text-studio-muted">
-                    Khoen 🔒 mở dần khi bạn giữ chuỗi ngày làm Đơn Hàng Hôm Nay.
+                    Khoen và que 🔒 mở dần qua chuỗi Đơn Hàng Hôm Nay, Cấp Nghệ Nhân và Điểm danh.
                   </p>
                 </div>
 
@@ -974,16 +985,16 @@ export function CraftingBenchPanel() {
                   <p className="text-xs font-extrabold text-studio-ink mb-1.5">
                     Loại que & Bó que cắm (kéo vào bình để cắm!)
                   </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 mb-2">
                     {REED_PICKER_OPTIONS.map((r) => {
-                      const unlocked = isStyleUnlocked(dailyProgress, { reed: r.id });
+                      const unlocked = isStyleUnlocked(unlockCtx, { reed: r.id });
                       const unlock = getStyleUnlock({ reed: r.id });
                       return (
                         <button
                           key={r.id}
                           type="button"
                           disabled={!unlocked}
-                          title={unlocked ? r.labelVi : `Mở khi đạt chuỗi ${unlock?.streak} ngày Đơn Hàng Hôm Nay`}
+                          title={unlocked || !unlock ? r.labelVi : `${r.labelVi}: ${getLockHintVi(unlock)}`}
                           onClick={() => updateDesign({ reedStyle: r.id })}
                           className={`rounded-xl px-2 py-2 text-[10.5px] font-bold border transition disabled:cursor-not-allowed ${
                             design.reedStyle === r.id
@@ -993,7 +1004,7 @@ export function CraftingBenchPanel() {
                                 : 'bg-stone-50 text-stone-400 border-dashed border-stone-200'
                           }`}
                         >
-                          {unlocked ? r.labelVi : `🔒 Chuỗi ${unlock?.streak} ngày`}
+                          {unlocked || !unlock ? r.labelVi : `🔒 ${getLockShortVi(unlock)}`}
                         </button>
                       );
                     })}

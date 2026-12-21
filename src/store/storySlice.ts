@@ -148,6 +148,7 @@ export function isStoryBlocked(s: WorkshopState): boolean {
     Boolean(s.inspectedDiffuserId) ||
     Boolean(s.inspectedBotId) ||
     s.isGuideDialogueOpen ||
+    s.isCheckinOpen ||
     Boolean(s.activeCourtyardMascotDialogue) ||
     s.isGiftCardOpen ||
     s.isStoryJournalOpen ||

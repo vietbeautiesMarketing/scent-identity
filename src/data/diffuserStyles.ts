@@ -15,6 +15,9 @@ export const COLLAR_STYLE_OPTIONS: StyleOption<CollarStyle>[] = [
   { id: 'rose_gold', labelVi: 'Vàng Hồng', swatchHex: '#E8A792' },
   { id: 'jade_celadon', labelVi: 'Ngọc Bích', swatchHex: '#8FC9AE' },
   { id: 'midnight_lacquer', labelVi: 'Sơn Mài Đêm', swatchHex: '#1E2A4A' },
+  { id: 'pearl', labelVi: 'Ngọc Trai', swatchHex: '#F1ECE4' },
+  { id: 'copper_patina', labelVi: 'Đồng Rêu', swatchHex: '#5FA294' },
+  { id: 'obsidian_gold', labelVi: 'Hắc Kim', swatchHex: '#2A2320' },
 ];
 
 export const REED_STYLE_OPTIONS: StyleOption<ReedStyle>[] = [
@@ -22,6 +25,8 @@ export const REED_STYLE_OPTIONS: StyleOption<ReedStyle>[] = [
   { id: 'black_fiber', labelVi: 'Que sợi đen', swatchHex: '#262335' },
   { id: 'wavy_art', labelVi: 'Que uốn nghệ thuật', swatchHex: '#E3C39D' },
   { id: 'gilded', labelVi: 'Que nhũ vàng', swatchHex: '#D4A84B' },
+  { id: 'lavender', labelVi: 'Que tím oải hương', swatchHex: '#A58BC9' },
+  { id: 'rosewood', labelVi: 'Que gỗ hồng', swatchHex: '#9E5A4C' },
 ];
 
 export const REED_STYLE_LABELS = Object.fromEntries(
