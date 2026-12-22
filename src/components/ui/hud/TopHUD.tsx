@@ -22,6 +22,7 @@ import { getChallengeById, WORKSHOP_CHALLENGES } from '../../../data/challenges'
 import { STUDIO_MISSIONS } from '../../../data/missions';
 import { WHEEL_SUBFAMILY_MAP } from '../../../data/wheelConfig';
 import { ZODIAC_PRODUCT_MAP } from '../../../data/zodiacCollection';
+import { PlayerNameField } from './PlayerNameField';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { selectDailyUnlocked } from '../../../store/dailySlice';
 import { describeTwistVi, getTodayDailyChallenge } from '../../../engine/dailyOrder';
@@ -69,8 +70,6 @@ export function TopHUD() {
 
   const playerName = useWorkshopStore((s) => s.playerName);
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
-  const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
-  const setPlayerProfile = useWorkshopStore((s) => s.setPlayerProfile);
   const recommendedZodiacId = useWorkshopStore((s) => s.recommendedZodiacId);
   const discoveryStage = useWorkshopStore((s) => s.discoveryStage);
   const openOnboarding = useWorkshopStore((s) => s.openOnboarding);
@@ -930,16 +929,7 @@ export function TopHUD() {
               <p className="text-xs font-extrabold text-studio-ink mb-2">
                 Tùy chỉnh nhân vật Workshop
               </p>
-              <input
-                type="text"
-                maxLength={18}
-                value={playerName}
-                onChange={(e) =>
-                  setPlayerProfile(e.target.value, playerOutfitHex, playerAccessory)
-                }
-                placeholder="Tên của bạn..."
-                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-studio-ink focus:outline-none focus:ring-2 focus:ring-orange-300"
-              />
+              <PlayerNameField />
               {accountEnabled && (
                 <button
                   type="button"

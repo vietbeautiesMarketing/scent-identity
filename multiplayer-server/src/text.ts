@@ -1,6 +1,12 @@
 // Shared text sanitizing (chat, player names, account display names).
 // The word list lives in the game client so both sides mask exactly the same things.
-import { maskBlockedTerms } from '../../src/utils/chatSafety';
+import { isPlaceholderName, maskBlockedTerms } from '../../src/utils/chatSafety';
+
+/** A cleaned name, or null when there is none or it is only the game's stand-in. */
+export function sanitizeName(raw: unknown, maxLen: number): string | null {
+  const name = sanitizeText(raw, maxLen);
+  return isPlaceholderName(name) ? null : name;
+}
 
 export function sanitizeText(raw: unknown, maxLen: number): string {
   if (typeof raw !== 'string') return '';

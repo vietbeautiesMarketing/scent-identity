@@ -9,6 +9,7 @@ import {
   putProgress,
   saveSession,
   signInWithGoogleCredential,
+  updateDisplayName,
   type AccountUser,
 } from '../services/account/AccountClient';
 import { disableGoogleAutoSelect } from '../services/account/googleIdentity';
@@ -25,7 +26,9 @@ import { createInitialDailyProgress } from '../engine/dailyStreak';
 import { createInitialFriendsProgress } from '../engine/friendship';
 import { createInitialStoryProgress } from '../engine/storyEngine';
 import { createInitialAlbumProgress } from '../engine/zodiacAlbum';
+import { loadSavedPlayerName, savePlayerName } from '../services/playerNameStorage';
 import { trackEvent } from '../utils/analytics';
+import { isPlaceholderName, sanitizePlayerName } from '../utils/chatSafety';
 import { buildCloudPayload, mergeCloudPayload, parseCloudPayload, type CloudPayload } from '../engine/cloudSave';
 import type { WorkshopState } from './useWorkshopStore';
 
@@ -45,6 +48,8 @@ export interface AccountSliceState {
   pullCloudSave: () => Promise<void>;
   /** Debounced upload of the current progress (called when progress changes). */
   scheduleCloudPush: () => void;
+  /** Changes the character's name: saved to the account when signed in, else on this device. */
+  renamePlayer: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
   /**
    * For shared devices: uploads the progress, signs out and removes it from this device. Does
@@ -121,6 +126,31 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
     playerName: null,
   });
 
+  const playAs = (name: string) => {
+    const s = get();
+    if (name !== s.playerName) s.setPlayerProfile(name, s.playerOutfitHex, s.playerAccessory);
+  };
+
+  /** Signed-in players go by their account's name, on every device. */
+  const adoptAccountName = async () => {
+    const { account, renamePlayer } = get();
+    if (!account) return;
+    if (!isPlaceholderName(account.displayName)) {
+      playAs(account.displayName);
+      return;
+    }
+    // Early sign-ins stored the stand-in "Bạn"; the name last played here belongs to this account.
+    const saved = getProgressOwner() === account.id ? loadSavedPlayerName() : '';
+    if (!isPlaceholderName(saved)) await renamePlayer(saved);
+  };
+
+  /** Only someone who is playing as a guest right now has a name worth keeping. */
+  const guestNameToKeep = (): string => {
+    const s = get();
+    const isGuest = s.gamePhase === 'playing' && !s.account && !getProgressOwner();
+    return isGuest && !isPlaceholderName(s.playerName) ? s.playerName : '';
+  };
+
   /** Beats, results and bottles in flight belong to whoever was playing until now. */
   const dropSessionLeftovers = () =>
     set({
@@ -187,7 +217,7 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
     signInWithGoogle: async (credential, marketingOptIn) => {
       set({ syncStatus: 'syncing', accountError: null });
       try {
-        const r = await signInWithGoogleCredential(credential, get().playerName, marketingOptIn);
+        const r = await signInWithGoogleCredential(credential, guestNameToKeep(), marketingOptIn);
         const local = claimLocalProgress(r.user.id);
         token = r.token;
         saveSession({ token: r.token, user: r.user });
@@ -195,6 +225,7 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
         apply(mergeCloudPayload(local, parseCloudPayload(r.progress)));
         setProgressOwner(r.user.id);
         clearProgressBackup(r.user.id);
+        await adoptAccountName();
         trackEvent('sign_in', { method: 'google' });
         if (pushTimer) clearTimeout(pushTimer);
         pushTimer = null;
@@ -226,8 +257,13 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
       if (!token) return;
       set({ syncStatus: 'syncing' });
       try {
-        const remote = parseCloudPayload(await fetchProgress(token));
-        apply(mergeCloudPayload(current(), remote));
+        const { progress, user } = await fetchProgress(token);
+        if (user && token) {
+          set({ account: user });
+          saveSession({ token, user });
+        }
+        await adoptAccountName();
+        apply(mergeCloudPayload(current(), parseCloudPayload(progress)));
         if (pushTimer) clearTimeout(pushTimer);
         pushTimer = null;
         await push();
@@ -243,6 +279,31 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
         pushTimer = null;
         void push();
       }, CLOUD_PUSH_DELAY_MS);
+    },
+
+    renamePlayer: async (rawName) => {
+      if (isPlaceholderName(rawName)) return;
+      const name = sanitizePlayerName(rawName);
+      playAs(name);
+      const { account } = get();
+      if (!token || !account) {
+        savePlayerName(name);
+        return;
+      }
+      if (name === account.displayName) return;
+      try {
+        const user = await updateDisplayName(token, name);
+        set({ account: user });
+        saveSession({ token, user });
+      } catch (e) {
+        if (!isPlaceholderName(account.displayName)) playAs(account.displayName);
+        get().pushStoryNotice({
+          kind: 'info',
+          title: 'Chưa lưu được tên mới',
+          body: 'Kiểm tra mạng rồi thử đổi lại nhé.',
+        });
+        if (e instanceof AccountApiError && e.status === 401) handleAuthError(e);
+      }
     },
 
     signOut: async () => {

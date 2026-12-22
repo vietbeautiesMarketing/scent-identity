@@ -118,9 +118,18 @@ export async function signInWithGoogleCredential(
   };
 }
 
-export async function fetchProgress(token: string): Promise<unknown> {
-  const r = await request<{ progress?: unknown }>('/api/progress', { method: 'GET', token });
-  return r.progress ?? null;
+export async function fetchProgress(token: string): Promise<{ progress: unknown; user: AccountUser | null }> {
+  const r = await request<{ progress?: unknown; user?: unknown }>('/api/progress', { method: 'GET', token });
+  return { progress: r.progress ?? null, user: r.user ? asUser(r.user) : null };
+}
+
+export async function updateDisplayName(token: string, displayName: string): Promise<AccountUser> {
+  const r = await request<{ user?: unknown }>('/api/account', {
+    method: 'PATCH',
+    token,
+    body: JSON.stringify({ displayName }),
+  });
+  return asUser(r.user);
 }
 
 export async function putProgress(token: string, payload: unknown): Promise<void> {

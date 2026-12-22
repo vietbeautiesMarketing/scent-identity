@@ -116,7 +116,7 @@ describe('account sign-in and cloud sync', () => {
 
     const signIn = calls[0];
     expect(signIn.path).toBe('/api/auth/google');
-    expect(signIn.body).toEqual({ credential: 'google-id-token', playerName: 'Lan', marketingOptIn: false });
+    expect(signIn.body).toEqual({ credential: 'google-id-token', playerName: '', marketingOptIn: false });
 
     expect(store().account?.id).toBe('g-1');
     expect(store().storyProgress.xp).toBe(900);
@@ -259,5 +259,61 @@ describe('account sign-in and cloud sync', () => {
     expect(store().storyProgress.xp).toBe(0);
     expect(Object.keys(mem).filter((k) => k.startsWith('miyako_'))).toEqual([]);
     expect((serverProgress as { story: { xp: number } }).story.xp).toBe(120);
+  });
+
+  it('plays under the account name, not the stand-in or another guest name', async () => {
+    mockServer();
+    useWorkshopStore.setState({ playerName: 'Bạn', gamePhase: 'title' });
+    await store().signInWithGoogle('google-id-token', false);
+    expect((calls[0].body as { playerName: string }).playerName).toBe('');
+    expect(store().playerName).toBe('Lan');
+  });
+
+  it('offers the name of a guest who signs in mid-game, but not one left by another account', async () => {
+    mockServer();
+    useWorkshopStore.setState({ playerName: 'Bé Bưởi', gamePhase: 'playing' });
+    await store().signInWithGoogle('google-id-token', false);
+    expect((calls[0].body as { playerName: string }).playerName).toBe('Bé Bưởi');
+    await store().signOut();
+    calls = [];
+    await store().signInWithGoogle('google-id-token', false);
+    expect((calls[0].body as { playerName: string }).playerName).toBe('');
+    useWorkshopStore.setState({ gamePhase: 'title' });
+  });
+
+  it('repairs an account stuck on "Bạn" with the name last played here', async () => {
+    mem[SESSION_STORAGE_KEY] = JSON.stringify({
+      token: 'session-token-0123456789',
+      user: { id: 'g-1', displayName: 'Bạn', marketingOptIn: false },
+    });
+    mem.miyako_player_name = 'Thái';
+    mockServer((c) => {
+      if (c.method === 'PATCH') {
+        const { displayName } = c.body as { displayName: string };
+        return { body: { user: { id: 'g-1', displayName, marketingOptIn: false } } };
+      }
+      return undefined;
+    });
+    await store().resumeAccountSession();
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ displayName: 'Thái' });
+    expect(store().account?.displayName).toBe('Thái');
+    expect(store().playerName).toBe('Thái');
+    expect(JSON.parse(mem[SESSION_STORAGE_KEY]).user.displayName).toBe('Thái');
+  });
+
+  it('saves a rename to the account, and goes back if that fails', async () => {
+    let ok = true;
+    mockServer((c) => {
+      if (c.method !== 'PATCH') return undefined;
+      const { displayName } = c.body as { displayName: string };
+      return ok ? { body: { user: { id: 'g-1', displayName, marketingOptIn: false } } } : { status: 500, body: {} };
+    });
+    await store().signInWithGoogle('google-id-token', false);
+    await store().renamePlayer('Mây Xanh');
+    expect(store().account?.displayName).toBe('Mây Xanh');
+    expect(mem.miyako_player_name).toBeUndefined();
+    ok = false;
+    await store().renamePlayer('Tên Khác');
+    expect(store().playerName).toBe('Mây Xanh');
   });
 });

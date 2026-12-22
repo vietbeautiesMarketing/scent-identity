@@ -5,7 +5,7 @@
  *   POST   /api/auth/logout
  *   GET    /api/progress
  *   PUT    /api/progress      {payload: object}
- *   PATCH  /api/account       {marketingOptIn: false}
+ *   PATCH  /api/account       {marketingOptIn: false} or {displayName: string}
  *   DELETE /api/account
  *
  * Unlike the public endpoints, these only answer browsers whose Origin is in
@@ -19,7 +19,8 @@ import {
   verifyGoogleIdToken,
   type GoogleIdentity,
 } from './auth';
-import { sanitizeText } from './text';
+import { isPlaceholderName } from '../../src/utils/chatSafety';
+import { sanitizeName } from './text';
 
 export interface AccountEnv {
   DB?: D1Database;
@@ -186,11 +187,18 @@ export async function handleAccountApi(
       }
 
       const ts = now();
-      const chosenName = sanitizeText(body.playerName, MAX_NAME_LENGTH) || null;
-      const insertName =
-        chosenName ||
-        sanitizeText(identity.givenName, MAX_NAME_LENGTH) ||
-        sanitizeText(identity.name, MAX_NAME_LENGTH) ||
+      const existing = await db
+        .prepare('SELECT display_name FROM users WHERE id = ?1')
+        .bind(identity.sub)
+        .first<{ display_name: string | null }>();
+      // An account keeps its name; signing in never renames it (PATCH /api/account does).
+      const keptName =
+        existing?.display_name && !isPlaceholderName(existing.display_name) ? existing.display_name : null;
+      const displayName =
+        keptName ||
+        sanitizeName(body.playerName, MAX_NAME_LENGTH) ||
+        sanitizeName(identity.givenName, MAX_NAME_LENGTH) ||
+        sanitizeName(identity.name, MAX_NAME_LENGTH) ||
         DEFAULT_NAME;
       const optIn = body.marketingOptIn === true && identity.email !== null;
 
@@ -202,23 +210,23 @@ export async function handleAccountApi(
               `INSERT INTO users (id, display_name, email, marketing_opt_in, opt_in_at, created_at, last_login_at)
                VALUES (?1, ?2, ?3, 1, ?4, ?4, ?4)
                ON CONFLICT(id) DO UPDATE SET
-                 display_name = COALESCE(?5, users.display_name),
+                 display_name = ?2,
                  email = ?3,
                  opt_in_at = CASE WHEN users.marketing_opt_in = 1 AND users.opt_in_at IS NOT NULL
                                   THEN users.opt_in_at ELSE ?4 END,
                  marketing_opt_in = 1,
                  last_login_at = ?4`
             )
-            .bind(identity.sub, insertName, identity.email, ts, chosenName)
+            .bind(identity.sub, displayName, identity.email, ts)
         : db
             .prepare(
               `INSERT INTO users (id, display_name, email, marketing_opt_in, opt_in_at, created_at, last_login_at)
                VALUES (?1, ?2, NULL, 0, NULL, ?3, ?3)
                ON CONFLICT(id) DO UPDATE SET
-                 display_name = COALESCE(?4, users.display_name),
+                 display_name = ?2,
                  last_login_at = ?3`
             )
-            .bind(identity.sub, insertName, ts, chosenName);
+            .bind(identity.sub, displayName, ts);
       await upsert.run();
 
       const user = await db
@@ -243,7 +251,8 @@ export async function handleAccountApi(
     }
 
     if (route === 'GET /api/progress') {
-      return json(await readProgress(db, userId));
+      const { id, displayName, marketingOptIn } = sessionUser;
+      return json({ ...(await readProgress(db, userId)), user: { id, displayName, marketingOptIn } });
     }
 
     if (route === 'PUT /api/progress') {
@@ -269,6 +278,12 @@ export async function handleAccountApi(
 
     if (route === 'PATCH /api/account') {
       const body = await readJsonBody(request, MAX_AUTH_BODY_BYTES);
+      if (body.displayName !== undefined) {
+        const displayName = sanitizeName(body.displayName, MAX_NAME_LENGTH);
+        if (!displayName) return json({ error: 'invalid_name' }, 400);
+        await db.prepare('UPDATE users SET display_name = ?2 WHERE id = ?1').bind(userId, displayName).run();
+        return json({ user: { id: userId, displayName, marketingOptIn: sessionUser.marketingOptIn } });
+      }
       // Opting in again goes through POST /api/auth/google with marketingOptIn: true.
       if (body.marketingOptIn !== false) return json({ error: 'invalid_request' }, 400);
       await db

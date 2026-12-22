@@ -43,6 +43,13 @@ export function sanitizeChatText(raw: string): string {
   return maskBlockedTerms(collapsed);
 }
 
+/** Names the game fills in by itself; an account must never keep one of these as its own. */
+const PLACEHOLDER_NAMES = ['', 'Bạn', 'Khách Miyako'];
+
+export function isPlaceholderName(name: string): boolean {
+  return PLACEHOLDER_NAMES.includes(name.trim().normalize('NFC'));
+}
+
 /** Sanitizes a player display name, falling back to 'Khách Miyako' when empty. */
 export function sanitizePlayerName(raw: string): string {
   const collapsed = raw.trim().replace(/\s+/g, ' ').slice(0, MAX_PLAYER_NAME_LENGTH);
