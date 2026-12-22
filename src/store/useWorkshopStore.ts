@@ -96,6 +96,7 @@ import { createStorySlice, type StorySliceState } from './storySlice';
 import { createDailySlice, type DailySliceState } from './dailySlice';
 import { loadDailyProgress, saveDailyProgress } from '../engine/dailyStreak';
 import { createCheckinSlice, pushLevelUpNotices, type CheckinSliceState } from './checkinSlice';
+import { createAccountSlice, isApplyingCloudSave, type AccountSliceState } from './accountSlice';
 import { loadCheckinProgress, saveCheckinProgress } from '../engine/checkin';
 import { diffLevelUps, getArtisanLevel } from '../engine/artisanLevel';
 import { getPlayerBadgeEmoji } from '../engine/cosmetics';
@@ -125,7 +126,11 @@ const initialCompactViewport =
     (typeof window.matchMedia === 'function' &&
       window.matchMedia('(pointer: coarse)').matches));
 
-export interface WorkshopState extends StorySliceState, DailySliceState, CheckinSliceState {
+export interface WorkshopState
+  extends StorySliceState,
+    DailySliceState,
+    CheckinSliceState,
+    AccountSliceState {
   // Game phase & two-space entrance flow
   gamePhase: GamePhase;
   sceneArea: SceneArea;
@@ -1950,6 +1955,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   ...createStorySlice(set, get, loadStoryProgress({ freePlayDefault: loadStudioTutorialDone() })),
   ...createDailySlice(set, get, loadDailyProgress()),
   ...createCheckinSlice(set, get, loadCheckinProgress()),
+  ...createAccountSlice(set, get),
 }));
 
 // ------------------------------------------------------------------ story wiring
@@ -1976,7 +1982,15 @@ useWorkshopStore.subscribe((state, prev) => {
   if (state.checkinProgress !== prev.checkinProgress) {
     saveCheckinProgress(state.checkinProgress);
   }
-  if (state.storyProgress.xp > prev.storyProgress.xp) {
+  if (
+    state.account &&
+    (state.storyProgress !== prev.storyProgress ||
+      state.dailyProgress !== prev.dailyProgress ||
+      state.checkinProgress !== prev.checkinProgress)
+  ) {
+    state.scheduleCloudPush();
+  }
+  if (state.storyProgress.xp > prev.storyProgress.xp && !isApplyingCloudSave()) {
     // Every XP source (story levels, daily orders, check-ins, crafting) lands here.
     pushLevelUpNotices(useWorkshopStore.getState, diffLevelUps(prev.storyProgress.xp, state.storyProgress.xp));
   }

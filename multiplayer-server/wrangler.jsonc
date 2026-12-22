@@ -22,5 +22,15 @@
       "database_name": "miyako-studio-db",
       "database_id": "0b521193-8aa7-4aef-9bbb-37ca0fc8fd66"
     }
-  ]
+  ],
+  // Optional Google sign-in (cloud progress). Fill these in before deploying:
+  // - GOOGLE_CLIENT_ID: the OAuth 2.0 *Web* Client ID from Google Cloud Console
+  //   (…apps.googleusercontent.com). While empty, /api/auth/*, /api/progress and
+  //   /api/account answer 503 {error:'auth_disabled'} and guests play as before.
+  // - ALLOWED_ORIGINS: comma-separated origins of the game site allowed to call
+  //   those endpoints, e.g. "https://example.com,http://localhost:5173".
+  "vars": {
+    "GOOGLE_CLIENT_ID": "",
+    "ALLOWED_ORIGINS": ""
+  }
 }

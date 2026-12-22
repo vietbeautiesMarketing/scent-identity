@@ -50,7 +50,7 @@ function readWsBaseUrl(): string {
   return typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
 }
 
-function readHttpBaseUrl(): string {
+export function readHttpBaseUrl(): string {
   const wsUrl = readWsBaseUrl();
   if (!wsUrl) return '';
   if (wsUrl.startsWith('wss://')) return `https://${wsUrl.slice('wss://'.length)}`;

@@ -1,14 +1,22 @@
 import { DurableObject } from 'cloudflare:workers';
+import { sanitizeText } from './text';
+import { handleAccountApi, isAccountApiPath } from './accountApi';
 
 export interface Env {
   STUDIO_ROOM: DurableObjectNamespace<StudioRoom>;
   DB?: D1Database;
+  /** OAuth Web Client ID; account endpoints answer 503 while unset. */
+  GOOGLE_CLIENT_ID?: string;
+  /** Comma-separated origins allowed to call the account endpoints. */
+  ALLOWED_ORIGINS?: string;
 }
 
+// Public endpoints (creations, leaderboard, health) stay open to any origin.
+// Account endpoints use their own origin allow-list (see accountApi.ts).
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
 async function saveCreationToD1(
@@ -59,31 +67,6 @@ const CHAT_COOLDOWN_MS = 2000;
 const MAX_CHAT_LENGTH = 140;
 const MAX_NAME_LENGTH = 24;
 
-const BLOCKED_TERMS = [
-  'dm',
-  'dmm',
-  'vcl',
-  'vl',
-  'vkl',
-  'cl',
-  'clm',
-  'cc',
-  'cmm',
-  'dit',
-  'du ma',
-  'du me',
-  'deo',
-  'lon',
-  'buoi',
-  'cac',
-  'ngu',
-  'cho chet',
-  'fuck',
-  'shit',
-  'bitch',
-  'asshole',
-];
-
 type SceneArea = 'courtyard' | 'interior';
 
 interface AvatarAppearance {
@@ -121,48 +104,6 @@ function normalizeRoomId(raw: string): string {
     .replace(/[^a-z0-9-]/g, '')
     .slice(0, 24);
   return cleaned || 'public-1';
-}
-
-function stripDiacritics(input: string): string {
-  return input
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
-}
-
-function maskProfanity(text: string): string {
-  let result = text;
-  const normalized = stripDiacritics(text).toLowerCase();
-  for (const term of BLOCKED_TERMS) {
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'gi');
-    let match: RegExpExecArray | null;
-    const matches: { start: number; end: number }[] = [];
-    while ((match = pattern.exec(normalized)) !== null) {
-      const prefixLen = match[1] ? match[1].length : 0;
-      const start = match.index + prefixLen;
-      matches.push({ start, end: start + term.length });
-    }
-    if (matches.length > 0) {
-      let rebuilt = '';
-      let cursor = 0;
-      for (const m of matches) {
-        rebuilt += result.slice(cursor, m.start) + '***';
-        cursor = m.end;
-      }
-      rebuilt += result.slice(cursor);
-      result = rebuilt;
-    }
-  }
-  return result;
-}
-
-function sanitizeText(raw: unknown, maxLen: number): string {
-  if (typeof raw !== 'string') return '';
-  const collapsed = raw.trim().replace(/\s+/g, ' ').slice(0, maxLen);
-  if (!collapsed) return '';
-  return maskProfanity(collapsed);
 }
 
 function sanitizeVec3(raw: unknown, fallback: [number, number, number]): [number, number, number] {
@@ -483,6 +424,10 @@ export class StudioRoom extends DurableObject<Env> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (isAccountApiPath(url.pathname)) {
+      return (await handleAccountApi(request, env)) ?? new Response('Not found', { status: 404 });
+    }
 
     if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
       return new Response(null, { status: 204, headers: CORS_HEADERS });

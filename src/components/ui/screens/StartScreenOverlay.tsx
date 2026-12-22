@@ -1,8 +1,9 @@
 import { Play, User } from 'lucide-react';
-import { FormEvent, useCallback, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { MAX_PLAYER_NAME_LENGTH, sanitizePlayerName } from '../../../utils/chatSafety';
+import { isAccountFeatureEnabled } from '../../../services/account/AccountClient';
 
 const PLAYER_NAME_STORAGE_KEY = 'miyako_player_name';
 
@@ -19,11 +20,19 @@ export function StartScreenOverlay() {
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
   const setPlayerProfile = useWorkshopStore((s) => s.setPlayerProfile);
+  const account = useWorkshopStore((s) => s.account);
+  const setAccountPanelOpen = useWorkshopStore((s) => s.setAccountPanelOpen);
+  const accountEnabled = isAccountFeatureEnabled();
   const startGame = useWorkshopStore((s) => s.startGame);
 
   const [nameInput, setNameInput] = useState<string>(() => loadSavedPlayerName());
   const [nameError, setNameError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Signing in from the title screen fills an empty name with the account's name.
+  useEffect(() => {
+    if (account?.displayName) setNameInput((cur) => (cur.trim() ? cur : account.displayName));
+  }, [account]);
 
   const handlePlay = useCallback(
     (e?: FormEvent) => {
@@ -136,6 +145,15 @@ export function StartScreenOverlay() {
             <Play className="w-6 h-6 fill-white transition-transform group-hover:scale-110" />
             Play
           </button>
+          {accountEnabled && (
+            <button
+              type="button"
+              onClick={() => setAccountPanelOpen(true)}
+              className="w-full text-center text-[12px] font-extrabold text-[#C2410C] hover:underline"
+            >
+              {account ? `☁️ Đã đăng nhập: ${account.displayName || 'tài khoản Google'}` : 'Đã có tài khoản? Đăng nhập Google'}
+            </button>
+          )}
         </form>
       </div>
     </div>

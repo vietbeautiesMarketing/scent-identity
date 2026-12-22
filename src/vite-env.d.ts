@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_TIKTOK_PIXEL_ID?: string;
   readonly VITE_META_PIXEL_ID?: string;
   readonly VITE_MULTIPLAYER_WS_URL?: string;
+  /** Google OAuth Web client ID; sign-in is hidden when it is not set. */
+  readonly VITE_GOOGLE_CLIENT_ID?: string;
 }
 
 interface ImportMeta {

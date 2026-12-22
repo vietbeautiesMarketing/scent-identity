@@ -34,6 +34,7 @@ import {
 } from '../../../utils/roomLink';
 import { GlobalLeaderboardModal } from '../modals/GlobalLeaderboardModal';
 import { selectCanClaimCheckin } from '../../../store/checkinSlice';
+import { isAccountFeatureEnabled } from '../../../services/account/AccountClient';
 import { useMobileTouchMode } from './MobileTouchControls';
 import { StoryQuestChip, StoryQuestIconButton } from '../story/StoryJournal';
 
@@ -97,6 +98,9 @@ export function TopHUD() {
   const [isRoomOpen, setIsRoomOpen] = useState(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const openCheckin = useWorkshopStore((s) => s.openCheckin);
+  const account = useWorkshopStore((s) => s.account);
+  const setAccountPanelOpen = useWorkshopStore((s) => s.setAccountPanelOpen);
+  const accountEnabled = isAccountFeatureEnabled();
   const canClaimCheckin = useWorkshopStore(selectCanClaimCheckin);
   const [roomInput, setRoomInput] = useState('');
   const [copiedRoomLink, setCopiedRoomLink] = useState(false);
@@ -936,6 +940,22 @@ export function TopHUD() {
                 placeholder="Tên của bạn..."
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-studio-ink focus:outline-none focus:ring-2 focus:ring-orange-300"
               />
+              {accountEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    setAccountPanelOpen(true);
+                  }}
+                  className={`mt-2 w-full rounded-xl px-3 py-2 text-left text-[11.5px] font-extrabold border transition ${
+                    account
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                      : 'bg-[#1C1626] border-[#1C1626] text-white hover:bg-[#2A2236]'
+                  }`}
+                >
+                  {account ? '☁️ Đã lưu lên đám mây · Tài khoản' : '☁️ Đăng nhập Google để lưu tiến trình'}
+                </button>
+              )}
             </div>
           )}
         </div>
