@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { trackEvent } from '../analytics';
+import { initAnalytics, trackEvent } from '../analytics';
 
 const originalWindow = globalThis.window;
 
@@ -67,5 +67,33 @@ describe('analytics trackEvent', () => {
     expect(fbq).toHaveBeenCalledWith('trackCustom', 'ScentCrafted', {
       zodiac: 'pisces',
     });
+  });
+
+  function stubBrowser() {
+    const scripts: string[] = [];
+    globalThis.window = {} as unknown as Window & typeof globalThis;
+    vi.stubGlobal('document', {
+      getElementById: () => null,
+      createElement: () => ({}),
+      getElementsByTagName: () => [],
+      head: { appendChild: (el: { src: string }) => scripts.push(el.src) },
+    });
+    return scripts;
+  }
+
+  it('queues GA4 commands as real arguments objects (gtag.js ignores arrays)', () => {
+    stubBrowser();
+    initAnalytics({ ga4MeasurementId: 'G-ABC123XYZ' });
+    const layer = globalThis.window.dataLayer!;
+    expect(layer).toHaveLength(2);
+    for (const cmd of layer) expect(Object.prototype.toString.call(cmd)).toBe('[object Arguments]');
+    vi.unstubAllGlobals();
+  });
+
+  it('does not load pixels for placeholder ids', () => {
+    const scripts = stubBrowser();
+    initAnalytics({ ga4MeasurementId: '0', tiktokPixelId: '0', metaPixelId: '0' });
+    expect(scripts).toEqual([]);
+    vi.unstubAllGlobals();
   });
 });

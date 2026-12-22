@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createInitialAlbumProgress, NEW_CARD_XP } from '../../engine/zodiacAlbum';
 import { useWorkshopStore } from '../useWorkshopStore';
 import { createInitialStoryProgress } from '../../engine/storyEngine';
 import { createInitialDailyProgress } from '../../engine/dailyStreak';
@@ -21,6 +22,7 @@ function craftOnce() {
 describe('daily order wiring', () => {
   beforeEach(() => {
     useWorkshopStore.setState({
+      albumProgress: createInitialAlbumProgress(),
       storyProgress: createInitialStoryProgress({ freePlay: true }),
       dailyProgress: createInitialDailyProgress(),
       // Crafting XP used up for today, so only daily-order XP moves the totals here.
@@ -55,7 +57,7 @@ describe('daily order wiring', () => {
     expect(result?.isFirstToday).toBe(true);
     expect(result?.streak).toBe(1);
     expect(result?.xpGained).toBeGreaterThanOrEqual(30);
-    expect(store().storyProgress.xp).toBe(xpBefore + (result?.xpGained ?? 0));
+    expect(store().storyProgress.xp).toBe(xpBefore + (result?.xpGained ?? 0) + NEW_CARD_XP);
     expect(store().dailyProgress.unlockedCosmetics).toContain('badge_sprout');
     expect(store().latestCreatedDiffuser?.challengeId).toBe(todayId());
     expect(store().latestCreatedDiffuser?.creatorBadgeEmoji).toBe('🌱');

@@ -4,6 +4,8 @@ import { CLOUD_PUSH_DELAY_MS, resetAccountRuntimeForTests } from '../accountSlic
 import { createInitialStoryProgress } from '../../engine/storyEngine';
 import { createInitialDailyProgress } from '../../engine/dailyStreak';
 import { createInitialCheckinProgress } from '../../engine/checkin';
+import { createInitialFriendsProgress } from '../../engine/friendship';
+import { createInitialAlbumProgress } from '../../engine/zodiacAlbum';
 import { SESSION_STORAGE_KEY } from '../../services/account/AccountClient';
 
 const store = () => useWorkshopStore.getState();
@@ -73,6 +75,10 @@ describe('account sign-in and cloud sync', () => {
       removeItem: (k: string) => {
         delete mem[k];
       },
+      key: (i: number) => Object.keys(mem)[i] ?? null,
+      get length() {
+        return Object.keys(mem).length;
+      },
     });
     resetAccountRuntimeForTests();
     useWorkshopStore.setState({
@@ -83,6 +89,8 @@ describe('account sign-in and cloud sync', () => {
       storyProgress: { ...createInitialStoryProgress({ freePlay: true }), xp: 120 },
       dailyProgress: createInitialDailyProgress(),
       checkinProgress: createInitialCheckinProgress(),
+      albumProgress: createInitialAlbumProgress(),
+      friendsProgress: createInitialFriendsProgress(),
     });
     // Setting XP above may itself announce a level; start each test with no notices.
     useWorkshopStore.setState({ storyNotices: [] });
@@ -178,5 +186,78 @@ describe('account sign-in and cloud sync', () => {
     expect(store().account).toBeNull();
     expect(store().accountError).toContain('tạm tắt');
     expect(store().storyProgress.xp).toBe(120);
+  });
+
+  /** Server where every credential is its own account with its own save. */
+  function mockAccounts() {
+    const saves: Record<string, unknown> = {};
+    let current = '';
+    mockServer((c) => {
+      if (c.path === '/api/auth/google') {
+        current = (c.body as { credential: string }).credential;
+        return {
+          body: {
+            token: `session-token-${current}`,
+            user: { id: current, displayName: current, marketingOptIn: false },
+            progress: saves[current] ?? null,
+            updatedAt: 1,
+          },
+        };
+      }
+      if (c.path === '/api/progress' && c.method === 'PUT') {
+        saves[c.auth!.replace('Bearer session-token-', '')] = (c.body as { payload: unknown }).payload;
+        return { body: { ok: true, updatedAt: 2 } };
+      }
+      return undefined;
+    });
+    return saves as Record<string, { story: { xp: number } }>;
+  }
+
+  it('never mixes one player into another account on a shared device', async () => {
+    const saves = mockAccounts();
+    await store().signInWithGoogle('an', false);
+    expect(saves.an.story.xp).toBe(120); // guest progress is claimed by the first account
+    await store().signOut();
+    store().grantStoryXp(30); // An keeps playing signed out
+
+    await store().signInWithGoogle('binh', false);
+    expect(store().storyProgress.xp).toBe(0);
+    expect(saves.binh.story.xp).toBe(0);
+    store().grantStoryXp(7);
+    await store().signOut();
+
+    // An comes back: cloud save plus what was set aside.
+    await store().signInWithGoogle('an', false);
+    expect(store().storyProgress.xp).toBe(150);
+    expect(saves.an.story.xp).toBe(150);
+    expect(saves.binh.story.xp).toBe(7);
+  });
+
+  it('treats a session from an older version as the owner of this device', async () => {
+    const saves = mockAccounts();
+    mem[SESSION_STORAGE_KEY] = JSON.stringify({
+      token: 'session-token-an',
+      user: { id: 'an', displayName: 'an', marketingOptIn: false },
+    });
+    await store().resumeAccountSession();
+    await store().signOut();
+    await store().signInWithGoogle('binh', false);
+    expect(saves.binh.story.xp).toBe(0);
+  });
+
+  it('wipes this device only after the progress is safely uploaded', async () => {
+    let online = false;
+    mockServer((c) => (c.method === 'PUT' && !online ? { status: 500, body: { error: 'x' } } : undefined));
+    await store().signInWithGoogle('google-id-token', false);
+    expect(await store().signOutAndWipe()).toBe(false);
+    expect(store().storyProgress.xp).toBe(120);
+    expect(store().account).not.toBeNull();
+
+    online = true;
+    expect(await store().signOutAndWipe()).toBe(true);
+    expect(store().account).toBeNull();
+    expect(store().storyProgress.xp).toBe(0);
+    expect(Object.keys(mem).filter((k) => k.startsWith('miyako_'))).toEqual([]);
+    expect((serverProgress as { story: { xp: number } }).story.xp).toBe(120);
   });
 });

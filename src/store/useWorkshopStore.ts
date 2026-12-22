@@ -26,7 +26,16 @@ import {
   fetchPersistedCreations,
   MultiplayerStatus,
   persistCreationToServer,
+  sendCreationLike,
 } from '../services/presence/CloudflareMultiplayerClient';
+import {
+  loadMyCreations,
+  randomId,
+  rememberLike,
+  rememberOwnCreation,
+  saveMyCreations,
+} from '../services/creationsLocal';
+import { trackEvent } from '../utils/analytics';
 import {
   CHAT_COOLDOWN_MS,
   sanitizeChatText,
@@ -97,6 +106,12 @@ import { createDailySlice, type DailySliceState } from './dailySlice';
 import { loadDailyProgress, saveDailyProgress } from '../engine/dailyStreak';
 import { createCheckinSlice, pushLevelUpNotices, type CheckinSliceState } from './checkinSlice';
 import { createAccountSlice, isApplyingCloudSave, type AccountSliceState } from './accountSlice';
+import { createAlbumSlice, type AlbumSliceState } from './albumSlice';
+import { createChallengeSlice, type ChallengeSliceState } from './challengeSlice';
+import { createFriendshipSlice, type FriendshipSliceState } from './friendshipSlice';
+import { loadFriendsProgress, saveFriendsProgress } from '../engine/friendship';
+import { readChallengeFromSearch } from '../engine/shareChallenge';
+import { loadAlbumProgress, saveAlbumProgress } from '../engine/zodiacAlbum';
 import { loadCheckinProgress, saveCheckinProgress } from '../engine/checkin';
 import { diffLevelUps, getArtisanLevel } from '../engine/artisanLevel';
 import { getPlayerBadgeEmoji } from '../engine/cosmetics';
@@ -130,6 +145,9 @@ export interface WorkshopState
   extends StorySliceState,
     DailySliceState,
     CheckinSliceState,
+    AlbumSliceState,
+    ChallengeSliceState,
+    FriendshipSliceState,
     AccountSliceState {
   // Game phase & two-space entrance flow
   gamePhase: GamePhase;
@@ -1015,7 +1033,17 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     };
 
     multiplayerClient.setCallbacks({
-      onStatusChange: (multiplayerStatus) => set({ multiplayerStatus }),
+      onStatusChange: (multiplayerStatus) => {
+        set({ multiplayerStatus });
+        if (multiplayerStatus === 'full') {
+          get().pushStoryNotice({
+            kind: 'info',
+            title: 'Phòng đã đầy (16/16)',
+            body: 'Bạn vẫn chơi bình thường nhưng chưa thấy người khác. Bấm vào tên phòng để đổi phòng.',
+          });
+        }
+      },
+      onRoomChange: (roomId) => set({ roomId, remotePlayers: [] }),
       onRemotePlayersChange: (remotePlayers) => set({ remotePlayers }),
       onRemoteChat: (remoteMsg) => {
         const cur = get();
@@ -1047,7 +1075,19 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       },
     });
 
-    multiplayerClient.connect(get().roomId, buildProfilePayload());
+    // Join only once the player is in the garden: someone still typing a name on the title
+    // screen would otherwise stand there as a nameless visitor.
+    let unsubJoin: (() => void) | null = null;
+    const join = () => multiplayerClient.connect(get().roomId, buildProfilePayload());
+    if (get().gamePhase === 'playing') join();
+    else {
+      unsubJoin = useWorkshopStore.subscribe((s) => {
+        if (s.gamePhase !== 'playing') return;
+        unsubJoin?.();
+        unsubJoin = null;
+        join();
+      });
+    }
 
     void fetchPersistedCreations(24).then((persisted) => {
       if (persisted.length === 0) return;
@@ -1093,6 +1133,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       if (moveIntervalId !== null && typeof window !== 'undefined') {
         window.clearInterval(moveIntervalId);
       }
+      unsubJoin?.();
       multiplayerClient.disconnect();
       presenceService.stop();
       gardenBotService.stop();
@@ -1593,8 +1634,10 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       customName: finalName,
     };
 
+    // A friend's challenge is scored on its own: no leaderboard, daily order or story credit.
+    const isFriendChallenge = state.friendChallengePhase === 'active';
     const challenge =
-      state.gameMode === 'challenge'
+      state.gameMode === 'challenge' && !isFriendChallenge
         ? getChallengeById(state.activeChallengeId)
         : undefined;
 
@@ -1607,11 +1650,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       challenge && challengeResult ? get().recordDailyCraft(challenge.id, challengeResult.score) : null;
     if (!dailyResult) set({ lastDailyResult: null });
     get().grantCraftXp();
+    get().recordAlbumCraft(pouredDrops, evaluation);
     const creatorBadgeEmoji = getPlayerBadgeEmoji(get()) ?? undefined;
     const creatorLevel = getArtisanLevel(get().storyProgress.xp).level;
 
     const created: CraftedDiffuser = {
-      id: `local_diff_${Date.now()}`,
+      id: `c_${randomId()}`,
       creatorId: 'local_player',
       creatorName: state.playerName,
       creatorKind: 'local',
@@ -1624,9 +1668,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
       challengeScore: challengeResult?.score,
       creatorBadgeEmoji,
       creatorLevel,
-      likes: 1,
-      likedByLocal: true,
+      likes: 0,
+      likedByLocal: false,
     };
+    rememberOwnCreation(created.id);
+    get().rememberMyCreation(created);
+    if (isFriendChallenge) get().judgeFriendChallenge(created);
 
     const playerAnnouncement: WorkshopChatMessage = {
       id: `chat_craft_${Date.now()}`,
@@ -1657,6 +1704,12 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     presenceService.sendPlayerCelebrationReaction(created);
     multiplayerClient.sendCreation(created);
     void persistCreationToServer(created, get().roomId);
+    trackEvent('scent_crafted', {
+      archetype: evaluation.archetype.id,
+      zodiac: zodiacMatch.zodiac.id,
+      challenge: challenge?.id,
+      score: challengeResult?.score ?? evaluation.overallScore,
+    });
 
     set((prev) => ({
       activeZone: 'roam',
@@ -1762,6 +1815,11 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     const likedItem = get().showcaseItems.find((item) => item.id === diffuserId);
     if (likedItem && !likedItem.likedByLocal && likedItem.creatorId !== 'local_player') {
       get().emitStoryEvent({ type: 'like_showcase' });
+    }
+    // Studio bots' diffusers only exist on this device; real ones are counted on the server.
+    if (likedItem && likedItem.creatorKind !== 'bot') {
+      rememberLike(diffuserId, !likedItem.likedByLocal);
+      void sendCreationLike(diffuserId, !likedItem.likedByLocal);
     }
     set((state) => {
       const nextCompleted = appendCompletedMission(
@@ -1955,6 +2013,13 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   ...createStorySlice(set, get, loadStoryProgress({ freePlayDefault: loadStudioTutorialDone() })),
   ...createDailySlice(set, get, loadDailyProgress()),
   ...createCheckinSlice(set, get, loadCheckinProgress()),
+  ...createAlbumSlice(set, get, loadAlbumProgress()),
+  ...createFriendshipSlice(set, get, { friends: loadFriendsProgress(), creations: loadMyCreations() }),
+  ...createChallengeSlice(
+    set,
+    get,
+    typeof window !== 'undefined' ? readChallengeFromSearch(window.location?.search ?? '') : null
+  ),
   ...createAccountSlice(set, get),
 }));
 
@@ -1982,11 +2047,16 @@ useWorkshopStore.subscribe((state, prev) => {
   if (state.checkinProgress !== prev.checkinProgress) {
     saveCheckinProgress(state.checkinProgress);
   }
+  if (state.albumProgress !== prev.albumProgress) saveAlbumProgress(state.albumProgress);
+  if (state.friendsProgress !== prev.friendsProgress) saveFriendsProgress(state.friendsProgress);
+  if (state.myCreations !== prev.myCreations) saveMyCreations(state.myCreations);
   if (
     state.account &&
     (state.storyProgress !== prev.storyProgress ||
       state.dailyProgress !== prev.dailyProgress ||
-      state.checkinProgress !== prev.checkinProgress)
+      state.checkinProgress !== prev.checkinProgress ||
+      state.albumProgress !== prev.albumProgress ||
+      state.friendsProgress !== prev.friendsProgress)
   ) {
     state.scheduleCloudPush();
   }

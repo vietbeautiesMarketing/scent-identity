@@ -13,6 +13,8 @@ import {
 } from '../../../engine/storyEngine';
 import { getArtisanLevel, getArtisanTitle, getNextLevelReward } from '../../../engine/artisanLevel';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { countAlbumCards } from '../../../engine/zodiacAlbum';
+import { ZodiacAlbum } from './ZodiacAlbum';
 
 /** Story level label, e.g. "Màn 3/15" (the artisan level is shown separately as "Cấp N"). */
 function storyStageVi(progress: StoryProgress): string {
@@ -165,6 +167,8 @@ export function StoryJournalPanel() {
   const setOpen = useWorkshopStore((s) => s.setStoryJournalOpen);
   const setStoryFreePlay = useWorkshopStore((s) => s.setStoryFreePlay);
   const resetStoryProgress = useWorkshopStore((s) => s.resetStoryProgress);
+  const albumCount = useWorkshopStore((s) => countAlbumCards(s.albumProgress));
+  const [tab, setTab] = useState<'story' | 'album'>('story');
   const [openPage, setOpenPage] = useState<number | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -234,7 +238,37 @@ export function StoryJournalPanel() {
           </button>
         </header>
 
-        <div className="p-4 sm:p-5 space-y-4">
+        <div role="tablist" aria-label="Mục Sổ Hương" className="px-4 sm:px-5 pt-4 grid grid-cols-2 gap-2">
+          {(
+            [
+              ['story', '📜 Hành Trình'],
+              ['album', `♈ 12 Cung (${albumCount}/12)`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => {
+                soundEngine.playUiClick();
+                setTab(id);
+              }}
+              className={`rounded-full px-3 py-2 text-[12.5px] font-black transition ${
+                tab === id ? 'bg-[#F97316] text-white' : 'bg-orange-50 text-[#C2410C] hover:bg-orange-100'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'album' && (
+          <div className="p-4 sm:p-5">
+            <ZodiacAlbum />
+          </div>
+        )}
+        <div className={tab === 'story' ? 'p-4 sm:p-5 space-y-4' : 'hidden'}>
           {/* Current level */}
           {done || !level ? (
             <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">

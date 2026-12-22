@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cloud, CloudOff, LogOut, Trash2, X } from 'lucide-react';
+import { Cloud, CloudOff, Copy, LogOut, MonitorX, Trash2, X } from 'lucide-react';
 import { isAccountFeatureEnabled, readGoogleClientId } from '../../../services/account/AccountClient';
 import { renderGoogleButton } from '../../../services/account/googleIdentity';
+import { copyText, isInAppBrowser } from '../../../utils/clipboard';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import type { SyncStatus } from '../../../store/accountSlice';
 
@@ -41,6 +42,26 @@ function GoogleButton({ optInRef }: { optInRef: React.MutableRefObject<boolean> 
   );
 }
 
+/** Google blocks sign-in inside Zalo, Messenger and TikTok, so point to a real browser instead. */
+function InAppBrowserNotice() {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-[12px] font-semibold text-amber-900 space-y-2">
+      <p>
+        Google không cho đăng nhập ngay trong Zalo, Messenger hay TikTok. Hãy sao chép link rồi mở bằng <b>Chrome</b>{' '}
+        hoặc <b>Safari</b>.
+      </p>
+      <button
+        type="button"
+        onClick={async () => setCopied(await copyText(window.location.origin))}
+        className="inline-flex items-center gap-1.5 rounded-full bg-[#1C1626] text-white px-3.5 py-2 text-[12px] font-black"
+      >
+        <Copy className="w-3.5 h-3.5" /> {copied ? 'Đã sao chép!' : 'Sao chép link game'}
+      </button>
+    </div>
+  );
+}
+
 function OptInBox({
   checked,
   onChange,
@@ -70,6 +91,7 @@ export function AccountPanel() {
   const syncStatus = useWorkshopStore((s) => s.syncStatus);
   const error = useWorkshopStore((s) => s.accountError);
   const signOut = useWorkshopStore((s) => s.signOut);
+  const signOutAndWipe = useWorkshopStore((s) => s.signOutAndWipe);
   const turnOffMarketing = useWorkshopStore((s) => s.turnOffMarketing);
   const deleteAccount = useWorkshopStore((s) => s.deleteAccount);
 
@@ -139,11 +161,17 @@ export function AccountPanel() {
             <>
               <p className="text-[12.5px] font-semibold text-stone-700 leading-relaxed">
                 Bạn vẫn chơi đầy đủ mà không cần đăng nhập. Đăng nhập Google để <b>không mất tiến trình</b> khi xóa
-                dữ liệu trình duyệt hay đổi máy: cấp, chuỗi đơn hàng ngày, lịch điểm danh và cốt truyện được lưu lên
+                dữ liệu trình duyệt hay đổi máy: cấp, chuỗi đơn hàng ngày, sổ 12 Cung, tình bạn và cốt truyện được lưu lên
                 đám mây.
               </p>
-              <OptInBox checked={optIn} onChange={setOptIn} />
-              <GoogleButton optInRef={optInRef} />
+              {isInAppBrowser(navigator.userAgent) ? (
+                <InAppBrowserNotice />
+              ) : (
+                <>
+                  <OptInBox checked={optIn} onChange={setOptIn} />
+                  <GoogleButton optInRef={optInRef} />
+                </>
+              )}
             </>
           ) : (
             <>
@@ -186,6 +214,15 @@ export function AccountPanel() {
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#1C1626] text-white px-3.5 py-2 text-[12px] font-black disabled:opacity-60"
                 >
                   <LogOut className="w-3.5 h-3.5" /> Đăng xuất
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(signOutAndWipe)}
+                  title="Dành cho máy dùng chung. Tiến trình vẫn còn trên đám mây."
+                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3.5 py-2 text-[12px] font-black hover:border-orange-300 disabled:opacity-60"
+                >
+                  <MonitorX className="w-3.5 h-3.5" /> Đăng xuất và xóa khỏi máy này
                 </button>
                 {!confirmDelete ? (
                   <button

@@ -10,6 +10,8 @@ import {
 } from '../cloudSave';
 import { canClaimToday, claimCheckin, createInitialCheckinProgress } from '../checkin';
 import { createInitialDailyProgress, recordDailySubmission } from '../dailyStreak';
+import { createInitialFriendsProgress } from '../friendship';
+import { createInitialAlbumProgress } from '../zodiacAlbum';
 import { createInitialStoryProgress } from '../storyEngine';
 import { STORY_LEVELS } from '../../data/story/chapters';
 import { shiftDailyKey } from '../dailyOrder';
@@ -33,6 +35,8 @@ function payload(over: Partial<CloudPayload> = {}): CloudPayload {
       storyProgress: createInitialStoryProgress(),
       dailyProgress: createInitialDailyProgress(),
       checkinProgress: createInitialCheckinProgress(),
+      albumProgress: createInitialAlbumProgress(),
+      friendsProgress: createInitialFriendsProgress(),
       playerName: 'Lan',
     }),
     ...over,
@@ -40,6 +44,33 @@ function payload(over: Partial<CloudPayload> = {}): CloudPayload {
 }
 
 describe('cloud save merge', () => {
+  it('reads saves made before the album and friendships existed', () => {
+    const old = JSON.parse(JSON.stringify(payload())) as Record<string, unknown>;
+    delete old.album;
+    delete old.friends;
+    const parsed = parseCloudPayload(old)!;
+    expect(parsed.album.cards).toEqual({});
+    expect(parsed.friends.points).toEqual({});
+  });
+
+  it('merges cards and friendships by maximum, in either order', () => {
+    const a = payload({
+      album: { version: 1, cards: { aries: { stars: 3, bestPct: 97 }, leo: { stars: 1, bestPct: 80 } } },
+      friends: { ...createInitialFriendsProgress(), points: { momo: 130 }, lastGiftKey: { momo: '20261210' }, giftedIds: ['c_aaaaaa'], seen: ['momo_h2'] },
+    });
+    const b = payload({
+      album: { version: 1, cards: { aries: { stars: 1, bestPct: 82 }, virgo: { stars: 2, bestPct: 90 } } },
+      friends: { ...createInitialFriendsProgress(), points: { momo: 60, bot: 20 }, lastGiftKey: { momo: '20261212' }, giftedIds: ['c_bbbbbb'], seen: [] },
+    });
+    const m = mergeCloudPayload(a, b);
+    expect(m.album.cards).toEqual({ aries: { stars: 3, bestPct: 97 }, leo: { stars: 1, bestPct: 80 }, virgo: { stars: 2, bestPct: 90 } });
+    expect(m.friends.points).toEqual({ momo: 130, bot: 20 });
+    expect(m.friends.lastGiftKey.momo).toBe('20261212');
+    expect(m.friends.giftedIds.sort()).toEqual(['c_aaaaaa', 'c_bbbbbb']);
+    expect(m.friends.seen).toEqual(['momo_h2']);
+    expect(mergeCloudPayload(b, a).album).toEqual(m.album);
+  });
+
   it('keeps the story run that got further, without dropping XP or pages', () => {
     const phone = { ...storyWithLevels(3, 200), pagesFound: [1], levelStars: { c1_l1: 3 } } as StoryProgress;
     const laptop = { ...storyWithLevels(1, 900), pagesFound: [2], levelStars: { c1_l1: 1 } } as StoryProgress;

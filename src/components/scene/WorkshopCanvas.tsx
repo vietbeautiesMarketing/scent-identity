@@ -5,8 +5,9 @@ import {
   Sparkles,
 } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Suspense, useRef } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { ReloadCard } from '../ErrorBoundary';
 import { useWorkshopStore } from '../../store/useWorkshopStore';
 import {
   compareGraphicsTier,
@@ -104,9 +105,11 @@ export function WorkshopCanvas() {
   const cfg = GRAPHICS_PRESETS[resolvedTier];
   const isCourtyard = sceneArea === 'courtyard';
   const isHighTier = resolvedTier === 'high' || resolvedTier === 'ultra';
+  const [contextLost, setContextLost] = useState(false);
 
   return (
     <div className="fixed inset-0 w-full h-full">
+      {contextLost && <ReloadCard reason="Trình duyệt đã tắt khung cảnh 3D." />}
       <Canvas
         shadows={cfg.shadows}
         dpr={cfg.dpr}
@@ -116,6 +119,21 @@ export function WorkshopCanvas() {
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: cfg.toneMappingExposure,
+        }}
+        onCreated={({ gl }) => {
+          // Phones drop the GPU context under memory pressure. preventDefault lets the browser
+          // give it back; only ask for a reload if it doesn't.
+          let timer: ReturnType<typeof setTimeout> | null = null;
+          gl.domElement.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault();
+            timer = setTimeout(() => {
+              if (gl.domElement.isConnected) setContextLost(true);
+            }, 4000);
+          });
+          gl.domElement.addEventListener('webglcontextrestored', () => {
+            if (timer) clearTimeout(timer);
+            setContextLost(false);
+          });
         }}
       >
         <color attach="background" args={[isCourtyard ? '#171C36' : '#FAF2E8']} />

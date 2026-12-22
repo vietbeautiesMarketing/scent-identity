@@ -1,19 +1,24 @@
 import type { CollarStyle, ReedStyle } from '../types/fragrance';
 import { getLevelForStyle } from './artisanLevel';
 import { CHECKIN_COSMETICS, type CheckinCosmeticId, type CheckinProgress } from './checkin';
+import { FRIENDS_BADGE_EMOJI, hasFriendsBadge, type FriendsProgress } from './friendship';
+import { ALBUM_BADGE_EMOJI, countAlbumCards, getAlbumCardsForStyle, hasAlbumBadge, type AlbumProgress } from './zodiacAlbum';
 import { DAILY_COSMETICS, DAILY_MILESTONES, type DailyCosmeticId, type DailyProgress } from './dailyStreak';
 
-/** Everything that can unlock decorations: daily-order streaks, check-ins and the artisan level. */
+/** Everything that can unlock decorations and badges. */
 export interface UnlockContext {
   dailyProgress: DailyProgress;
   checkinProgress: CheckinProgress;
+  albumProgress?: AlbumProgress;
+  friendsProgress?: FriendsProgress;
   level: number;
 }
 
 export type StyleUnlockSource =
   | { kind: 'streak'; streak: number; cosmeticId: DailyCosmeticId }
   | { kind: 'level'; level: number }
-  | { kind: 'checkin'; cosmeticId: CheckinCosmeticId };
+  | { kind: 'checkin'; cosmeticId: CheckinCosmeticId }
+  | { kind: 'album'; cards: number };
 
 type StyleRef = { collar?: CollarStyle; reed?: ReedStyle };
 
@@ -35,6 +40,8 @@ export function getStyleUnlock(style: StyleRef): StyleUnlockSource | null {
   for (const meta of Object.values(CHECKIN_COSMETICS)) {
     if (matches(meta, style)) return { kind: 'checkin', cosmeticId: meta.id };
   }
+  const cards = getAlbumCardsForStyle(style);
+  if (cards !== null) return { kind: 'album', cards };
   return null;
 }
 
@@ -43,6 +50,7 @@ export function isStyleUnlocked(ctx: UnlockContext, style: StyleRef): boolean {
   if (!unlock) return true;
   if (unlock.kind === 'streak') return ctx.dailyProgress.unlockedCosmetics.includes(unlock.cosmeticId);
   if (unlock.kind === 'level') return ctx.level >= unlock.level;
+  if (unlock.kind === 'album') return Boolean(ctx.albumProgress && countAlbumCards(ctx.albumProgress) >= unlock.cards);
   return ctx.checkinProgress.unlockedCosmetics.includes(unlock.cosmeticId);
 }
 
@@ -50,6 +58,7 @@ export function isStyleUnlocked(ctx: UnlockContext, style: StyleRef): boolean {
 export function getLockShortVi(unlock: StyleUnlockSource): string {
   if (unlock.kind === 'streak') return `${unlock.streak} ngày`;
   if (unlock.kind === 'level') return `Cấp ${unlock.level}`;
+  if (unlock.kind === 'album') return `${unlock.cards} thẻ`;
   return 'Điểm danh';
 }
 
@@ -57,6 +66,7 @@ export function getLockShortVi(unlock: StyleUnlockSource): string {
 export function getLockHintVi(unlock: StyleUnlockSource): string {
   if (unlock.kind === 'streak') return `Mở khi đạt chuỗi ${unlock.streak} ngày Đơn Hàng Hôm Nay`;
   if (unlock.kind === 'level') return `Mở khi đạt Cấp Nghệ Nhân ${unlock.level}`;
+  if (unlock.kind === 'album') return `Mở khi có ${unlock.cards} thẻ trong Sổ 12 Cung`;
   return 'Quà ngày 7 của lịch Điểm danh';
 }
 
@@ -70,8 +80,10 @@ const BADGE_ORDER: ({ daily: DailyCosmeticId } | { checkin: CheckinCosmeticId })
 ];
 
 export function getPlayerBadgeEmoji(
-  ctx: Pick<UnlockContext, 'dailyProgress' | 'checkinProgress'>
+  ctx: Omit<UnlockContext, 'level'>
 ): string | null {
+  if (ctx.albumProgress && hasAlbumBadge(ctx.albumProgress)) return ALBUM_BADGE_EMOJI;
+  if (ctx.friendsProgress && hasFriendsBadge(ctx.friendsProgress)) return FRIENDS_BADGE_EMOJI;
   for (let i = BADGE_ORDER.length - 1; i >= 0; i -= 1) {
     const b = BADGE_ORDER[i];
     if ('daily' in b) {

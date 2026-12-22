@@ -21,6 +21,16 @@ export function resolveRoomIdFromSearch(search?: string): string {
   return normalizeRoomId(params.get('room'));
 }
 
+const MAX_PUBLIC_ROOMS = 5;
+
+/** The next public room to try when this one is full; null for private rooms or the last one. */
+export function nextPublicRoomId(roomId: string): string | null {
+  const m = /^public-(\d{1,2})$/.exec(roomId);
+  if (!m) return null;
+  const next = Number(m[1]) + 1;
+  return next >= 2 && next <= MAX_PUBLIC_ROOMS ? `public-${next}` : null;
+}
+
 /** Generates a short readable private room code (e.g. miyako-x7k2p9). */
 export function generatePrivateRoomId(): string {
   let suffix = '';

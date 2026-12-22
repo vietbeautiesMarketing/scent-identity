@@ -23,6 +23,17 @@
       "database_id": "0b521193-8aa7-4aef-9bbb-37ca0fc8fd66"
     }
   ],
+  // Public writes (saving a diffuser, liking one): 30 per minute per IP.
+  "unsafe": {
+    "bindings": [
+      {
+        "name": "WRITE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1001",
+        "simple": { "limit": 30, "period": 60 }
+      }
+    ]
+  },
   // Optional Google sign-in (cloud progress). Fill these in before deploying:
   // - GOOGLE_CLIENT_ID: the OAuth 2.0 *Web* Client ID from Google Cloud Console
   //   (…apps.googleusercontent.com). While empty, /api/auth/*, /api/progress and

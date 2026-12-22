@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { getChallengeById, WORKSHOP_CHALLENGES } from '../../../data/challenges';
 import { fetchGlobalLeaderboard } from '../../../services/presence/CloudflareMultiplayerClient';
+import { useEscapeClose } from '../../../hooks/useEscapeClose';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { selectDailyUnlocked } from '../../../store/dailySlice';
 import { getTodayDailyChallenge, parseDailyChallengeId } from '../../../engine/dailyOrder';
@@ -43,10 +44,9 @@ export function GlobalLeaderboardModal({
   const loadLeaderboard = useCallback(async (challengeId: string) => {
     setIsLoading(true);
     try {
-      // Daily orders allow retries, so keep each player's best entry only.
-      const isDaily = parseDailyChallengeId(challengeId) !== null;
-      const raw = await fetchGlobalLeaderboard(challengeId, isDaily ? 30 : 10, isDaily);
-      const items = isDaily ? bestPerCreator(raw).slice(0, 10) : raw;
+      // Orders can be retried, so each player holds one place: their best entry.
+      const raw = await fetchGlobalLeaderboard(challengeId, 30, true);
+      const items = bestPerCreator(raw).slice(0, 10);
       setServerEntries(items);
       setIsLiveD1(items.length > 0);
     } finally {
@@ -64,6 +64,8 @@ export function GlobalLeaderboardModal({
     void loadLeaderboard(selectedTab);
   }, [isOpen, selectedTab, loadLeaderboard]);
 
+  useEscapeClose(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const localFallback = showcaseItems
@@ -74,7 +76,7 @@ export function GlobalLeaderboardModal({
     )
     .sort((a, b) => (b.challengeScore ?? 0) - (a.challengeScore ?? 0));
 
-  const localEntries = (isDailyTab ? bestPerCreator(localFallback) : localFallback).slice(0, 10);
+  const localEntries = bestPerCreator(localFallback).slice(0, 10);
   const entries = isLiveD1 ? serverEntries : localEntries;
 
   return (
@@ -107,7 +109,7 @@ export function GlobalLeaderboardModal({
                       isLiveD1 ? 'bg-emerald-500' : 'bg-stone-400'
                     }`}
                   />
-                  {isLiveD1 ? 'Cloudflare D1 Live' : 'Local'}
+                  {isLiveD1 ? 'Trực tuyến' : 'Trên máy này'}
                 </span>
               </div>
             </div>

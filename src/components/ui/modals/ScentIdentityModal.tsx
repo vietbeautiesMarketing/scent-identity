@@ -17,7 +17,8 @@ import {
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
 import { trackEvent } from '../../../utils/analytics';
-import { exportIdentityCardPng } from '../../../utils/exportIdentityCard';
+import { downloadIdentityCard } from '../../../utils/exportIdentityCard';
+import { ShareChallengeButton } from '../challenge/ShareChallengePanel';
 import { FragranceWheelSVG } from '../workshop/FragranceWheelSVG';
 import { describeTwistVi, isTwistSatisfied } from '../../../engine/dailyOrder';
 import { DAILY_COSMETICS } from '../../../engine/dailyStreak';
@@ -359,12 +360,14 @@ export function ScentIdentityModal() {
 
           <button
             type="button"
-            onClick={() => exportIdentityCardPng(latestCreatedDiffuser)}
+            onClick={() => downloadIdentityCard(latestCreatedDiffuser)}
             className="flex items-center gap-1.5 rounded-full bg-white border border-stone-200 px-4 py-2.5 text-xs font-extrabold text-studio-ink hover:bg-stone-50 transition"
           >
             <Download className="w-4 h-4" />
             Tải Thẻ (.PNG)
           </button>
+
+          <ShareChallengeButton diffuser={latestCreatedDiffuser} />
 
           <a
             href={checkoutUrl}

@@ -9,6 +9,7 @@ import {
 } from '../../../data/zodiacCollection';
 import { SPEAKER_META } from '../../../data/story/types';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
+import { HeartRow } from '../friends/HeartRow';
 import { DialogueBox } from '../story/DialogueBox';
 
 type DialogueNodeId =
@@ -31,6 +32,7 @@ type DialogueAction =
   | 'go_challenge'
   | 'open_onboarding'
   | 'apply_recommended_zodiac'
+  | 'gift'
   | 'close';
 
 interface DialogueChoice {
@@ -178,6 +180,8 @@ export function GuideDialogueModal() {
   const answerDiscoveryStyle = useWorkshopStore((s) => s.answerDiscoveryStyle);
   const answerDiscoverySpace = useWorkshopStore((s) => s.answerDiscoverySpace);
 
+  const openGiftPicker = useWorkshopStore((s) => s.openGiftPicker);
+
   const [nodeId, setNodeId] = useState<DialogueNodeId>('start');
 
   useEffect(() => {
@@ -221,6 +225,7 @@ export function GuideDialogueModal() {
             { label: 'Hướng dẫn pha bình tinh dầu tán hương', next: 'how_to_craft' },
             { label: 'Gợi ý công thức theo từng không gian', next: 'space_recipes' },
             { label: 'Cách chơi & di chuyển trong Studio', next: 'how_to_play' },
+            { label: '🎁 Tặng Hướng dẫn viên một bình hương', action: 'gift' },
           ],
         }
       : DIALOGUE_NODES[nodeId];
@@ -239,6 +244,10 @@ export function GuideDialogueModal() {
       return;
     }
 
+    if (choice.action === 'gift') {
+      openGiftPicker('guide');
+      return;
+    }
     if (choice.action === 'close') {
       setGuideDialogueOpen(false);
       return;
@@ -295,6 +304,7 @@ export function GuideDialogueModal() {
       lineKey={`guide:${nodeId}`}
       choices={currentNode.choices}
       onChoose={(index) => handleChoice(currentNode.choices[index])}
+      caption={<HeartRow npc="guide" />}
       onClose={close}
       onBack={
         nodeId !== 'start'

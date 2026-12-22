@@ -38,6 +38,7 @@ const COLLAR_COLORS: Record<CollarStyle, { color: string; roughness: number; met
   pearl: { color: '#F1ECE4', roughness: 0.18, metalness: 0.28 },
   copper_patina: { color: '#5FA294', roughness: 0.55, metalness: 0.6 },
   obsidian_gold: { color: '#2A2320', roughness: 0.2, metalness: 0.9 },
+  zodiac_gold: { color: '#F2B632', roughness: 0.16, metalness: 0.92 },
 };
 
 const REED_COLORS: Record<ReedStyle, string> = {
@@ -47,6 +48,7 @@ const REED_COLORS: Record<ReedStyle, string> = {
   gilded: '#D4A84B',
   lavender: '#A58BC9',
   rosewood: '#9E5A4C',
+  starlight: '#B9C8F5',
 };
 
 function getReedTransforms(count: ReedCount): { angleZ: number; angleX: number; height: number }[] {

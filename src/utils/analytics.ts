@@ -7,7 +7,10 @@ export interface AnalyticsConfig {
 export type AnalyticsEventName =
   | 'voucher_claimed'
   | 'outbound_checkout_click'
-  | 'scent_crafted';
+  | 'scent_crafted'
+  | 'share_card'
+  | 'friend_challenge_open'
+  | 'sign_in';
 
 export type AnalyticsEventParams = Record<string, string | number | boolean | undefined>;
 
@@ -47,6 +50,18 @@ const initializedProviders = new Set<string>();
 
 function normalizeId(value: string | undefined): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Placeholder or malformed IDs (such as "0") must not load a broken pixel. */
+const ID_PATTERNS = {
+  ga4: /^G-[A-Z0-9]{4,}$/i,
+  tiktok: /^[A-Z0-9]{12,}$/i,
+  meta: /^\d{8,}$/,
+};
+
+function validId(value: string | undefined, pattern: RegExp): string {
+  const id = normalizeId(value);
+  return pattern.test(id) ? id : '';
 }
 
 function stripUndefinedParams(
@@ -94,8 +109,10 @@ function initGa4(measurementId: string): void {
 
   window.dataLayer = window.dataLayer || [];
   if (!window.gtag) {
-    window.gtag = function gtag(...args: unknown[]) {
-      window.dataLayer?.push(args);
+    // gtag.js only understands real `arguments` objects; a plain array is silently ignored.
+    window.gtag = function gtag() {
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer?.push(arguments);
     };
   }
 
@@ -180,9 +197,9 @@ function initMetaPixel(pixelId: string): void {
 export function initAnalytics(config: AnalyticsConfig = readAnalyticsConfigFromEnv()): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  const ga4Id = normalizeId(config.ga4MeasurementId);
-  const tiktokId = normalizeId(config.tiktokPixelId);
-  const metaId = normalizeId(config.metaPixelId);
+  const ga4Id = validId(config.ga4MeasurementId, ID_PATTERNS.ga4);
+  const tiktokId = validId(config.tiktokPixelId, ID_PATTERNS.tiktok);
+  const metaId = validId(config.metaPixelId, ID_PATTERNS.meta);
 
   if (ga4Id) initGa4(ga4Id);
   if (tiktokId) initTikTokPixel(tiktokId);
@@ -193,6 +210,17 @@ const TIKTOK_EVENT_MAP: Record<AnalyticsEventName, string> = {
   outbound_checkout_click: 'ClickButton',
   voucher_claimed: 'AddToWishlist',
   scent_crafted: 'CompleteRegistration',
+  share_card: 'ShareCard',
+  friend_challenge_open: 'FriendChallengeOpen',
+  sign_in: 'SignIn',
+};
+
+const META_CUSTOM_EVENT: Partial<Record<AnalyticsEventName, string>> = {
+  voucher_claimed: 'VoucherClaimed',
+  scent_crafted: 'ScentCrafted',
+  share_card: 'ShareCard',
+  friend_challenge_open: 'FriendChallengeOpen',
+  sign_in: 'SignIn',
 };
 
 /** Sends a normalized conversion or engagement event to any active analytics providers. */
@@ -215,10 +243,8 @@ export function trackEvent(
   if (typeof window.fbq === 'function') {
     if (eventName === 'outbound_checkout_click') {
       window.fbq('track', 'InitiateCheckout', cleanParams);
-    } else if (eventName === 'voucher_claimed') {
-      window.fbq('trackCustom', 'VoucherClaimed', cleanParams);
     } else {
-      window.fbq('trackCustom', 'ScentCrafted', cleanParams);
+      window.fbq('trackCustom', META_CUSTOM_EVENT[eventName] ?? eventName, cleanParams);
     }
   }
 }

@@ -11,6 +11,7 @@ import {
   generatePrivateRoomId,
   normalizeRoomId,
   resolveRoomIdFromSearch,
+  nextPublicRoomId,
 } from '../roomLink';
 
 describe('chatSafety', () => {
@@ -26,6 +27,21 @@ describe('chatSafety', () => {
     expect(sanitizeChatText('Chơi vui vcl luôn')).toBe('Chơi vui *** luôn');
     expect(sanitizeChatText('What the fuck')).toBe('What the ***');
     expect(sanitizeChatText('địt mẹ')).toBe('*** mẹ');
+  });
+
+  it('leaves everyday Vietnamese words alone', () => {
+    for (const t of [
+      'Chào các bạn', 'Buổi sáng vui vẻ', 'Hương cho phòng ngủ', 'Bình lớn quá', 'Đeo tai nghe',
+      'Mùi bưởi thơm', 'Mở lon nước', 'Đi dạo vườn', 'chao cac ban buoi sang',
+    ]) {
+      expect(sanitizeChatText(t)).toBe(t);
+    }
+    expect(sanitizePlayerName('Bé Bưởi')).toBe('Bé Bưởi');
+  });
+
+  it('masks several terms at once, in any case and in decomposed Unicode', () => {
+    expect(sanitizeChatText('VCL thật, đéo vui vl nha')).toBe('*** thật, *** vui *** nha');
+    expect(sanitizeChatText('cặc'.normalize('NFD'))).toBe('***');
   });
 
   it('sanitizes player names and falls back when empty', () => {
@@ -56,5 +72,11 @@ describe('roomLink', () => {
     expect(buildRoomInviteUrl(id, 'https://studio.vietbeauties.vn')).toBe(
       `https://studio.vietbeauties.vn/?room=${id}`
     );
+  });
+
+  it('moves on from a full public room, but never out of a private one', () => {
+    expect(nextPublicRoomId('public-1')).toBe('public-2');
+    expect(nextPublicRoomId('public-5')).toBeNull();
+    expect(nextPublicRoomId('ban-than')).toBeNull();
   });
 });

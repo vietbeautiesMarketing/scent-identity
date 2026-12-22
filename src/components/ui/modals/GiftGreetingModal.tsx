@@ -1,10 +1,13 @@
 import { Gift, Sparkles, X } from 'lucide-react';
+import { useEscapeClose } from '../../../hooks/useEscapeClose';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
 export function GiftGreetingModal() {
   const isGiftCardOpen = useWorkshopStore((s) => s.isGiftCardOpen);
   const setGiftCardOpen = useWorkshopStore((s) => s.setGiftCardOpen);
   const playerName = useWorkshopStore((s) => s.playerName);
+
+  useEscapeClose(isGiftCardOpen, () => setGiftCardOpen(false));
 
   if (!isGiftCardOpen) return null;
 

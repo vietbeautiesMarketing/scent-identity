@@ -29,13 +29,21 @@ import {
   type NpcBeat,
   type StoryStepResult,
 } from '../engine/storyEngine';
+import { getHeartStory } from '../data/story/friendship';
+import { getPendingHeartStory, heartKey, markSeen } from '../engine/friendship';
 import type { MainFamily } from '../types/fragrance';
 import type { WorkshopState } from './useWorkshopStore';
 
-export type StoryBeatRef =
+type LevelBeatRef =
   | { kind: 'intro' | 'outro'; levelId: LevelId }
   | { kind: 'objective_talk'; levelId: LevelId; npc: StoryNpcId }
   | { kind: 'hint'; levelId: LevelId; npc: StoryNpcId };
+
+export type StoryBeatRef =
+  | LevelBeatRef
+  /** Side scenes outside the main story: a friendship story or thanks for a gift. */
+  | { kind: 'friendship'; npc: StoryNpcId; heart: number }
+  | { kind: 'gift'; npc: StoryNpcId };
 
 export interface ActiveStoryDialogue {
   script: DialogueScript;
@@ -56,7 +64,7 @@ export interface StoryNotice {
 export interface StorySliceState {
   storyProgress: StoryProgress;
   activeStoryDialogue: ActiveStoryDialogue | null;
-  storyDialogueQueue: { scriptId: string; beat: StoryBeatRef }[];
+  storyDialogueQueue: { scriptId: string; beat: LevelBeatRef }[];
   storyNotices: StoryNotice[];
   chapterTitleCard: ChapterId | null;
   isStoryJournalOpen: boolean;
@@ -67,6 +75,8 @@ export interface StorySliceState {
   emitStoryEvent: (event: StoryEvent) => void;
   /** Returns true when the story took over this conversation. */
   talkToStoryNpc: (npc: StoryNpcId) => boolean;
+  /** Plays a scene that is not part of the main story. */
+  playNpcScript: (script: DialogueScript, beat: StoryBeatRef, npc: StoryNpcId) => void;
   advanceStoryDialogue: (choiceIndex?: number) => void;
   closeStoryDialogue: () => void;
   interactStoryTarget: (target: InteractTarget) => void;
@@ -102,6 +112,7 @@ const FAMILY_LABEL_VI: Record<MainFamily, string> = {
 /** The NPC the player is talking to right now, in a story beat or in plain chit-chat. */
 export function selectTalkingNpc(s: WorkshopState): StoryNpcId | null {
   if (s.activeStoryDialogue) return s.activeStoryDialogue.npc;
+  if (s.giftNpc) return s.giftNpc;
   if (s.isGuideDialogueOpen) return 'guide';
   return s.activeCourtyardMascotDialogue;
 }
@@ -112,7 +123,7 @@ export function selectTalkingNpc(s: WorkshopState): StoryNpcId | null {
  */
 function getDueChapterCard(s: WorkshopState): ChapterId | null {
   const progress = s.storyProgress;
-  if (progress.freePlay || !progress.activeLevelId) return null;
+  if (progress.freePlay || !progress.activeLevelId || s.friendChallengePhase === 'active') return null;
   const chapterId = LEVEL_CHAPTER_ID[progress.activeLevelId];
   const chapter = STORY_CHAPTER_MAP[chapterId];
   if (chapter.levels[0].id !== progress.activeLevelId) return null;
@@ -121,13 +132,16 @@ function getDueChapterCard(s: WorkshopState): ChapterId | null {
 }
 
 function getDueAutoIntro(s: WorkshopState): LevelId | null {
-  if (s.storyProgress.freePlay) return null;
+  // Someone who came for a friend's challenge gets to finish it before the story carries on.
+  if (s.storyProgress.freePlay || s.friendChallengePhase === 'active') return null;
   return shouldAutoStartIntro(s.storyProgress, s.sceneArea);
 }
 
 /** Cheap check so the director only schedules work when a beat is actually waiting. */
 export function hasPendingStoryBeat(s: WorkshopState): boolean {
   return (
+    s.friendChallengePhase === 'waiting' ||
+    s.friendChallengePhase === 'judged' ||
     s.storyDialogueQueue.length > 0 || getDueChapterCard(s) !== null || getDueAutoIntro(s) !== null
   );
 }
@@ -150,6 +164,9 @@ export function isStoryBlocked(s: WorkshopState): boolean {
     s.isGuideDialogueOpen ||
     s.isCheckinOpen ||
     s.isAccountPanelOpen ||
+    s.giftNpc !== null ||
+    s.friendChallengePhase === 'offer' ||
+    s.friendChallengePhase === 'result' ||
     Boolean(s.activeCourtyardMascotDialogue) ||
     s.isGiftCardOpen ||
     s.isStoryJournalOpen ||
@@ -356,6 +373,8 @@ export function createStorySlice(
       }
     } else if (beat.kind === 'objective_talk') {
       handleStepResult(applyStoryEvent(st.storyProgress, { type: 'talk', npc: beat.npc }));
+    } else if (beat.kind === 'friendship') {
+      set({ friendsProgress: markSeen(st.friendsProgress, heartKey(beat.npc, beat.heart)) });
     }
 
     runActions(dialogue.pendingActions, beat);
@@ -379,7 +398,17 @@ export function createStorySlice(
     talkToStoryNpc: (npc) => {
       const st = get();
       if (st.activeStoryDialogue) return true;
+      st.recordFriendTalk(npc);
       const beat: NpcBeat | null = getNpcBeat(st.storyProgress, npc);
+      // The main story always goes first; a mere reminder of it can wait for a friend's story.
+      if (!beat || beat.kind === 'hint') {
+        const heart = getPendingHeartStory(get().friendsProgress, npc);
+        const scene = heart ? getHeartStory(npc, heart) : null;
+        if (heart && scene) {
+          openScript(scene, { kind: 'friendship', npc, heart }, npc);
+          return true;
+        }
+      }
       if (!beat) return false;
       if (beat.kind === 'hint') {
         const script = buildHintScript(st.storyProgress, npc);
@@ -398,6 +427,8 @@ export function createStorySlice(
       );
       return true;
     },
+
+    playNpcScript: (script, beat, npc) => openScript(script, beat, npc),
 
     advanceStoryDialogue: (choiceIndex) => {
       const dialogue = get().activeStoryDialogue;
@@ -445,6 +476,7 @@ export function createStorySlice(
     pumpStoryDirector: () => {
       const st = get();
       if (isStoryBlocked(st)) return;
+      if (st.pumpFriendChallenge()) return;
 
       const cardChapter = getDueChapterCard(st);
       if (cardChapter) {
@@ -510,6 +542,7 @@ export function createStorySlice(
 
     checkFamilyUnlocked: (family) => {
       const progress = get().storyProgress;
+      if (get().friendChallengePhase === 'active') return true;
       if (progress.freePlay || progress.activeLevelId === null) return true;
       const chapter = STORY_CHAPTER_MAP[LEVEL_CHAPTER_ID[progress.activeLevelId]];
       if (chapter.unlockFamilies.includes(family)) return true;

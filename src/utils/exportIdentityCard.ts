@@ -48,14 +48,20 @@ function roundRect(
   ctx.closePath();
 }
 
-export function exportIdentityCardPng(diffuser: CraftedDiffuser): void {
+export interface IdentityCardOptions {
+  /** For "guess the scent" challenges: no oils and no wheel highlights on the picture. */
+  hideFormula?: boolean;
+}
+
+function renderIdentityCard(diffuser: CraftedDiffuser, options: IdentityCardOptions = {}): HTMLCanvasElement | null {
+  const { hideFormula = false } = options;
   const W = 1080;
   const H = 1350;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const { evaluation, design, drops } = diffuser;
   const { archetype } = evaluation;
@@ -180,7 +186,7 @@ export function exportIdentityCardPng(diffuser: CraftedDiffuser): void {
     const startAngle = ((i * 30 - 15 - 90) * Math.PI) / 180;
     const endAngle = (((i + 1) * 30 - 15 - 90) * Math.PI) / 180;
     const subMeta = Object.values(WHEEL_SUBFAMILY_MAP).find((s) => s.segmentIndex === i);
-    const hasNote = drops.some((d) => SCENT_NOTE_MAP[d.noteId]?.subfamily === subMeta?.id);
+    const hasNote = !hideFormula && drops.some((d) => SCENT_NOTE_MAP[d.noteId]?.subfamily === subMeta?.id);
 
     ctx.beginPath();
     ctx.moveTo(wx, wy);
@@ -221,7 +227,12 @@ export function exportIdentityCardPng(diffuser: CraftedDiffuser): void {
   cursorY += 20;
 
   let pillX = 110;
-  drops.forEach((d) => {
+  if (hideFormula) {
+    ctx.fillStyle = '#1E1B2E';
+    ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('???  Đố bạn đoán được!', pillX, cursorY + 34);
+  }
+  (hideFormula ? [] : drops).forEach((d) => {
     const note = SCENT_NOTE_MAP[d.noteId];
     if (!note) return;
     const label = `${note.emoji} ${note.nameVi} (${d.drops}g)`;
@@ -271,14 +282,40 @@ export function exportIdentityCardPng(diffuser: CraftedDiffuser): void {
     boxY + 108
   );
 
-  // Trigger download
-  const dataUrl = canvas.toDataURL('image/png');
-  const link = document.createElement('a');
-  const safeName = design.customName
+  return canvas;
+}
+
+function cardFileName(diffuser: CraftedDiffuser): string {
+  const safeName = diffuser.design.customName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
-  link.download = `scent-identity-${safeName || 'diffuser'}.png`;
-  link.href = dataUrl;
+  return `scent-identity-${safeName || 'diffuser'}.png`;
+}
+
+export function downloadIdentityCard(diffuser: CraftedDiffuser, options?: IdentityCardOptions): void {
+  const canvas = renderIdentityCard(diffuser, options);
+  if (!canvas) return;
+  const link = document.createElement('a');
+  link.download = cardFileName(diffuser);
+  link.href = canvas.toDataURL('image/png');
   link.click();
+}
+
+/** The card as a file, for the share sheet. */
+export function renderIdentityCardFile(
+  diffuser: CraftedDiffuser,
+  options?: IdentityCardOptions
+): Promise<File | null> {
+  const canvas = renderIdentityCard(diffuser, options);
+  if (!canvas) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    canvas.toBlob(
+      (blob) => resolve(blob ? new File([blob], cardFileName(diffuser), { type: 'image/png' }) : null),
+      'image/png'
+    );
+  });
 }

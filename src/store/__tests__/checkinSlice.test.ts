@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createInitialAlbumProgress, NEW_CARD_XP } from '../../engine/zodiacAlbum';
 import { useWorkshopStore } from '../useWorkshopStore';
 import { createInitialStoryProgress } from '../../engine/storyEngine';
 import { createInitialDailyProgress } from '../../engine/dailyStreak';
@@ -21,6 +22,7 @@ function craftOnce() {
 describe('check-in and artisan level wiring', () => {
   beforeEach(() => {
     useWorkshopStore.setState({
+      albumProgress: createInitialAlbumProgress(),
       storyProgress: createInitialStoryProgress({ freePlay: true }),
       dailyProgress: createInitialDailyProgress(),
       checkinProgress: createInitialCheckinProgress(),
@@ -61,7 +63,7 @@ describe('check-in and artisan level wiring', () => {
   it('gives crafting XP for the first few bottles of the day and stamps the level', () => {
     const start = store().storyProgress.xp;
     for (let i = 0; i < CRAFT_XP_PER_DAY + 1; i += 1) craftOnce();
-    expect(store().storyProgress.xp).toBe(start + CRAFT_XP * CRAFT_XP_PER_DAY);
+    expect(store().storyProgress.xp).toBe(start + CRAFT_XP * CRAFT_XP_PER_DAY + NEW_CARD_XP);
     expect(store().latestCreatedDiffuser?.creatorLevel).toBe(2);
   });
 

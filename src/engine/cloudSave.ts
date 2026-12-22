@@ -1,7 +1,9 @@
 import type { StoryProgress } from '../data/story/types';
 import { migrateCheckinProgress, type CheckinProgress } from './checkin';
 import { migrateDailyProgress, type DailyProgress } from './dailyStreak';
+import { mergeFriends, migrateFriendsProgress, type FriendsProgress } from './friendship';
 import { parseStoryProgress } from './storyEngine';
+import { mergeAlbum, migrateAlbumProgress, type AlbumProgress } from './zodiacAlbum';
 
 /**
  * Cloud save for signed-in players. The server stores this payload as-is; the client merges the
@@ -13,6 +15,9 @@ export interface CloudPayload {
   story: StoryProgress;
   daily: DailyProgress;
   checkin: CheckinProgress;
+  /** Missing in saves made before the album and friendships existed; read as empty. */
+  album: AlbumProgress;
+  friends: FriendsProgress;
   playerName: string | null;
 }
 
@@ -20,6 +25,8 @@ export function buildCloudPayload(src: {
   storyProgress: StoryProgress;
   dailyProgress: DailyProgress;
   checkinProgress: CheckinProgress;
+  albumProgress: AlbumProgress;
+  friendsProgress: FriendsProgress;
   playerName: string | null;
 }): CloudPayload {
   return {
@@ -27,6 +34,8 @@ export function buildCloudPayload(src: {
     story: src.storyProgress,
     daily: src.dailyProgress,
     checkin: src.checkinProgress,
+    album: src.albumProgress,
+    friends: src.friendsProgress,
     playerName: src.playerName,
   };
 }
@@ -48,6 +57,8 @@ export function parseCloudPayload(raw: unknown): CloudPayload | null {
     story,
     daily: migrateDailyProgress(d.daily),
     checkin: migrateCheckinProgress(d.checkin),
+    album: migrateAlbumProgress(d.album),
+    friends: migrateFriendsProgress(d.friends),
     playerName:
       typeof d.playerName === 'string' && d.playerName.trim() ? d.playerName.trim().slice(0, 40) : null,
   };
@@ -135,6 +146,8 @@ export function mergeCloudPayload(local: CloudPayload, remote: CloudPayload | nu
     story: mergeStory(local.story, remote.story),
     daily: mergeDaily(local.daily, remote.daily),
     checkin: mergeCheckin(local.checkin, remote.checkin),
+    album: mergeAlbum(local.album, remote.album),
+    friends: mergeFriends(local.friends, remote.friends),
     playerName: local.playerName ?? remote.playerName,
   };
 }

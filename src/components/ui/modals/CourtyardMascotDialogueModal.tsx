@@ -3,6 +3,7 @@ import { soundEngine } from '../../../audio/soundEngine';
 import { SPEAKER_META } from '../../../data/story/types';
 import { CourtyardMascotId, useWorkshopStore } from '../../../store/useWorkshopStore';
 import { selectDailyUnlocked } from '../../../store/dailySlice';
+import { HeartRow } from '../friends/HeartRow';
 import { DialogueBox } from '../story/DialogueBox';
 
 const MOMO_SON_TUNG_VIDEO_URL =
@@ -27,7 +28,7 @@ type MascotNodeId =
 interface MascotDialogueChoice {
   label: string;
   next?: MascotNodeId;
-  action?: 'close' | 'enter_studio' | 'daily_order';
+  action?: 'close' | 'enter_studio' | 'daily_order' | 'gift';
   externalUrl?: string;
   highlight?: boolean;
 }
@@ -260,6 +261,8 @@ export function CourtyardMascotDialogueModal() {
   const dailyUnlocked = useWorkshopStore(selectDailyUnlocked);
   const openDailyOrderPanel = useWorkshopStore((s) => s.openDailyOrderPanel);
 
+  const openGiftPicker = useWorkshopStore((s) => s.openGiftPicker);
+
   const [nodeId, setNodeId] = useState<MascotNodeId>('start');
 
   useEffect(() => {
@@ -281,7 +284,19 @@ export function CourtyardMascotDialogueModal() {
             ? 'Chú chó Shiba Miyako Home'
             : 'Giao hàng Miyako Home';
 
-  const currentNode = getDialogueForMascot(activeMascot, nodeId, playerName, dailyUnlocked);
+  const baseNode = getDialogueForMascot(activeMascot, nodeId, playerName, dailyUnlocked);
+  // Gifts are offered from the first menu, just above the goodbye line.
+  const currentNode: MascotDialogueNode =
+    nodeId === 'start'
+      ? {
+          ...baseNode,
+          choices: [
+            ...baseNode.choices.slice(0, -1),
+            { label: `🎁 Tặng ${SPEAKER_META[activeMascot].nameVi} một bình hương`, action: 'gift' },
+            ...baseNode.choices.slice(-1),
+          ],
+        }
+      : baseNode;
 
   const handleChoice = (choice: MascotDialogueChoice) => {
     soundEngine.playUiClick();
@@ -291,6 +306,10 @@ export function CourtyardMascotDialogueModal() {
     }
     if (choice.action === 'close') {
       openCourtyardMascotDialogue(null);
+      return;
+    }
+    if (choice.action === 'gift') {
+      openGiftPicker(activeMascot);
       return;
     }
     if (choice.action === 'daily_order') {
@@ -331,6 +350,7 @@ export function CourtyardMascotDialogueModal() {
         external: Boolean(c.externalUrl),
       }))}
       onChoose={(index) => handleChoice(currentNode.choices[index])}
+      caption={<HeartRow npc={activeMascot} />}
       onClose={close}
       onBack={
         nodeId !== 'start'

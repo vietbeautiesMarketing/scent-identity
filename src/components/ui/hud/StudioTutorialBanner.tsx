@@ -3,11 +3,10 @@ import { soundEngine } from '../../../audio/soundEngine';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { getActiveStudioTutorialStep } from '../../../utils/studioTutorial';
 
-export function StudioTutorialBanner() {
+/** The tutorial step on show right now, or null when the banner is hidden. */
+export function useVisibleTutorialStep() {
   const activeZone = useWorkshopStore((s) => s.activeZone);
-  const goToZone = useWorkshopStore((s) => s.goToZone);
   const hasCompletedStudioTutorial = useWorkshopStore((s) => s.hasCompletedStudioTutorial);
-  const dismissStudioTutorial = useWorkshopStore((s) => s.dismissStudioTutorial);
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const sceneArea = useWorkshopStore((s) => s.sceneArea);
   const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
@@ -33,9 +32,16 @@ export function StudioTutorialBanner() {
     completedMissionIds,
   });
 
-  if (!activeStep || (activeZone !== 'roam' && activeZone !== 'showcase')) {
-    return null;
-  }
+  return activeZone === 'roam' || activeZone === 'showcase' ? activeStep : null;
+}
+
+export function StudioTutorialBanner() {
+  const activeStep = useVisibleTutorialStep();
+  const activeZone = useWorkshopStore((s) => s.activeZone);
+  const goToZone = useWorkshopStore((s) => s.goToZone);
+  const dismissStudioTutorial = useWorkshopStore((s) => s.dismissStudioTutorial);
+
+  if (!activeStep) return null;
 
   const hintText =
     activeZone === 'showcase' && activeStep.id === 'explore_showcase'

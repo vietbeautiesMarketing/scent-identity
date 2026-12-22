@@ -12,6 +12,20 @@ import {
   type AccountUser,
 } from '../services/account/AccountClient';
 import { disableGoogleAutoSelect } from '../services/account/googleIdentity';
+import {
+  clearProgressBackup,
+  getProgressOwner,
+  readProgressBackup,
+  saveProgressBackup,
+  setProgressOwner,
+  wipeLocalGameData,
+} from '../services/account/progressOwner';
+import { createInitialCheckinProgress } from '../engine/checkin';
+import { createInitialDailyProgress } from '../engine/dailyStreak';
+import { createInitialFriendsProgress } from '../engine/friendship';
+import { createInitialStoryProgress } from '../engine/storyEngine';
+import { createInitialAlbumProgress } from '../engine/zodiacAlbum';
+import { trackEvent } from '../utils/analytics';
 import { buildCloudPayload, mergeCloudPayload, parseCloudPayload, type CloudPayload } from '../engine/cloudSave';
 import type { WorkshopState } from './useWorkshopStore';
 
@@ -32,6 +46,11 @@ export interface AccountSliceState {
   /** Debounced upload of the current progress (called when progress changes). */
   scheduleCloudPush: () => void;
   signOut: () => Promise<void>;
+  /**
+   * For shared devices: uploads the progress, signs out and removes it from this device. Does
+   * nothing (and returns false) if the upload fails, so progress is never lost.
+   */
+  signOutAndWipe: () => Promise<boolean>;
   turnOffMarketing: () => Promise<void>;
   deleteAccount: () => Promise<boolean>;
 }
@@ -58,6 +77,9 @@ function errorText(e: unknown): string {
     if (e.status === 503) return 'Đăng nhập đang tạm tắt.';
     if (e.status === 401) return 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.';
   }
+  if (e instanceof Error && e.message === 'backup_failed') {
+    return 'Máy này hết chỗ để cất tiến trình của người chơi trước. Hãy xóa bớt dữ liệu trình duyệt rồi thử lại.';
+  }
   return 'Có lỗi khi đăng nhập. Thử lại sau nhé.';
 }
 
@@ -68,6 +90,8 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
       storyProgress: s.storyProgress,
       dailyProgress: s.dailyProgress,
       checkinProgress: s.checkinProgress,
+      albumProgress: s.albumProgress,
+      friendsProgress: s.friendsProgress,
       playerName: s.playerName || null,
     });
   };
@@ -79,10 +103,45 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
         storyProgress: merged.story,
         dailyProgress: merged.daily,
         checkinProgress: merged.checkin,
+        albumProgress: merged.album,
+        friendsProgress: merged.friends,
       });
     } finally {
       applyingCloud = false;
     }
+  };
+
+  const freshPayload = (): CloudPayload => ({
+    version: 1,
+    story: createInitialStoryProgress(),
+    daily: createInitialDailyProgress(),
+    checkin: createInitialCheckinProgress(),
+    album: createInitialAlbumProgress(),
+    friends: createInitialFriendsProgress(),
+    playerName: null,
+  });
+
+  /** Beats, results and bottles in flight belong to whoever was playing until now. */
+  const dropSessionLeftovers = () =>
+    set({
+      storyDialogueQueue: [],
+      activeStoryDialogue: null,
+      chapterTitleCard: null,
+      lastDailyResult: null,
+      myCreations: [],
+      gameMode: 'free',
+    });
+
+  /** Progress to merge with the account's cloud copy: never another account's. */
+  const claimLocalProgress = (accountId: string): CloudPayload => {
+    const owner = getProgressOwner();
+    let mine = current();
+    if (owner && owner !== accountId) {
+      if (!saveProgressBackup(owner, mine)) throw new Error('backup_failed');
+      mine = freshPayload();
+      dropSessionLeftovers();
+    }
+    return mergeCloudPayload(mine, readProgressBackup(accountId));
   };
 
   const clearLocalSession = () => {
@@ -129,10 +188,14 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
       set({ syncStatus: 'syncing', accountError: null });
       try {
         const r = await signInWithGoogleCredential(credential, get().playerName, marketingOptIn);
+        const local = claimLocalProgress(r.user.id);
         token = r.token;
         saveSession({ token: r.token, user: r.user });
         set({ account: r.user });
-        apply(mergeCloudPayload(current(), parseCloudPayload(r.progress)));
+        apply(mergeCloudPayload(local, parseCloudPayload(r.progress)));
+        setProgressOwner(r.user.id);
+        clearProgressBackup(r.user.id);
+        trackEvent('sign_in', { method: 'google' });
         if (pushTimer) clearTimeout(pushTimer);
         pushTimer = null;
         await push();
@@ -154,6 +217,8 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
       if (!session) return;
       token = session.token;
       set({ account: session.user });
+      // Sessions from before ownership was tracked: this device's progress is theirs.
+      if (!getProgressOwner()) setProgressOwner(session.user.id);
       await get().pullCloudSave();
     },
 
@@ -204,6 +269,32 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
       });
     },
 
+    signOutAndWipe: async () => {
+      const t = token;
+      const id = get().account?.id;
+      if (!t || !id) return false;
+      set({ accountError: null });
+      if (pushTimer) clearTimeout(pushTimer);
+      pushTimer = null;
+      await push();
+      if (get().syncStatus !== 'saved') {
+        set({ accountError: 'Chưa lưu được tiến trình lên đám mây nên chưa xóa. Kiểm tra mạng rồi thử lại.' });
+        return false;
+      }
+      clearLocalSession();
+      disableGoogleAutoSelect();
+      try {
+        await apiLogout(t);
+      } catch {
+        // The session expires on its own.
+      }
+      apply(freshPayload());
+      dropSessionLeftovers();
+      wipeLocalGameData(id);
+      if (typeof window !== 'undefined') window.location?.reload?.();
+      return true;
+    },
+
     turnOffMarketing: async () => {
       if (!token) return;
       try {
@@ -221,6 +312,8 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
       try {
         await apiDeleteAccount(token);
         clearLocalSession();
+        // The account is gone; what stays on this device is guest progress again.
+        setProgressOwner(null);
         disableGoogleAutoSelect();
         get().pushStoryNotice({
           kind: 'info',

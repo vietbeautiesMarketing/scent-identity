@@ -1,6 +1,7 @@
 import { ChevronRight, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
+import { useEscapeClose } from '../../../hooks/useEscapeClose';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { GuidePortrait3D } from './GuidePortrait3D';
 
@@ -9,6 +10,8 @@ export function WorldWelcomeModal() {
   const closeWorldWelcome = useWorkshopStore((s) => s.closeWorldWelcome);
   const playerName = useWorkshopStore((s) => s.playerName);
   const [step, setStep] = useState<0 | 1>(0);
+
+  useEscapeClose(isWorldWelcomeOpen, closeWorldWelcome);
 
   if (!isWorldWelcomeOpen) return null;
 

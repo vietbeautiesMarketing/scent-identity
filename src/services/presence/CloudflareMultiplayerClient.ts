@@ -6,7 +6,9 @@ import {
   WorkshopChatMessage,
   WorkshopParticipant,
 } from '../../types/participant';
-import { normalizeRoomId } from '../../utils/roomLink';
+import { normalizeCreation } from '../../engine/creationGuard';
+import { applyLocalOwnership, getDeviceId } from '../creationsLocal';
+import { nextPublicRoomId, normalizeRoomId } from '../../utils/roomLink';
 
 export type MultiplayerStatus = 'offline' | 'connecting' | 'connected' | 'full';
 
@@ -35,6 +37,8 @@ export interface MultiplayerCallbacks {
   onRemotePlayersChange: (players: WorkshopParticipant[]) => void;
   onRemoteChat: (message: WorkshopChatMessage) => void;
   onRemoteCreation: (diffuser: CraftedDiffuser) => void;
+  /** A public room was full, so the player was moved to the next one. */
+  onRoomChange?: (roomId: string) => void;
 }
 
 const MOVE_SEND_INTERVAL_MS = 50;
@@ -58,6 +62,15 @@ export function readHttpBaseUrl(): string {
   return wsUrl;
 }
 
+/** Server data is untrusted: anything that can't be drawn is dropped here. */
+function readCreations(raw: unknown): CraftedDiffuser[] {
+  const items = (raw as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return [];
+  return applyLocalOwnership(
+    items.map((item) => normalizeCreation(item)).filter((c): c is CraftedDiffuser => c !== null)
+  );
+}
+
 /** Fetches persisted diffuser creations from Cloudflare D1 via the Worker HTTP API. */
 export async function fetchPersistedCreations(limit = 24): Promise<CraftedDiffuser[]> {
   const baseUrl = readHttpBaseUrl();
@@ -65,8 +78,7 @@ export async function fetchPersistedCreations(limit = 24): Promise<CraftedDiffus
   try {
     const res = await fetch(`${baseUrl}/api/creations?limit=${limit}`);
     if (!res.ok) return [];
-    const data = (await res.json()) as { items?: CraftedDiffuser[] };
-    return Array.isArray(data.items) ? data.items : [];
+    return readCreations(await res.json());
   } catch {
     return [];
   }
@@ -90,6 +102,21 @@ export async function persistCreationToServer(
   }
 }
 
+/** Sends this device's like (fire-and-forget safe). */
+export async function sendCreationLike(creationId: string, liked: boolean): Promise<void> {
+  const baseUrl = readHttpBaseUrl();
+  if (!baseUrl || typeof fetch !== 'function') return;
+  try {
+    await fetch(`${baseUrl}/api/creations/${encodeURIComponent(creationId)}/like`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId: getDeviceId(), liked }),
+    });
+  } catch {
+    // The like stays local.
+  }
+}
+
 /** Fetches persisted global leaderboard entries from Cloudflare D1. */
 export async function fetchGlobalLeaderboard(
   challengeId = 'all',
@@ -103,8 +130,7 @@ export async function fetchGlobalLeaderboard(
       `${baseUrl}/api/leaderboard?challengeId=${encodeURIComponent(challengeId)}&limit=${limit}${dedupe ? '&dedupe=1' : ''}`
     );
     if (!res.ok) return [];
-    const data = (await res.json()) as { items?: CraftedDiffuser[] };
-    return Array.isArray(data.items) ? data.items : [];
+    return readCreations(await res.json());
   } catch {
     return [];
   }
@@ -308,6 +334,13 @@ export class CloudflareMultiplayerClient {
       this.callbacks?.onRemotePlayersChange([]);
 
       if (event.code === 4001) {
+        const next = nextPublicRoomId(this.roomId);
+        if (next) {
+          this.roomId = next;
+          this.callbacks?.onRoomChange?.(next);
+          this.openSocket(baseUrl);
+          return;
+        }
         this.shouldReconnect = false;
         this.callbacks?.onStatusChange('full');
         return;
@@ -332,11 +365,9 @@ export class CloudflareMultiplayerClient {
 
   private handleMessage(msg: Record<string, unknown>): void {
     switch (msg.type) {
-      case 'room_full': {
-        this.shouldReconnect = false;
-        this.callbacks?.onStatusChange('full');
+      case 'room_full':
+        // The server closes with 4001 right after this; the close handler picks the next room.
         return;
-      }
 
       case 'welcome': {
         for (const id of this.players.keys()) {
@@ -463,10 +494,8 @@ export class CloudflareMultiplayerClient {
       }
 
       case 'creation': {
-        const diffuser = msg.diffuser as CraftedDiffuser | undefined;
-        if (diffuser?.id) {
-          this.callbacks?.onRemoteCreation(diffuser);
-        }
+        const diffuser = normalizeCreation(msg.diffuser);
+        if (diffuser) this.callbacks?.onRemoteCreation(diffuser);
       }
     }
   }

@@ -2,72 +2,38 @@ export const MAX_CHAT_LENGTH = 140;
 export const MAX_PLAYER_NAME_LENGTH = 24;
 export const CHAT_COOLDOWN_MS = 2000;
 
-const BLOCKED_TERMS_NORMALIZED = [
-  'dm',
-  'dmm',
-  'vcl',
-  'vl',
-  'vkl',
-  'cl',
-  'clm',
-  'cc',
-  'cmm',
-  'dit',
-  'du ma',
-  'du me',
-  'deo',
-  'lon',
-  'buoi',
-  'cac',
-  'ngu',
-  'cho chet',
-  'fuck',
-  'shit',
-  'bitch',
-  'asshole',
+/**
+ * Matched with their accents: stripping accents first would also mask everyday words
+ * ("các", "buổi", "ngủ", "lớn", "đeo", "bưởi"). Unaccented spellings are listed only when they
+ * have no innocent reading.
+ */
+const BLOCKED_TERMS = [
+  // abbreviations
+  'dm', 'đm', 'dmm', 'đmm', 'dcm', 'đcm', 'vcl', 'vl', 'vkl', 'vãi l', 'cl', 'clm', 'cc', 'cmm', 'cmnr',
+  // accented
+  'địt', 'đụ', 'đụ má', 'đụ mẹ', 'đù má', 'đéo', 'đếch', 'lồn', 'buồi', 'cặc', 'ngu', 'chó chết', 'đĩ',
+  // unaccented
+  'dit me', 'dit', 'du ma', 'du me', 'cho chet',
+  // english
+  'fuck', 'fucking', 'shit', 'bitch', 'asshole',
 ];
-
-function stripDiacritics(input: string): string {
-  return input
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
-}
 
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function maskBlockedTerms(text: string): string {
-  let result = text;
-  const normalized = stripDiacritics(text).toLowerCase();
+// One alternation, longest first, so overlapping terms are masked in a single pass.
+const BLOCKED_PATTERN = new RegExp(
+  `(^|[^\\p{L}\\p{N}])(${[...BLOCKED_TERMS]
+    .sort((a, b) => b.length - a.length)
+    .map((t) => escapeRegExp(t.normalize('NFC')))
+    .join('|')})(?=$|[^\\p{L}\\p{N}])`,
+  'giu'
+);
 
-  for (const term of BLOCKED_TERMS_NORMALIZED) {
-    const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegExp(term)}(?=$|[^a-z0-9])`, 'gi');
-    let match: RegExpExecArray | null;
-    const matches: { start: number; end: number }[] = [];
-
-    while ((match = pattern.exec(normalized)) !== null) {
-      const prefixLen = match[1] ? match[1].length : 0;
-      const start = match.index + prefixLen;
-      const end = start + term.length;
-      matches.push({ start, end });
-    }
-
-    if (matches.length > 0) {
-      let rebuilt = '';
-      let cursor = 0;
-      for (const m of matches) {
-        rebuilt += result.slice(cursor, m.start) + '***';
-        cursor = m.end;
-      }
-      rebuilt += result.slice(cursor);
-      result = rebuilt;
-    }
-  }
-
-  return result;
+/** Replaces profanity with `***`, leaving ordinary Vietnamese words alone. */
+export function maskBlockedTerms(text: string): string {
+  return text.normalize('NFC').replace(BLOCKED_PATTERN, (_m, before: string) => `${before}***`);
 }
 
 /** Trims, normalizes whitespace, clamps length, and masks profanity in chat messages. */

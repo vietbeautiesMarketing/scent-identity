@@ -30,6 +30,9 @@ import { StoryDialogueOverlay } from './components/ui/story/StoryDialogueOverlay
 import { StoryDirector } from './components/ui/story/StoryDirector';
 import { DailyReminder } from './components/ui/daily/DailyReminder';
 import { CheckinModal } from './components/ui/checkin/CheckinModal';
+import { FriendChallengeModal } from './components/ui/challenge/FriendChallengeModal';
+import { GiftPickerModal } from './components/ui/friends/GiftPickerModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AccountPanel } from './components/ui/account/AccountPanel';
 import { AccountSync } from './components/ui/account/AccountSync';
 import { StoryJournalPanel } from './components/ui/story/StoryJournal';
@@ -155,7 +158,9 @@ export function App() {
 
   return (
     <main className="relative w-screen h-[100dvh] overflow-hidden bg-studio-cream select-none">
-      <WorkshopCanvas />
+      <ErrorBoundary scope="scene">
+        <WorkshopCanvas />
+      </ErrorBoundary>
       <StartScreenOverlay />
 
       {gamePhase === 'playing' && <TopHUD />}
@@ -199,6 +204,8 @@ export function App() {
           <StoryNotices />
           <StoryJournalPanel />
           <CheckinModal />
+          <GiftPickerModal />
+          <FriendChallengeModal />
         </>
       )}
 

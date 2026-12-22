@@ -1,4 +1,5 @@
 import { DoorOpen, Sparkles, X } from 'lucide-react';
+import { useEscapeClose } from '../../../hooks/useEscapeClose';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { StudioDoorCinematic3D } from './StudioDoorCinematic3D';
 
@@ -8,6 +9,8 @@ export function StudioEntryReadyModal() {
   const cancelStudioEntryPrompt = useWorkshopStore((s) => s.cancelStudioEntryPrompt);
   const confirmEnterStudioWithGlow = useWorkshopStore((s) => s.confirmEnterStudioWithGlow);
   const playerName = useWorkshopStore((s) => s.playerName);
+
+  useEscapeClose(isStudioEntryPromptOpen, cancelStudioEntryPrompt);
 
   const displayName = playerName.trim() || 'bạn';
 

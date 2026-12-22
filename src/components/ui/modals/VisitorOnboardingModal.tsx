@@ -7,6 +7,7 @@ import {
   ZODIAC_COLLECTION,
   ZodiacId,
 } from '../../../data/zodiacCollection';
+import { useEscapeClose } from '../../../hooks/useEscapeClose';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
 const GENDER_OPTIONS: { id: VisitorGender; label: string }[] = [
@@ -41,6 +42,8 @@ export function VisitorOnboardingModal() {
     setAgeGroup(visitorProfile?.ageGroup ?? '20_28');
     setZodiacId(visitorProfile?.zodiacId ?? 'auto');
   }, [isOnboardingOpen, playerName, visitorProfile]);
+
+  useEscapeClose(isOnboardingOpen, () => closeOnboarding(true));
 
   if (!isOnboardingOpen) return null;
 

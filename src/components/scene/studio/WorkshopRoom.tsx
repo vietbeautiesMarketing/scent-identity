@@ -210,6 +210,9 @@ export function WorkshopRoom() {
         st.activeStoryDialogue ||
         st.chapterTitleCard ||
         st.isStoryJournalOpen ||
+        st.giftNpc ||
+        st.friendChallengePhase === 'offer' ||
+        st.friendChallengePhase === 'result' ||
         st.isGiftCardOpen ||
         st.isOnboardingOpen ||
         st.isZodiacRevealOpen
