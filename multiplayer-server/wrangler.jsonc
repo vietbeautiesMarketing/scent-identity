@@ -30,7 +30,7 @@
   // - ALLOWED_ORIGINS: comma-separated origins of the game site allowed to call
   //   those endpoints, e.g. "https://example.com,http://localhost:5173".
   "vars": {
-    "GOOGLE_CLIENT_ID": "",
-    "ALLOWED_ORIGINS": ""
+    "GOOGLE_CLIENT_ID": "317841559435-t1v1ja4fjvkttb4g7fus6gqh7ed0b66p.apps.googleusercontent.com",
+    "ALLOWED_ORIGINS": "https://studio.vietbeauties.vn"
   }
 }

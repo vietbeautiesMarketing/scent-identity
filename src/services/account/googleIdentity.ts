@@ -53,6 +53,9 @@ export function loadGoogleIdentity(): Promise<GsiApi> {
   return loading;
 }
 
+let initializedFor: string | null = null;
+let activeCallback: ((credential: string) => void) | null = null;
+
 /** Renders Google's official sign-in button into `el`; `onCredential` gets the ID token. */
 export async function renderGoogleButton(
   el: HTMLElement,
@@ -60,16 +63,21 @@ export async function renderGoogleButton(
   onCredential: (credential: string) => void
 ): Promise<void> {
   const gsi = await loadGoogleIdentity();
-  gsi.accounts.id.initialize({
-    client_id: clientId,
-    callback: (r) => {
-      if (r.credential) onCredential(r.credential);
-    },
-    auto_select: false,
-    cancel_on_tap_outside: true,
-    context: 'signin',
-    ux_mode: 'popup',
-  });
+  // GSI keeps one global config: initialize once, and route the credential to the latest button.
+  activeCallback = onCredential;
+  if (initializedFor !== clientId) {
+    initializedFor = clientId;
+    gsi.accounts.id.initialize({
+      client_id: clientId,
+      callback: (r) => {
+        if (r.credential) activeCallback?.(r.credential);
+      },
+      auto_select: false,
+      cancel_on_tap_outside: true,
+      context: 'signin',
+      ux_mode: 'popup',
+    });
+  }
   el.innerHTML = '';
   gsi.accounts.id.renderButton(el, {
     type: 'standard',

@@ -1,2 +1,5 @@
 # Local wrangler dev state (local D1 database, build temp files)
 .wrangler/
+
+# Local-only overrides for wrangler dev
+.dev.vars
