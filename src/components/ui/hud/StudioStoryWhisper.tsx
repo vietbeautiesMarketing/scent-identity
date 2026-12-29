@@ -16,9 +16,15 @@ import {
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 import { buildOfficialCheckoutUrl } from '../../../utils/checkoutUrl';
 import { useMobileTouchMode } from './MobileTouchControls';
+import { useVisibleTutorialStep } from './StudioTutorialBanner';
 
 export function StudioStoryWhisper() {
   const isTouchMode = useMobileTouchMode();
+  // Below lg the tutorial banner sits at the top too, so the card goes under it.
+  const whisperTop =
+    useVisibleTutorialStep() !== null
+      ? 'top-[196px] lg:top-[60px]'
+      : 'top-[118px] sm:top-[60px]';
   const activeZone = useWorkshopStore((s) => s.activeZone);
   const hasCompletedOnboarding = useWorkshopStore((s) => s.hasCompletedOnboarding);
   const isOnboardingOpen = useWorkshopStore((s) => s.isOnboardingOpen);
@@ -246,7 +252,7 @@ export function StudioStoryWhisper() {
 
   if (discoveryStage === 'ask_style') {
     return (
-      <div className="pointer-events-auto fixed top-[118px] inset-x-4 mx-auto sm:inset-x-auto sm:top-[60px] sm:right-4 z-30 w-auto sm:w-[340px] max-w-[340px] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
+      <div className={`pointer-events-auto fixed ${whisperTop} inset-x-4 mx-auto sm:inset-x-auto sm:right-4 z-30 w-auto sm:w-[340px] max-w-[340px] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5`}>
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#C2410C]">
@@ -293,7 +299,7 @@ export function StudioStoryWhisper() {
 
   if (discoveryStage === 'ask_space') {
     return (
-      <div className="pointer-events-auto fixed top-[118px] inset-x-4 mx-auto sm:inset-x-auto sm:top-[60px] sm:right-4 z-30 w-auto sm:w-[340px] max-w-[340px] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5">
+      <div className={`pointer-events-auto fixed ${whisperTop} inset-x-4 mx-auto sm:inset-x-auto sm:right-4 z-30 w-auto sm:w-[340px] max-w-[340px] rounded-2xl bg-[#FFFDF9] border border-orange-200/90 shadow-lg p-3.5 space-y-2.5`}>
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#C2410C]">

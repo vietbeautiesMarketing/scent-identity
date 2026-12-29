@@ -193,7 +193,7 @@ function ActiveBar({ ch }: { ch: FriendChallenge }) {
         atStation
           ? 'bottom-3 sm:bottom-auto sm:top-[76px]'
           : belowTutorial
-            ? 'top-[196px] sm:top-[92px]'
+            ? 'top-[196px] lg:top-[76px]'
             : 'top-[118px] sm:top-[76px]'
       }`}
     >
