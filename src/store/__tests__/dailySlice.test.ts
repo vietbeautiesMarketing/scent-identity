@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialAlbumProgress, NEW_CARD_XP } from '../../engine/zodiacAlbum';
 import { useWorkshopStore } from '../useWorkshopStore';
 import { createInitialStoryProgress } from '../../engine/storyEngine';
 import { createInitialDailyProgress } from '../../engine/dailyStreak';
 import { dailyChallengeId, getDailyKey, getDailyNow, getPrevDailyKey } from '../../engine/dailyOrder';
+import { createInitialTetProgress, TET_LIXI_XP } from '../../engine/tetEvent';
 import { CRAFT_XP_PER_DAY, createInitialCheckinProgress } from '../../engine/checkin';
 
 const store = () => useWorkshopStore.getState();
@@ -20,8 +21,12 @@ function craftOnce() {
 }
 
 describe('daily order wiring', () => {
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    // Noon in Vietnam on an ordinary day: the season must not change what these tests count.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 10, 15, 5) });
     useWorkshopStore.setState({
+      tetProgress: createInitialTetProgress(),
       albumProgress: createInitialAlbumProgress(),
       storyProgress: createInitialStoryProgress({ freePlay: true }),
       dailyProgress: createInitialDailyProgress(),
@@ -86,6 +91,29 @@ describe('daily order wiring', () => {
     craftOnce();
     expect(store().dailyProgress.streak).toBe(3);
     expect(store().lastDailyResult?.newlyUnlocked).toEqual(['collar_rose_gold']);
+  });
+
+  it('adds one lì xì a day for the order during Tết', () => {
+    vi.setSystemTime(Date.UTC(2027, 0, 20, 5));
+    useWorkshopStore.setState({
+      checkinProgress: {
+        ...createInitialCheckinProgress(),
+        xpCraftsByKey: { [getDailyKey(getDailyNow())]: CRAFT_XP_PER_DAY },
+      },
+    });
+    store().startDailyOrder();
+    const xpBefore = store().storyProgress.xp;
+    craftOnce();
+    expect(store().tetProgress.orders).toEqual(['20270120']);
+    expect(store().storyProgress.xp).toBe(
+      xpBefore + (store().lastDailyResult?.xpGained ?? 0) + NEW_CARD_XP + TET_LIXI_XP
+    );
+    useWorkshopStore.setState({ gameMode: 'challenge', activeChallengeId: todayId() });
+    craftOnce();
+    expect(store().tetProgress.orders).toHaveLength(1);
+
+    expect(store().claimTetLixi('tree')?.lixi).toBe(2);
+    expect(store().claimTetLixi('tree')).toBeNull();
   });
 
   it('opens the orders tab from Hoàng', () => {

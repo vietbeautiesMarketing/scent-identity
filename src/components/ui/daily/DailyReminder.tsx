@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { getDailyKey, getDailyNow } from '../../../engine/dailyOrder';
 import { hasPlayedToday } from '../../../engine/dailyStreak';
 import { canClaimToday } from '../../../engine/checkin';
+import { getUnseenTetStage } from '../../../engine/tetEvent';
 import { isDailyUnlockedFor } from '../../../store/dailySlice';
 import { hasPendingStoryBeat, isStoryBlocked } from '../../../store/storySlice';
 import { useWorkshopStore, type WorkshopState } from '../../../store/useWorkshopStore';
@@ -24,12 +25,13 @@ function isOrderReminderDue(s: WorkshopState, key: string): boolean {
   return !hasPlayedToday(s.dailyProgress, key) && s.dailyProgress.remindedKey !== key;
 }
 
-type Due = 'checkin' | 'order' | null;
+type Due = 'season' | 'checkin' | 'order' | null;
 
 function getDue(s: WorkshopState): Due {
   if (!isSettled(s)) return null;
   const key = getDailyKey(getDailyNow());
-  // Check-in first; the order nudge waits until the calendar has been shown and closed.
+  if (getUnseenTetStage(s.tetProgress, key)) return 'season';
+  // Then check-in; the order nudge waits until the calendar has been shown and closed.
   if (isCheckinDue(s, key)) return 'checkin';
   return isOrderReminderDue(s, key) ? 'order' : null;
 }
@@ -47,6 +49,10 @@ export function DailyReminder() {
           const dueNow = getDue(now);
           if (!dueNow) return;
           const key = getDailyKey(getDailyNow());
+          if (dueNow === 'season') {
+            now.announceTetStage();
+            return;
+          }
           if (dueNow === 'checkin') {
             now.markCheckinAutoOpened(key);
             now.openCheckin();

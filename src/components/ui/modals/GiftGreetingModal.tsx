@@ -1,11 +1,17 @@
 import { Gift, Sparkles, X } from 'lucide-react';
 import { useEscapeClose } from '../../../hooks/useEscapeClose';
+import { getGreetingYear, getSeason } from '../../../engine/season';
+import { useDayKey } from '../../../hooks/useSeason';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
 export function GiftGreetingModal() {
   const isGiftCardOpen = useWorkshopStore((s) => s.isGiftCardOpen);
   const setGiftCardOpen = useWorkshopStore((s) => s.setGiftCardOpen);
   const playerName = useWorkshopStore((s) => s.playerName);
+
+  const dayKey = useDayKey();
+  const year = getGreetingYear(dayKey);
+  const isTet = getSeason(dayKey) === 'tet';
 
   useEscapeClose(isGiftCardOpen, () => setGiftCardOpen(false));
 
@@ -16,7 +22,7 @@ export function GiftGreetingModal() {
   return (
     <div
       role="dialog"
-      aria-label="Thiệp chúc mừng ngày mới và năm 2026"
+      aria-label={`Thiệp chúc mừng ngày mới và năm ${year}`}
       onClick={() => setGiftCardOpen(false)}
       className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#1C1626]/50 p-4"
     >
@@ -32,10 +38,10 @@ export function GiftGreetingModal() {
             </div>
             <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-widest text-[#FDBA74]">
-                QUÀ TẶNG MIYAKO HOME • 2026
+                QUÀ TẶNG MIYAKO HOME • {year}
               </p>
               <h2 className="text-sm font-black text-white truncate">
-                Chúc Mừng Ngày Mới &amp; Năm 2026 Trọn Vẹn!
+                {isTet ? `Chúc Xuân ${year} An Khang!` : `Chúc Mừng Ngày Mới & Năm ${year} Trọn Vẹn!`}
               </h2>
             </div>
           </div>
@@ -63,14 +69,14 @@ export function GiftGreetingModal() {
             </p>
 
             <p className="text-xs sm:text-[13px] text-stone-700 leading-relaxed">
-              Chúc năm 2026 của <strong>{displayName}</strong> sẽ là một năm thật{' '}
+              Chúc năm {year} của <strong>{displayName}</strong> sẽ là một năm thật{' '}
               <strong className="text-[#C2410C]">trọn vẹn, bình an và ngập tràn niềm vui</strong>.
               Mong mỗi ngày thức dậy đều dịu dàng như nốt hương bạn yêu thích, mọi dự định đều hanh
               thông và luôn rạng rỡ hạnh phúc!
             </p>
 
             <p className="text-[11px] font-bold text-stone-500 pt-1">
-              🎁 Chúc mừng năm mới 2026 • Miyako Home Studio
+              🎁 Chúc mừng năm mới {year} • Miyako Home Studio
             </p>
           </div>
 

@@ -1,3 +1,4 @@
+import { createInitialTetProgress } from '../tetEvent';
 import { describe, expect, it } from 'vitest';
 import {
   buildCloudPayload,
@@ -36,6 +37,7 @@ function payload(over: Partial<CloudPayload> = {}): CloudPayload {
       dailyProgress: createInitialDailyProgress(),
       checkinProgress: createInitialCheckinProgress(),
       albumProgress: createInitialAlbumProgress(),
+      tetProgress: createInitialTetProgress(),
       friendsProgress: createInitialFriendsProgress(),
       playerName: 'Lan',
     }),
@@ -47,9 +49,11 @@ describe('cloud save merge', () => {
   it('reads saves made before the album and friendships existed', () => {
     const old = JSON.parse(JSON.stringify(payload())) as Record<string, unknown>;
     delete old.album;
+    delete old.tet;
     delete old.friends;
     const parsed = parseCloudPayload(old)!;
     expect(parsed.album.cards).toEqual({});
+    expect(parsed.tet).toEqual(createInitialTetProgress());
     expect(parsed.friends.points).toEqual({});
   });
 

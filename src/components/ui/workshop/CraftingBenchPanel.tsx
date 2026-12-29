@@ -39,6 +39,7 @@ const COLLAR_GRADIENTS: Record<CollarStyle, [string, string, string, string, str
   copper_patina: ['#2F6158', '#5FA294', '#B8E0D5', '#B07A4F', '#28524A'],
   obsidian_gold: ['#0E0B0A', '#3A302B', '#E3C27A', '#2A2320', '#0A0807'],
   zodiac_gold: ['#7A4A06', '#F2B632', '#FFF3B0', '#D98E14', '#6B3F05'],
+  lucky_red: ['#6E0F0F', '#C81E1E', '#FF9A8A', '#A81616', '#560A0A'],
 };
 
 /** 2D reed colour + highlight per style. */
@@ -50,6 +51,7 @@ const REED_2D_COLORS: Record<ReedStyle, [string, string]> = {
   lavender: ['#8C70B5', '#CDBBE6'],
   rosewood: ['#86473B', '#C88A7A'],
   starlight: ['#93A6E6', '#F4F7FF'],
+  peach_blossom: ['#E07F9B', '#FFDCE5'],
 };
 
 /** Black fiber first: it is the house default look. */
@@ -415,10 +417,11 @@ export function CraftingBenchPanel() {
   const dailyProgress = useWorkshopStore((s) => s.dailyProgress);
   const checkinProgress = useWorkshopStore((s) => s.checkinProgress);
   const albumProgress = useWorkshopStore((s) => s.albumProgress);
+  const tetProgress = useWorkshopStore((s) => s.tetProgress);
   const artisanLevel = useWorkshopStore(selectArtisanLevel);
   const unlockCtx: UnlockContext = useMemo(
-    () => ({ dailyProgress, checkinProgress, albumProgress, level: artisanLevel }),
-    [dailyProgress, checkinProgress, albumProgress, artisanLevel]
+    () => ({ dailyProgress, checkinProgress, albumProgress, tetProgress, level: artisanLevel }),
+    [dailyProgress, checkinProgress, albumProgress, tetProgress, artisanLevel]
   );
   const randomizeDiffuserName = useWorkshopStore((s) => s.randomizeDiffuserName);
   const liveEvaluation = useWorkshopStore((s) => s.liveEvaluation);
@@ -980,7 +983,7 @@ export function CraftingBenchPanel() {
                     })}
                   </div>
                   <p className="mt-1 text-[10px] font-semibold text-studio-muted">
-                    Khoen và que 🔒 mở dần qua chuỗi Đơn Hàng Hôm Nay, Cấp Nghệ Nhân và Điểm danh.
+                    Khoen và que 🔒 mở dần qua chuỗi Đơn Hàng Hôm Nay, Cấp Nghệ Nhân, Điểm danh, Sổ 12 Cung và Lộc Tết.
                   </p>
                 </div>
 

@@ -163,6 +163,7 @@ export function isStoryBlocked(s: WorkshopState): boolean {
     Boolean(s.inspectedBotId) ||
     s.isGuideDialogueOpen ||
     s.isCheckinOpen ||
+    s.isTetLocOpen ||
     s.isAccountPanelOpen ||
     s.giftNpc !== null ||
     s.friendChallengePhase === 'offer' ||

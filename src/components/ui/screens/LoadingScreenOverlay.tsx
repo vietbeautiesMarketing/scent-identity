@@ -1,6 +1,8 @@
 import { Gift, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
+import { getSeason, type Season } from '../../../engine/season';
+import { useDayKey } from '../../../hooks/useSeason';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
 const INTRO_DURATION_MS = 8200;
@@ -12,11 +14,16 @@ interface LoadingBeat {
   subtitle: string;
 }
 
+const GARDEN_BEAT: Record<Season, { pillLabel: string; title: string; icons: [string, string] }> = {
+  christmas: { pillLabel: '🎄 Sân Vườn', title: 'Dạo Sân Vườn Noel', icons: ['🎄', '❄️'] },
+  tet: { pillLabel: '🏮 Sân Vườn', title: 'Dạo Vườn Đón Tết', icons: ['🏮', '🌸'] },
+  none: { pillLabel: '🌿 Sân Vườn', title: 'Dạo Sân Vườn Miyako', icons: ['🌿', '✨'] },
+};
+
 const LOADING_BEATS: LoadingBeat[] = [
   {
     id: 0,
-    pillLabel: '🎄 Sân Vườn',
-    title: 'Dạo Sân Vườn Noel',
+    ...GARDEN_BEAT.none,
     subtitle: 'WASD / Joystick di chuyển • Space để nhảy',
   },
   {
@@ -59,6 +66,9 @@ export function LoadingScreenOverlay() {
   const loadingSubtitle = useWorkshopStore((s) => s.loadingSubtitle);
   const loadingTipIndex = useWorkshopStore((s) => s.loadingTipIndex);
   const dismissIntroLoading = useWorkshopStore((s) => s.dismissIntroLoading);
+
+  const season = getSeason(useDayKey());
+  const beats = LOADING_BEATS.map((b) => (b.id === 0 ? { ...b, ...GARDEN_BEAT[season] } : b));
 
   const [progress, setProgress] = useState(0);
   const [manualBeat, setManualBeat] = useState<number | null>(null);
@@ -104,7 +114,7 @@ export function LoadingScreenOverlay() {
 
   const autoBeat = progress < 34 ? 0 : progress < 68 ? 1 : 2;
   const activeBeatIdx = manualBeat ?? autoBeat;
-  const activeBeat = LOADING_BEATS[activeBeatIdx];
+  const activeBeat = beats[activeBeatIdx];
 
   if (!isIntroMode) {
     const tip = TRANSITION_TIPS[loadingTipIndex % TRANSITION_TIPS.length];
@@ -192,7 +202,9 @@ export function LoadingScreenOverlay() {
             className={`absolute rounded-full animate-ambient-drift ${
               sp.kind === 'gold'
                 ? 'bg-[#FBBF24]/70 shadow-[0_0_10px_rgba(251,191,36,0.55)]'
-                : 'bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]'
+                : season === 'tet'
+                  ? 'bg-[#FF9DBB]/80 shadow-[0_0_8px_rgba(255,157,187,0.6)]'
+                  : 'bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]'
             }`}
             style={{
               top: sp.top,
@@ -236,8 +248,8 @@ export function LoadingScreenOverlay() {
                 key="beat-garden"
                 className="relative flex flex-col items-center justify-center animate-scene-pop-in"
               >
-                <span className="absolute -top-1 -left-4 text-lg animate-bounce">🎄</span>
-                <span className="absolute -top-2 -right-3 text-base animate-pulse">❄️</span>
+                <span className="absolute -top-1 -left-4 text-lg animate-bounce">{GARDEN_BEAT[season].icons[0]}</span>
+                <span className="absolute -top-2 -right-3 text-base animate-pulse">{GARDEN_BEAT[season].icons[1]}</span>
                 <img
                   src="/title-mascot-cutout.png"
                   alt="Miyako Mascot"
@@ -307,7 +319,7 @@ export function LoadingScreenOverlay() {
 
         {/* Compact 3-Step Visual Journey Pills (auto-highlights smoothly, clickable to peek) */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-          {LOADING_BEATS.map((beat) => {
+          {beats.map((beat) => {
             const isActive = beat.id === activeBeatIdx;
             const isPast = beat.id < activeBeatIdx;
             return (

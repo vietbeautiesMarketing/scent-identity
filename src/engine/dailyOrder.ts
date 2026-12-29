@@ -2,6 +2,7 @@ import {
   DAILY_SPACE_TEMPLATES,
   DAILY_VIBE_PROFILES,
   DailyVibeProfile,
+  TET_SPACE_TEMPLATES,
 } from '../data/dailyOrderPools';
 import { MAIN_FAMILY_MAP, WHEEL_SUBFAMILIES, WHEEL_SUBFAMILY_MAP } from '../data/wheelConfig';
 import {
@@ -12,6 +13,7 @@ import {
   WorkshopChallenge,
 } from '../types/fragrance';
 import { SCENT_NOTE_MAP } from '../data/scentNotes';
+import { getTetStage } from './season';
 
 /** Daily orders roll over at midnight Vietnam time (UTC+7, no DST). */
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -84,7 +86,7 @@ export function parseDailyChallengeId(id: string | null | undefined): string | n
 
 // --- Seeded randomness ------------------------------------------------------
 
-function hashString(input: string): number {
+export function hashString(input: string): number {
   let h = 2166136261;
   for (let i = 0; i < input.length; i += 1) {
     h ^= input.charCodeAt(i);
@@ -182,7 +184,8 @@ export function generateDailyChallenge(key: string): WorkshopChallenge {
   if (cached) return cached;
 
   const rand = mulberry32(hashString(`miyako-daily-${key}`));
-  const space = pick(rand, DAILY_SPACE_TEMPLATES);
+  // From the "sắm Tết" stage on, the customers are getting ready for Tết.
+  const space = pick(rand, getTetStage(key) >= 2 ? TET_SPACE_TEMPLATES : DAILY_SPACE_TEMPLATES);
   const profile = PROFILE_MAP[pick(rand, space.profileIds)] ?? DAILY_VIBE_PROFILES[0];
   const bonusCount = rand() < 0.5 ? 3 : 4;
   const bonus = shuffled(rand, profile.bonusPool).slice(0, bonusCount);

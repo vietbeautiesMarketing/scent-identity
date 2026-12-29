@@ -3,6 +3,7 @@ import { migrateCheckinProgress, type CheckinProgress } from './checkin';
 import { migrateDailyProgress, type DailyProgress } from './dailyStreak';
 import { mergeFriends, migrateFriendsProgress, type FriendsProgress } from './friendship';
 import { parseStoryProgress } from './storyEngine';
+import { mergeTet, migrateTetProgress, type TetProgress } from './tetEvent';
 import { mergeAlbum, migrateAlbumProgress, type AlbumProgress } from './zodiacAlbum';
 
 /**
@@ -18,6 +19,8 @@ export interface CloudPayload {
   /** Missing in saves made before the album and friendships existed; read as empty. */
   album: AlbumProgress;
   friends: FriendsProgress;
+  /** Missing in saves made before the Tết event; read as empty. */
+  tet: TetProgress;
   playerName: string | null;
 }
 
@@ -27,6 +30,7 @@ export function buildCloudPayload(src: {
   checkinProgress: CheckinProgress;
   albumProgress: AlbumProgress;
   friendsProgress: FriendsProgress;
+  tetProgress: TetProgress;
   playerName: string | null;
 }): CloudPayload {
   return {
@@ -36,6 +40,7 @@ export function buildCloudPayload(src: {
     checkin: src.checkinProgress,
     album: src.albumProgress,
     friends: src.friendsProgress,
+    tet: src.tetProgress,
     playerName: src.playerName,
   };
 }
@@ -59,6 +64,7 @@ export function parseCloudPayload(raw: unknown): CloudPayload | null {
     checkin: migrateCheckinProgress(d.checkin),
     album: migrateAlbumProgress(d.album),
     friends: migrateFriendsProgress(d.friends),
+    tet: migrateTetProgress(d.tet),
     playerName:
       typeof d.playerName === 'string' && d.playerName.trim() ? d.playerName.trim().slice(0, 40) : null,
   };
@@ -148,6 +154,7 @@ export function mergeCloudPayload(local: CloudPayload, remote: CloudPayload | nu
     checkin: mergeCheckin(local.checkin, remote.checkin),
     album: mergeAlbum(local.album, remote.album),
     friends: mergeFriends(local.friends, remote.friends),
+    tet: mergeTet(local.tet, remote.tet),
     playerName: local.playerName ?? remote.playerName,
   };
 }

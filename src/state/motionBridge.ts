@@ -116,8 +116,8 @@ export const OBSTACLES: ObstacleBox[] = [
   { id: 'showcase_table', minX: 5.18, maxX: 7.52, minZ: -1.24, maxZ: 2.14, topY: 0.85 },
   // Back-Left Fluted Counter at [-8.3, -4.05]
   { id: 'bar_cart', minX: -9.3, maxX: -7.2, minZ: -4.7, maxZ: -3.25, topY: 0.94 },
-  // Bottom-Left Studio Christmas Tree at [-6.3, 5.25]
-  { id: 'christmas_tree', minX: -7.2, maxX: -5.4, minZ: 4.35, maxZ: 6.15 },
+  // Bottom-left corner at [-6.3, 5.25]: Christmas tree, Tết apricot tree or a plant, by season
+  { id: 'corner_tree', minX: -7.2, maxX: -5.4, minZ: 4.35, maxZ: 6.15 },
   // Bottom-Right Studio Gift Box Cluster (jumpable & standable)
   { id: 'gift_box_large', minX: 5.87, maxX: 7.63, minZ: 4.0, maxZ: 5.7, topY: 0.88 },
   { id: 'gift_box_medium', minX: 4.75, maxX: 6.21, minZ: 4.23, maxZ: 5.67, topY: 0.58 },
@@ -860,6 +860,13 @@ export function setCourtyardWalkTarget(x: number, z: number): void {
 
 export function isNearCourtyardDoor(x: number, z: number): boolean {
   return z <= 2.3 && Math.abs(x) <= 1.75;
+}
+
+/** Cây Lộc stands in the right flower bed, reached from the path (x, z). */
+export const LOC_TREE_POS: [number, number] = [2.45, 7.3];
+
+export function isNearLocTree(x: number, z: number): boolean {
+  return Math.hypot(x - LOC_TREE_POS[0], z - LOC_TREE_POS[1]) <= 1.9;
 }
 
 export function isNearInteriorExit(x: number, z: number): boolean {

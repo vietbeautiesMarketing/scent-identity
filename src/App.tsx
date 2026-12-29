@@ -31,6 +31,7 @@ import { StoryDirector } from './components/ui/story/StoryDirector';
 import { DailyReminder } from './components/ui/daily/DailyReminder';
 import { CheckinModal } from './components/ui/checkin/CheckinModal';
 import { FriendChallengeModal } from './components/ui/challenge/FriendChallengeModal';
+import { TetLocModal } from './components/ui/event/TetLocModal';
 import { GiftPickerModal } from './components/ui/friends/GiftPickerModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AccountPanel } from './components/ui/account/AccountPanel';
@@ -205,6 +206,7 @@ export function App() {
           <StoryJournalPanel />
           <CheckinModal />
           <GiftPickerModal />
+          <TetLocModal />
           <FriendChallengeModal />
         </>
       )}

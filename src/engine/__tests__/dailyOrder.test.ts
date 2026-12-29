@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getChallengeById } from '../../data/challenges';
 import { SCENT_NOTES } from '../../data/scentNotes';
+import { DAILY_VIBE_PROFILES, TET_SPACE_TEMPLATES } from '../../data/dailyOrderPools';
 import { WHEEL_SUBFAMILY_MAP } from '../../data/wheelConfig';
 import { FormulaDrop, VibeKey } from '../../types/fragrance';
 import {
@@ -103,5 +104,19 @@ describe('generateDailyChallenge', () => {
     expect(isTwistSatisfied({ type: 'exclude_subfamily', subfamily: 'citrus' }, drops)).toBe(false);
     expect(isTwistSatisfied({ type: 'exclude_subfamily', subfamily: 'gourmand' }, drops)).toBe(true);
     expect(isTwistSatisfied({ type: 'max_notes', max: 3 }, [])).toBe(false);
+  });
+});
+
+describe('Tết orders', () => {
+  it('come from the Tết customers only from stage 2 to the end of the season', () => {
+    const tet = new Set(TET_SPACE_TEMPLATES.map((t) => t.titleVi));
+    const isTet = (key: string) => tet.has(generateDailyChallenge(key).titleVi);
+    for (const k of ['20261229', '20270111', '20270221', '20270601']) expect(isTet(k)).toBe(false);
+    for (let k = '20270112'; k <= '20270220'; k = shiftDailyKey(k, 1)) expect(isTet(k)).toBe(true);
+  });
+
+  it('only use vibe profiles that exist', () => {
+    const ids = new Set(DAILY_VIBE_PROFILES.map((p) => p.id));
+    for (const t of TET_SPACE_TEMPLATES) for (const id of t.profileIds) expect(ids.has(id)).toBe(true);
   });
 });

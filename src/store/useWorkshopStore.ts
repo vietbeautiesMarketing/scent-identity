@@ -107,6 +107,10 @@ import { loadDailyProgress, saveDailyProgress } from '../engine/dailyStreak';
 import { createCheckinSlice, pushLevelUpNotices, type CheckinSliceState } from './checkinSlice';
 import { createAccountSlice, isApplyingCloudSave, type AccountSliceState } from './accountSlice';
 import { createAlbumSlice, type AlbumSliceState } from './albumSlice';
+import { createTetSlice, type TetSliceState } from './tetSlice';
+import { getDailyKey, getDailyNow } from '../engine/dailyOrder';
+import { getSeason } from '../engine/season';
+import { loadTetProgress, saveTetProgress } from '../engine/tetEvent';
 import { createChallengeSlice, type ChallengeSliceState } from './challengeSlice';
 import { createFriendshipSlice, type FriendshipSliceState } from './friendshipSlice';
 import { loadFriendsProgress, saveFriendsProgress } from '../engine/friendship';
@@ -146,6 +150,7 @@ export interface WorkshopState
     DailySliceState,
     CheckinSliceState,
     AlbumSliceState,
+    TetSliceState,
     ChallengeSliceState,
     FriendshipSliceState,
     AccountSliceState {
@@ -478,7 +483,9 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     if (get().isTransitioningArea) return;
     clearIntroAutoDismissTimer();
     soundEngine.unlockAndStart();
-    soundEngine.playSleighJingle();
+    const season = getSeason(getDailyKey(getDailyNow()));
+    if (season === 'christmas') soundEngine.playSleighJingle();
+    else if (season === 'tet') soundEngine.playTetMelody();
     set((state) => ({
       isTransitioningArea: true,
       loadingMode: 'intro',
@@ -1649,6 +1656,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
     const dailyResult =
       challenge && challengeResult ? get().recordDailyCraft(challenge.id, challengeResult.score) : null;
     if (!dailyResult) set({ lastDailyResult: null });
+    else get().claimTetLixi('order');
     get().grantCraftXp();
     get().recordAlbumCraft(pouredDrops, evaluation);
     const creatorBadgeEmoji = getPlayerBadgeEmoji(get()) ?? undefined;
@@ -2014,6 +2022,7 @@ export const useWorkshopStore = create<WorkshopState>((set, get) => ({
   ...createDailySlice(set, get, loadDailyProgress()),
   ...createCheckinSlice(set, get, loadCheckinProgress()),
   ...createAlbumSlice(set, get, loadAlbumProgress()),
+  ...createTetSlice(set, get, loadTetProgress()),
   ...createFriendshipSlice(set, get, { friends: loadFriendsProgress(), creations: loadMyCreations() }),
   ...createChallengeSlice(
     set,
@@ -2048,6 +2057,7 @@ useWorkshopStore.subscribe((state, prev) => {
     saveCheckinProgress(state.checkinProgress);
   }
   if (state.albumProgress !== prev.albumProgress) saveAlbumProgress(state.albumProgress);
+  if (state.tetProgress !== prev.tetProgress) saveTetProgress(state.tetProgress);
   if (state.friendsProgress !== prev.friendsProgress) saveFriendsProgress(state.friendsProgress);
   if (state.myCreations !== prev.myCreations) saveMyCreations(state.myCreations);
   if (
@@ -2056,6 +2066,7 @@ useWorkshopStore.subscribe((state, prev) => {
       state.dailyProgress !== prev.dailyProgress ||
       state.checkinProgress !== prev.checkinProgress ||
       state.albumProgress !== prev.albumProgress ||
+      state.tetProgress !== prev.tetProgress ||
       state.friendsProgress !== prev.friendsProgress)
   ) {
     state.scheduleCloudPush();

@@ -12,7 +12,10 @@ import {
   VolumetricLightCone,
   WarmGlowHalo,
 } from './StudioLightEffects';
+import { getSeason, getTetStage } from '../../../engine/season';
+import { useDayKey } from '../../../hooks/useSeason';
 import { StudioChristmasDecor3D } from './StudioChristmasDecor3D';
+import { StudioTetDecor3D } from './StudioTetDecor3D';
 
 const NO_RAYCAST = () => null;
 type LightLevel = 0 | 1 | 2 | 3;
@@ -708,6 +711,8 @@ function WallMirrorAndSconces({
 }
 
 export const StudioDecor3D = memo(function StudioDecor3D() {
+  const dayKey = useDayKey();
+  const season = getSeason(dayKey);
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
   const cfg = GRAPHICS_PRESETS[resolvedTier];
   const {
@@ -1488,13 +1493,15 @@ export const StudioDecor3D = memo(function StudioDecor3D() {
         <CushionedStool key={stool.id} stool={stool} />
       ))}
 
-      {/* 3 Sculptural Layered Olive/Citrus Trees in Remaining Corners (Front-Left owns the Noel Tree) */}
+      {/* 3 Sculptural Layered Olive/Citrus Trees in Remaining Corners (Front-Left changes with the season) */}
       <LushBotanicalPlant position={[-8.9, 0, -4.85]} scale={1.15} potColor="#FAF6F0" />
       <LushBotanicalPlant position={[8.65, 0, -4.6]} scale={1.1} potColor="#FAF6F0" />
       <LushBotanicalPlant position={[8.55, 0, 5.45]} scale={1.12} potColor="#FAF6F0" />
 
-      {/* Festive Studio Noel Decorations & Grand Bottom-Left Christmas Tree */}
-      <StudioChristmasDecor3D />
+      {/* Seasonal decor. The bottom-left corner always holds something: it has a collider. */}
+      {season === 'christmas' && <StudioChristmasDecor3D />}
+      {season === 'tet' && <StudioTetDecor3D stage={getTetStage(dayKey)} />}
+      {season === 'none' && <LushBotanicalPlant position={[-6.3, 0, 5.25]} scale={1.5} potColor="#FAF6F0" />}
     </group>
   );
 });

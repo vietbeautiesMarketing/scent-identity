@@ -30,6 +30,7 @@ import { loadSavedPlayerName, savePlayerName } from '../services/playerNameStora
 import { trackEvent } from '../utils/analytics';
 import { isPlaceholderName, sanitizePlayerName } from '../utils/chatSafety';
 import { buildCloudPayload, mergeCloudPayload, parseCloudPayload, type CloudPayload } from '../engine/cloudSave';
+import { createInitialTetProgress } from '../engine/tetEvent';
 import type { WorkshopState } from './useWorkshopStore';
 
 export type SyncStatus = 'idle' | 'syncing' | 'saved' | 'offline';
@@ -97,6 +98,7 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
       checkinProgress: s.checkinProgress,
       albumProgress: s.albumProgress,
       friendsProgress: s.friendsProgress,
+      tetProgress: s.tetProgress,
       playerName: s.playerName || null,
     });
   };
@@ -110,6 +112,7 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
         checkinProgress: merged.checkin,
         albumProgress: merged.album,
         friendsProgress: merged.friends,
+        tetProgress: merged.tet,
       });
     } finally {
       applyingCloud = false;
@@ -123,6 +126,7 @@ export function createAccountSlice(set: SetFn, get: GetFn): AccountSliceState {
     checkin: createInitialCheckinProgress(),
     album: createInitialAlbumProgress(),
     friends: createInitialFriendsProgress(),
+    tet: createInitialTetProgress(),
     playerName: null,
   });
 

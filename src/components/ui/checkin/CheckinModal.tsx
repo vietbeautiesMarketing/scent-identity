@@ -11,6 +11,8 @@ import {
 } from '../../../engine/checkin';
 import { getArtisanLevel, getArtisanTitle } from '../../../engine/artisanLevel';
 import { getDailyKey, getDailyNow } from '../../../engine/dailyOrder';
+import { getTetStage } from '../../../engine/season';
+import { canClaimLixi, countLixi, getTetProgressFor } from '../../../engine/tetEvent';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
 /** Điểm danh 7 ngày: one gift per day, missing a day never resets the calendar. */
@@ -20,6 +22,8 @@ export function CheckinModal() {
   const xp = useWorkshopStore((s) => s.storyProgress.xp);
   const close = useWorkshopStore((s) => s.closeCheckin);
   const claim = useWorkshopStore((s) => s.claimCheckin);
+  const tetProgress = useWorkshopStore((s) => s.tetProgress);
+  const openTetLoc = useWorkshopStore((s) => s.openTetLoc);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -113,6 +117,19 @@ export function CheckinModal() {
             <p className="rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-center text-[12px] font-bold py-2.5">
               Hôm nay đã nhận quà. Quay lại ngày mai nhé!
             </p>
+          )}
+
+          {getTetStage(key) > 0 && (
+            <button
+              type="button"
+              onClick={openTetLoc}
+              className="w-full rounded-2xl bg-[#FEF2F2] hover:bg-red-100 border border-red-200 px-4 py-2.5 flex items-center justify-between gap-3 text-left text-[12.5px] font-bold text-[#991B1B] transition"
+            >
+              <span>🧧 Lộc Tết: {countLixi(getTetProgressFor(tetProgress, key))} lộc</span>
+              <span className="shrink-0 font-black">
+                {canClaimLixi(tetProgress, key, 'tree') ? 'Hái hôm nay' : 'Xem'}
+              </span>
+            </button>
           )}
 
           <div className="rounded-2xl bg-[#FAF6F0] border border-stone-200 p-3 text-[11.5px] font-semibold text-stone-700 space-y-1">

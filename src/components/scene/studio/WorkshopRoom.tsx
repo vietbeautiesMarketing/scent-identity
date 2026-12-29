@@ -42,11 +42,13 @@ import { StudioTutorialGlow3D } from './StudioTutorialGlow3D';
 import { Workbenches3D } from './Workbenches3D';
 import { ParticipantsLayer } from '../characters/ParticipantsLayer';
 import { StoryWorldMarkers3D } from '../StoryWorldMarkers3D';
+import { useDayKey } from '../../../hooks/useSeason';
 import { StaticInstancer } from '../StaticInstancer';
 
 export function WorkshopRoom() {
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
+  const dayKey = useDayKey();
   const playerName = useWorkshopStore((s) => s.playerName);
   const playerOutfitHex = useWorkshopStore((s) => s.playerOutfitHex);
   const playerAccessory = useWorkshopStore((s) => s.playerAccessory);
@@ -211,6 +213,8 @@ export function WorkshopRoom() {
         st.chapterTitleCard ||
         st.isStoryJournalOpen ||
         st.giftNpc ||
+        st.isCheckinOpen ||
+        st.isTetLocOpen ||
         st.friendChallengePhase === 'offer' ||
         st.friendChallengePhase === 'result' ||
         st.isGiftCardOpen ||
@@ -775,11 +779,11 @@ export function WorkshopRoom() {
       </group>
 
       {/* Static decor is auto-batched into InstancedMeshes (same picture, far fewer draw calls). */}
-      <StaticInstancer rebuildKey={resolvedTier}>
+      <StaticInstancer rebuildKey={`${resolvedTier}:${dayKey}`}>
         {/* Rich Cozy Atelier Decor */}
         <StudioDecor3D />
 
-        {/* Bottom-Right Jumpable & Interactive 2026 Gift Box Cluster */}
+        {/* Bottom-Right Jumpable & Interactive Gift Box Cluster */}
         <StudioGiftCorner3D />
 
         {/* 4-Bay Arched Fragrance Shelf */}

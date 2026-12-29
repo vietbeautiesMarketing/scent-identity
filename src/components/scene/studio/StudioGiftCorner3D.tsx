@@ -3,6 +3,8 @@ import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { memo, useRef } from 'react';
 import * as THREE from 'three';
 import { setPlayerWalkTarget } from '../../../state/motionBridge';
+import { getGreetingYear, getSeason } from '../../../engine/season';
+import { useDayKey } from '../../../hooks/useSeason';
 import { useWorkshopStore } from '../../../store/useWorkshopStore';
 
 const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => null;
@@ -50,6 +52,9 @@ const BIG_GIFT_BOXES: GiftBoxSpec[] = [
     ribbonColor: '#DC2626',
   },
 ];
+
+/** The green box reads as Noel, so it turns gold for the rest of the year. */
+const GOLD_BOX_COLORS = { bodyColor: '#F2B632', lidColor: '#DE9F1E', ribbonColor: '#DC2626' };
 
 function BigGiftBox3D({
   spec,
@@ -132,6 +137,10 @@ export const StudioGiftCorner3D = memo(function StudioGiftCorner3D() {
   const isNearGiftCorner = useWorkshopStore((s) => s.isNearGiftCorner);
   const setGiftCardOpen = useWorkshopStore((s) => s.setGiftCardOpen);
 
+  const dayKey = useDayKey();
+  const greetingYear = getGreetingYear(dayKey);
+  const isChristmas = getSeason(dayKey) === 'christmas';
+
   const ringRef = useRef<THREE.Mesh>(null);
 
   useFrame(({ clock }) => {
@@ -181,7 +190,11 @@ export const StudioGiftCorner3D = memo(function StudioGiftCorner3D() {
 
       {/* 4 Big Jumpable & Interactive Gift Boxes */}
       {BIG_GIFT_BOXES.map((spec) => (
-        <BigGiftBox3D key={spec.id} spec={spec} onGiftClick={handleGiftClick} />
+        <BigGiftBox3D
+          key={spec.id}
+          spec={spec.id === 'medium_emerald' && !isChristmas ? { ...spec, ...GOLD_BOX_COLORS } : spec}
+          onGiftClick={handleGiftClick}
+        />
       ))}
 
       {/* Proximity Glow Ring & E-Prompt */}
@@ -212,7 +225,7 @@ export const StudioGiftCorner3D = memo(function StudioGiftCorner3D() {
               }}
               className="pointer-events-auto whitespace-nowrap rounded-full bg-gradient-to-r from-[#FB923C] to-[#F97316] px-3 py-1 text-[11px] font-black text-white shadow-lg border border-amber-200 hover:scale-105 transition"
             >
-              E • Mở Quà Chúc Mừng 2026 🎁
+              E • Mở Quà Chúc Mừng {greetingYear} 🎁
             </button>
           </Html>
         </>

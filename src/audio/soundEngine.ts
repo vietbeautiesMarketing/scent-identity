@@ -865,6 +865,14 @@ class SoundEngine {
     this.playTone(1046.5, 0.26, 'triangle', 0.038, 0.12);
   }
 
+  /** Short pentatonic pluck, like a đàn tranh run (Tết: start, lì xì) */
+  playTetMelody() {
+    const notes = [587.33, 659.26, 783.99, 880, 1046.5, 1174.66, 1046.5, 1174.66];
+    notes.forEach((freq, i) => {
+      this.playTone(freq, i === notes.length - 1 ? 0.6 : 0.26, 'triangle', 0.05, i * 0.085);
+    });
+  }
+
   /** Magical cascading glockenspiel chime when tapping the Christmas tree */
   playChristmasTreeChime() {
     const notes = [698.46, 880, 1046.5, 1174.66, 1396.91, 1760];

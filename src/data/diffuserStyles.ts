@@ -19,6 +19,7 @@ export const COLLAR_STYLE_OPTIONS: StyleOption<CollarStyle>[] = [
   { id: 'copper_patina', labelVi: 'Đồng Rêu', swatchHex: '#5FA294' },
   { id: 'obsidian_gold', labelVi: 'Hắc Kim', swatchHex: '#2A2320' },
   { id: 'zodiac_gold', labelVi: 'Vàng Hoàng Đạo', swatchHex: '#F2B632' },
+  { id: 'lucky_red', labelVi: 'Son Đỏ Cát Tường', swatchHex: '#C81E1E' },
 ];
 
 export const REED_STYLE_OPTIONS: StyleOption<ReedStyle>[] = [
@@ -29,6 +30,7 @@ export const REED_STYLE_OPTIONS: StyleOption<ReedStyle>[] = [
   { id: 'lavender', labelVi: 'Que tím oải hương', swatchHex: '#A58BC9' },
   { id: 'rosewood', labelVi: 'Que gỗ hồng', swatchHex: '#9E5A4C' },
   { id: 'starlight', labelVi: 'Que Ánh Sao', swatchHex: '#B9C8F5' },
+  { id: 'peach_blossom', labelVi: 'Que Đào Phai', swatchHex: '#F4A6BC' },
 ];
 
 export const REED_STYLE_LABELS = Object.fromEntries(

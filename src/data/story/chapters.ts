@@ -297,7 +297,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
     id: 'c5',
     number: 5,
     titleVi: 'Đêm Hội Hương Miyako',
-    subtitleVi: 'Đêm Giáng Sinh, cả khu vườn thắp đèn chờ mùi hương của bạn.',
+    subtitleVi: 'Đêm hội, cả khu vườn thắp đèn chờ mùi hương của bạn.',
     rankVi: 'Nghệ Nhân',
     unlockFamilies: ['fresh', 'floral', 'woody', 'amber'],
     levels: [

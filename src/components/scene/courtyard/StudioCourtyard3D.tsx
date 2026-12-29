@@ -11,6 +11,7 @@ import {
   getSupportHeight,
   isGardenSeatOccupiedByBot,
   isNearCourtyardDoor,
+  isNearLocTree,
   motionBridge,
   resetPlayerJump,
   resolveCourtyardCollision,
@@ -31,7 +32,13 @@ import {
 import { Avatar3D } from '../characters/Avatar3D';
 import { ParticipantsLayer } from '../characters/ParticipantsLayer';
 import { StoryWorldMarkers3D } from '../StoryWorldMarkers3D';
+import { getSeason, getTetStage, isFireworksNight } from '../../../engine/season';
+import { getDailyKey, getDailyNow } from '../../../engine/dailyOrder';
+import { canClaimLixi } from '../../../engine/tetEvent';
+import { useDayKey } from '../../../hooks/useSeason';
 import { StaticInstancer } from '../StaticInstancer';
+import { CourtyardTetDecor3D, LocTreeInteract3D } from './CourtyardTetDecor3D';
+import { Fireworks3D } from './Fireworks3D';
 import { BotCat3D } from '../characters/BotCat3D';
 import { CourtyardDeliveryTruck3D } from './CourtyardDeliveryTruck3D';
 import { CourtyardKoiPond3D } from './CourtyardKoiPond3D';
@@ -213,6 +220,8 @@ function DoorwayEntranceBeacon({
 
 export function StudioCourtyard3D() {
   const resolvedTier = useWorkshopStore((s) => s.resolvedGraphicsTier);
+  const dayKey = useDayKey();
+  const season = getSeason(dayKey);
   const gamePhase = useWorkshopStore((s) => s.gamePhase);
   const isTransitioningArea = useWorkshopStore((s) => s.isTransitioningArea);
   const playerName = useWorkshopStore((s) => s.playerName);
@@ -318,6 +327,8 @@ export function StudioCourtyard3D() {
         st.chapterTitleCard ||
         st.isStoryJournalOpen ||
         st.giftNpc ||
+        st.isCheckinOpen ||
+        st.isTetLocOpen ||
         st.friendChallengePhase === 'offer' ||
         st.friendChallengePhase === 'result' ||
         st.isWorldWelcomeOpen ||
@@ -359,12 +370,18 @@ export function StudioCourtyard3D() {
         } else if (st.seatedGardenSeatId) {
           clearMovementKeys();
           standUpFromGardenSeat();
+        } else if (st.isNearLocTree && canClaimLixi(st.tetProgress, getDailyKey(getDailyNow()), 'tree')) {
+          clearMovementKeys();
+          st.openTetLoc();
         } else if (st.isNearStudioDoor) {
           clearMovementKeys();
           enterStudioInterior();
         } else if (st.nearbyGardenSeatId) {
           clearMovementKeys();
           sitOnGardenSeat(st.nearbyGardenSeatId);
+        } else if (st.isNearLocTree) {
+          clearMovementKeys();
+          st.openTetLoc();
         }
         return;
       }
@@ -444,6 +461,7 @@ export function StudioCourtyard3D() {
       Boolean(st.activeCourtyardMascotDialogue) ||
       Boolean(st.activeStoryDialogue) ||
       Boolean(st.chapterTitleCard) ||
+      st.isTetLocOpen ||
       st.isStoryJournalOpen;
     const k = keysPressed.current;
     const ti = motionBridge.touchInput;
@@ -655,6 +673,10 @@ export function StudioCourtyard3D() {
       setNearbyGardenSeatId(detectedSeat);
     }
 
+    const nearLocTree =
+      season === 'tet' && !blocked && isNearLocTree(motionBridge.playerPos[0], motionBridge.playerPos[2]);
+    if (nearLocTree !== st.isNearLocTree) st.setNearLocTree(nearLocTree);
+
     let detectedMascot: CourtyardMascotId | null = null;
     if (!blocked) {
       let bestDist = 2.25;
@@ -722,7 +744,7 @@ export function StudioCourtyard3D() {
       <GardenEnvironment3D />
 
       {/* Static decor is auto-batched into InstancedMeshes (same picture, far fewer draw calls). */}
-      <StaticInstancer rebuildKey={resolvedTier}>
+      <StaticInstancer rebuildKey={`${resolvedTier}:${dayKey}`}>
         {/* Left-side Japanese Koi pond, animated Koi fish & feeding Miyako mascot */}
         <CourtyardKoiPond3D />
 
@@ -732,9 +754,12 @@ export function StudioCourtyard3D() {
         {/* Evening atmosphere: moon, stars, warm lamp glow halos, ground pools, festoon lights & fireflies */}
         <CourtyardNightAmbience3D />
 
-        {/* Festive Noel decorations: climbing Santa on roof, snow, wreaths, snowman & falling snow */}
-        <CourtyardChristmasDecor3D />
+        {/* Seasonal decorations, by date (engine/season.ts) */}
+        {season === 'christmas' && <CourtyardChristmasDecor3D />}
+        {season === 'tet' && <CourtyardTetDecor3D stage={getTetStage(dayKey)} />}
       </StaticInstancer>
+      {season === 'tet' && <LocTreeInteract3D dayKey={dayKey} />}
+      {resolvedTier !== 'ultra_low' && isFireworksNight(dayKey) && <Fireworks3D />}
 
       {/* Red Miyako pickup truck & Hoang loading orange bags for left-side delivery */}
       <CourtyardDeliveryTruck3D />

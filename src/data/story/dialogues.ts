@@ -513,7 +513,7 @@ export const STORY_DIALOGUES: Record<string, DialogueScript> = {
       },
       d: {
         speaker: 'so_huong',
-        text: 'Chương 4 khép lại. Đêm Giáng Sinh đang đến gần, và cả khu vườn bắt đầu treo đèn.',
+        text: 'Chương 4 khép lại. Đêm hội của khu vườn đang đến gần, và mọi người bắt đầu treo đèn.',
       },
     },
   },
@@ -525,7 +525,7 @@ export const STORY_DIALOGUES: Record<string, DialogueScript> = {
     nodes: {
       a: {
         speaker: 'hoang',
-        text: 'Mùa lễ tới là đơn dồn dập luôn! Đơn lớn đầu tiên: một penthouse mở tiệc Giáng Sinh, khách đông, phòng rộng.',
+        text: 'Mùa lễ tới là đơn dồn dập luôn! Đơn lớn đầu tiên: một penthouse mở tiệc lớn, khách đông, phòng rộng.',
         next: 'b',
       },
       b: {

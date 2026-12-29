@@ -3,6 +3,9 @@ import { getLevelForStyle } from './artisanLevel';
 import { CHECKIN_COSMETICS, type CheckinCosmeticId, type CheckinProgress } from './checkin';
 import { FRIENDS_BADGE_EMOJI, hasFriendsBadge, type FriendsProgress } from './friendship';
 import { ALBUM_BADGE_EMOJI, countAlbumCards, getAlbumCardsForStyle, hasAlbumBadge, type AlbumProgress } from './zodiacAlbum';
+import { getDailyKey, getDailyNow } from './dailyOrder';
+import { getSeason } from './season';
+import { getTetMilestoneForStyle, TET_BADGE_EMOJI, type TetProgress, type TetRewardId } from './tetEvent';
 import { DAILY_COSMETICS, DAILY_MILESTONES, type DailyCosmeticId, type DailyProgress } from './dailyStreak';
 
 /** Everything that can unlock decorations and badges. */
@@ -11,6 +14,7 @@ export interface UnlockContext {
   checkinProgress: CheckinProgress;
   albumProgress?: AlbumProgress;
   friendsProgress?: FriendsProgress;
+  tetProgress?: TetProgress;
   level: number;
 }
 
@@ -18,7 +22,8 @@ export type StyleUnlockSource =
   | { kind: 'streak'; streak: number; cosmeticId: DailyCosmeticId }
   | { kind: 'level'; level: number }
   | { kind: 'checkin'; cosmeticId: CheckinCosmeticId }
-  | { kind: 'album'; cards: number };
+  | { kind: 'album'; cards: number }
+  | { kind: 'tet'; lixi: number; rewardId: TetRewardId };
 
 type StyleRef = { collar?: CollarStyle; reed?: ReedStyle };
 
@@ -42,6 +47,8 @@ export function getStyleUnlock(style: StyleRef): StyleUnlockSource | null {
   }
   const cards = getAlbumCardsForStyle(style);
   if (cards !== null) return { kind: 'album', cards };
+  const tet = getTetMilestoneForStyle(style);
+  if (tet) return { kind: 'tet', lixi: tet.lixi, rewardId: tet.id };
   return null;
 }
 
@@ -51,7 +58,12 @@ export function isStyleUnlocked(ctx: UnlockContext, style: StyleRef): boolean {
   if (unlock.kind === 'streak') return ctx.dailyProgress.unlockedCosmetics.includes(unlock.cosmeticId);
   if (unlock.kind === 'level') return ctx.level >= unlock.level;
   if (unlock.kind === 'album') return Boolean(ctx.albumProgress && countAlbumCards(ctx.albumProgress) >= unlock.cards);
+  if (unlock.kind === 'tet') return Boolean(ctx.tetProgress?.unlocked.includes(unlock.rewardId));
   return ctx.checkinProgress.unlockedCosmetics.includes(unlock.cosmeticId);
+}
+
+function isTetNow(): boolean {
+  return getSeason(getDailyKey(getDailyNow())) === 'tet';
 }
 
 /** Short lock chip text, e.g. "3 ngày" / "Cấp 10" / "Điểm danh". */
@@ -59,6 +71,7 @@ export function getLockShortVi(unlock: StyleUnlockSource): string {
   if (unlock.kind === 'streak') return `${unlock.streak} ngày`;
   if (unlock.kind === 'level') return `Cấp ${unlock.level}`;
   if (unlock.kind === 'album') return `${unlock.cards} thẻ`;
+  if (unlock.kind === 'tet') return isTetNow() ? `${unlock.lixi} lộc` : 'Dịp Tết';
   return 'Điểm danh';
 }
 
@@ -67,6 +80,9 @@ export function getLockHintVi(unlock: StyleUnlockSource): string {
   if (unlock.kind === 'streak') return `Mở khi đạt chuỗi ${unlock.streak} ngày Đơn Hàng Hôm Nay`;
   if (unlock.kind === 'level') return `Mở khi đạt Cấp Nghệ Nhân ${unlock.level}`;
   if (unlock.kind === 'album') return `Mở khi có ${unlock.cards} thẻ trong Sổ 12 Cung`;
+  if (unlock.kind === 'tet') {
+    return isTetNow() ? `Mở khi hái đủ ${unlock.lixi} lộc Tết ở Cây Lộc` : 'Chỉ mở dịp Tết';
+  }
   return 'Quà ngày 7 của lịch Điểm danh';
 }
 
@@ -82,6 +98,9 @@ const BADGE_ORDER: ({ daily: DailyCosmeticId } | { checkin: CheckinCosmeticId })
 export function getPlayerBadgeEmoji(
   ctx: Omit<UnlockContext, 'level'>
 ): string | null {
+  // Seasonal badge: on top while it is Tết, otherwise only when there is no other badge.
+  const hasTetBadge = Boolean(ctx.tetProgress?.unlocked.includes('badge_lixi'));
+  if (hasTetBadge && isTetNow()) return TET_BADGE_EMOJI;
   if (ctx.albumProgress && hasAlbumBadge(ctx.albumProgress)) return ALBUM_BADGE_EMOJI;
   if (ctx.friendsProgress && hasFriendsBadge(ctx.friendsProgress)) return FRIENDS_BADGE_EMOJI;
   for (let i = BADGE_ORDER.length - 1; i >= 0; i -= 1) {
@@ -92,5 +111,5 @@ export function getPlayerBadgeEmoji(
       return CHECKIN_COSMETICS[b.checkin].emoji;
     }
   }
-  return null;
+  return hasTetBadge ? TET_BADGE_EMOJI : null;
 }

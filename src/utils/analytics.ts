@@ -10,7 +10,8 @@ export type AnalyticsEventName =
   | 'scent_crafted'
   | 'share_card'
   | 'friend_challenge_open'
-  | 'sign_in';
+  | 'sign_in'
+  | 'tet_loc_claimed';
 
 export type AnalyticsEventParams = Record<string, string | number | boolean | undefined>;
 
@@ -213,6 +214,7 @@ const TIKTOK_EVENT_MAP: Record<AnalyticsEventName, string> = {
   share_card: 'ShareCard',
   friend_challenge_open: 'FriendChallengeOpen',
   sign_in: 'SignIn',
+  tet_loc_claimed: 'TetLocClaimed',
 };
 
 const META_CUSTOM_EVENT: Partial<Record<AnalyticsEventName, string>> = {
@@ -221,6 +223,7 @@ const META_CUSTOM_EVENT: Partial<Record<AnalyticsEventName, string>> = {
   share_card: 'ShareCard',
   friend_challenge_open: 'FriendChallengeOpen',
   sign_in: 'SignIn',
+  tet_loc_claimed: 'TetLocClaimed',
 };
 
 /** Sends a normalized conversion or engagement event to any active analytics providers. */

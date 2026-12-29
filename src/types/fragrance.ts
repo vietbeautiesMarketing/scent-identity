@@ -31,7 +31,8 @@ export type CollarStyle =
   | 'pearl'
   | 'copper_patina'
   | 'obsidian_gold'
-  | 'zodiac_gold';
+  | 'zodiac_gold'
+  | 'lucky_red';
 
 export type ReedStyle =
   | 'natural_rattan'
@@ -40,7 +41,8 @@ export type ReedStyle =
   | 'gilded'
   | 'lavender'
   | 'rosewood'
-  | 'starlight';
+  | 'starlight'
+  | 'peach_blossom';
 
 export type ReedCount = 3 | 5 | 7;
 

@@ -12,6 +12,9 @@ import {
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../../../audio/soundEngine';
 import { STORY_INTERACT_SPOTS } from '../../../data/story/interactSpots';
+import { getGreetingYear } from '../../../engine/season';
+import { canClaimLixi } from '../../../engine/tetEvent';
+import { useDayKey } from '../../../hooks/useSeason';
 import { triggerStoryInteract } from '../../scene/courtyard/storyInteract';
 import {
   motionBridge,
@@ -97,6 +100,11 @@ export function MobileTouchControls() {
   const openCourtyardMascotDialogue = useWorkshopStore((s) => s.openCourtyardMascotDialogue);
 
   // Interior contextual prompts & actions
+  const dayKey = useDayKey();
+  const isNearLocTree = useWorkshopStore((s) => s.isNearLocTree);
+  const canPickLoc = useWorkshopStore((s) => s.isNearLocTree && canClaimLixi(s.tetProgress, dayKey, 'tree'));
+  const openTetLoc = useWorkshopStore((s) => s.openTetLoc);
+  const isTetLocOpen = useWorkshopStore((s) => s.isTetLocOpen);
   const isNearExitDoor = useWorkshopStore((s) => s.isNearExitDoor);
   const isNearGiftCorner = useWorkshopStore((s) => s.isNearGiftCorner);
   const seatedStoolId = useWorkshopStore((s) => s.seatedStoolId);
@@ -129,6 +137,7 @@ export function MobileTouchControls() {
 
   const areaBlocked =
     isStoryOverlayOpen ||
+    isTetLocOpen ||
     isWorldWelcomeOpen ||
     isStudioEntryPromptOpen ||
     isStudioDoorOpening ||
@@ -271,6 +280,12 @@ export function MobileTouchControls() {
           standUpFromGardenSeat();
         },
       };
+    } else if (canPickLoc) {
+      primaryAction = {
+        label: 'Hái Lộc 🧧',
+        icon: <Gift className="w-4 h-4 shrink-0" />,
+        onPress: openTetLoc,
+      };
     } else if (isNearStudioDoor) {
       primaryAction = {
         label: 'Vào Studio',
@@ -291,6 +306,12 @@ export function MobileTouchControls() {
           soundEngine.playUiClick();
           sitOnGardenSeat(nearbyGardenSeatId);
         },
+      };
+    } else if (isNearLocTree) {
+      primaryAction = {
+        label: 'Cây Lộc 🧧',
+        icon: <Gift className="w-4 h-4 shrink-0" />,
+        onPress: openTetLoc,
       };
     }
   } else {
@@ -341,7 +362,7 @@ export function MobileTouchControls() {
       };
     } else if (isNearGiftCorner) {
       primaryAction = {
-        label: 'Mở Quà 2026',
+        label: `Mở Quà ${getGreetingYear(dayKey)}`,
         icon: <Gift className="w-4 h-4 shrink-0" />,
         onPress: () => setGiftCardOpen(true),
       };
